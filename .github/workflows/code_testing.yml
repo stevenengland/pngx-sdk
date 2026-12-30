@@ -1,0 +1,116 @@
+---
+name: Code Testing
+
+"on":
+  pull_request:
+    branches:
+      - main
+  schedule:
+    - cron: "0 7 * * 5" # At 07 AM on Friday
+
+env:
+  FORCE_COLOR: "1" # Make tools pretty.
+  PIP_DISABLE_PIP_VERSION_CHECK: "1"
+  PIP_NO_PYTHON_VERSION_WARNING: "1"
+
+# Cancel previous PR/branch runs when a new commit is pushed
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check_and_coverage:
+    if: contains(github.event.pull_request.title, '[skip ci]') == false
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v7
+
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
+      # The lock check runs before the constrained install so a source/lock
+      # contradiction is reported as itself, instead of surfacing later as a
+      # pip resolver error about whichever package happens to conflict. The
+      # compiler version comes from the compiled lock rather than a literal
+      # pin, so upgrading the compiler stays a two-file change.
+      - name: Install the pinned compiler
+        shell: bash
+        run: "pip install pip-tools -c requirements/constraints.txt"
+
+      - name: Verify the compiled lock is up to date
+        shell: bash
+        run: "python tools/lock.py --check"
+
+      - name: Install dependencies
+        shell: bash
+        run: |
+          pip install -r requirements/dev.txt -c requirements/constraints.txt && pip install -e . --no-deps
+
+      - name: Perform code checks
+        shell: bash
+        run: "python ./tools/checks.py"
+
+      - name: Perform unit and E2E tests with coverage
+        shell: bash
+        run: "python ./tools/tests.py --all"
+
+      - name: Build and check package
+        shell: bash
+        run: "python tools/build.py"
+
+      - name: Smoke-test the built artifacts
+        shell: bash
+        run: "python ./tools/tests.py tests/artifacts"
+
+      - name: Hand the built artifacts to the platform rows
+        uses: actions/upload-artifact@v7
+        with:
+          name: dist
+          path: dist/
+
+  platform_testing:
+    if: contains(github.event.pull_request.title, '[skip ci]') == false
+    needs: check_and_coverage
+    strategy:
+      matrix:
+        py:
+          - "3.12"
+          - "3.13"
+          - "3.14"
+        os:
+          - "ubuntu-latest"
+          - "windows-latest"
+          - "macos-latest"
+
+    runs-on: ${{ matrix.os }}
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v7
+
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: ${{ matrix.py }}
+
+      - name: Install dependencies
+        shell: bash
+        run: |
+          pip install -r requirements/dev.txt -c requirements/constraints.txt && pip install -e . --no-deps
+
+      - name: Perform unit tests
+        shell: bash
+        run: "python ./tools/tests.py --no-cov"
+
+      - name: Download the built artifacts
+        uses: actions/download-artifact@v8
+        with:
+          name: dist
+          path: dist/
+
+      - name: Smoke-test the built artifacts
+        shell: bash
+        run: "python ./tools/tests.py tests/artifacts"

@@ -1,3 +1,69 @@
 # pngx-sdk
 
-Command line client for [Paperless-ngx](https://docs.paperless-ngx.com/). Work in progress.
+[![Build](https://github.com/stevenengland/pngx-sdk/actions/workflows/code_testing.yml/badge.svg)](https://github.com/stevenengland/pngx-sdk/actions/workflows/code_testing.yml)
+[![Python Versions](https://img.shields.io/badge/python-3.12%20%7C%203.13%20%7C%203.14-blue)](https://www.python.org)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://github.com/stevenengland/pngx-sdk/blob/main/LICENSE)
+
+> *Paperless-ngx from the command line, for people and agents.*
+
+> [!WARNING]
+> **Pre-alpha.** Only `pngx --version` works today. The commands that talk to
+> a server are planned and do not exist yet. This is an unofficial project. It
+> is not affiliated with [Paperless-ngx](https://docs.paperless-ngx.com/).
+
+## What it will do
+
+`pngx` will be a command line client for a Paperless-ngx server. These parts
+are planned for the first version:
+
+- Search documents by full text, tag, correspondent, type, date and custom
+  field.
+- Read the recognised text and the metadata of a document, and download its
+  file.
+- Upload a file and report what became of it: a new document, a duplicate or
+  an error.
+- Change the metadata of one or many documents. A dry run shows every change
+  first.
+- List and create tags, correspondents, document types and custom fields.
+
+Each command will print a readable table in the terminal and a fixed JSON
+format on request. The
+[CLI design](https://github.com/stevenengland/pngx-sdk/blob/main/docs/cli_design.md)
+describes the plan. Deleting documents and managing users, permissions, mail
+accounts or workflows are deliberately not part of it.
+
+## Requirements
+
+- Python 3.12, 3.13 and 3.14 are supported.
+- Paperless-ngx 3.0 or newer, once the first command that talks to a server
+  exists.
+
+## Installation
+
+The package is not on PyPI yet. Install it from source:
+
+```bash
+pip install "git+https://github.com/stevenengland/pngx-sdk"
+pngx --version
+```
+
+## Why the name says SDK
+
+Today `pngx` leaves the talking to
+[pypaperless](https://github.com/tb1337/pypaperless). That library sits
+behind a small internal contract, so another one can replace it. A client
+written in this project may do so later and become a public SDK. Until then the
+`pngx` command is the only public API. The Python modules are internal.
+
+## Development
+
+The [development guide](https://github.com/stevenengland/pngx-sdk/blob/main/docs/development.md)
+explains the setup, the checks and the tests. The
+[architecture](https://github.com/stevenengland/pngx-sdk/blob/main/docs/architecture.md)
+shows how the code is divided. Read
+[CONTRIBUTING.md](https://github.com/stevenengland/pngx-sdk/blob/main/CONTRIBUTING.md)
+before you open a pull request.
+
+## License
+
+[MIT](https://github.com/stevenengland/pngx-sdk/blob/main/LICENSE)

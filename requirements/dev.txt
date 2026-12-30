@@ -1,0 +1,4 @@
+# Runtime deps come from pyproject.toml via editable install.
+-e .
+# Dev tool names are single-sourced in dev-compile.in.
+-r dev-compile.in

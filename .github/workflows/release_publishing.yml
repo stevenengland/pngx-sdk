@@ -1,0 +1,242 @@
+---
+name: Release Publishing
+
+"on":
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+    inputs:
+      min_dev_number:
+        description: >-
+          Lowest .devN number for this test release, to step past a release
+          deleted from Test PyPI (whole number, 1 to 999999)
+        required: false
+        default: "1"
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  detect-and-tag-new-version:
+    name: Detect and tag new version.
+    if: github.event_name == 'push'
+    permissions:
+      contents: write
+    runs-on: ubuntu-latest
+    outputs:
+      new_tag: ${{ steps.check-for-new-version.outputs.tag }}
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 2
+
+      # A commit without a predecessor to compare with, the root commit or the
+      # one that adds version.txt, releases nothing. The first release is the
+      # first later push that changes version.txt.
+      - name: Look up the parent commit's version file
+        id: parent-version-file
+        shell: bash
+        run: |
+          echo "blob=$(git rev-parse --verify --quiet HEAD^:version.txt)" >> "$GITHUB_OUTPUT"
+
+      - name: Detect and tag new version
+        id: check-for-new-version
+        if: steps.parent-version-file.outputs.blob
+        uses: salsify/action-detect-and-tag-new-version@b1778166f13188a9d478e2d1198f993011ba9864  # v2
+        with:
+          tag-template: "{VERSION}"
+          version-command: |
+            cat version.txt
+
+  build-and-upload-artifacts:
+    name: Build and upload artifacts
+    runs-on: ubuntu-latest
+    outputs:
+      dist_sha256: ${{ steps.digests.outputs.manifest }}
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
+      - name: Create test release version in the current version file
+        if: github.event_name == 'workflow_dispatch'
+        shell: bash
+        env:
+          MIN_DEV_NUMBER: ${{ inputs.min_dev_number }}
+        run: |
+          index="$RUNNER_TEMP/test-pypi.json"
+          url="https://test.pypi.org/pypi/pngx-sdk/json"
+          status=$(curl -sS -o "$index" -w '%{http_code}' "$url")
+          new_version=$(python tools/next_dev_version.py --http-status "$status" \
+            --min-dev-number="$MIN_DEV_NUMBER" "$index" version.txt)
+          echo "New version: $new_version"
+          echo "$new_version" > version.txt
+
+      # Only the build tooling: no development dependency runs in the job
+      # whose output is published.
+      - name: Install the build tooling
+        shell: bash
+        run: "pip install build twine -c requirements/constraints.txt"
+
+      - name: Build and check package
+        shell: bash
+        run: "python tools/build.py"
+
+      # The jobs that download dist check it against this manifest, so bytes
+      # put in place of the uploaded artifact are never smoked or published.
+      - name: Record the digests of the built files
+        id: digests
+        shell: bash
+        run: |
+          delimiter="dist_sha256_$(openssl rand -hex 16)"
+          {
+            echo "manifest<<$delimiter"
+            (cd dist && sha256sum -- *)
+            echo "$delimiter"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Upload artifacts
+        uses: actions/upload-artifact@v7
+        with:
+          name: dist
+          path: dist/
+          if-no-files-found: error
+
+  test-and-smoke:
+    name: Check, test and smoke-test the built artifacts
+    needs: [build-and-upload-artifacts]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        shell: bash
+        run: |
+          pip install -r requirements/dev.txt -c requirements/constraints.txt && pip install -e . --no-deps
+
+      - name: Perform code checks
+        shell: bash
+        run: "python ./tools/checks.py"
+
+      - name: Perform unit and E2E tests with coverage
+        shell: bash
+        run: "python ./tools/tests.py --all"
+
+      - name: Download the built artifacts
+        uses: actions/download-artifact@v8
+        with:
+          name: dist
+          path: dist/
+
+      - &verify-dist
+        name: Verify the downloaded artifacts against the build's digests
+        shell: bash
+        env:
+          DIST_SHA256: ${{ needs.build-and-upload-artifacts.outputs.dist_sha256 }}
+        run: |
+          set -euo pipefail
+          test -n "$DIST_SHA256"
+          manifest="$RUNNER_TEMP/dist.sha256"
+          printf '%s\n' "$DIST_SHA256" > "$manifest"
+          expected=$(sed 's/^[0-9a-f]\{64\}  //' "$manifest" | sort)
+          actual=$(cd dist && find . -mindepth 1 -printf '%P\n' | sort)
+          if [ "$expected" != "$actual" ]; then
+            echo "dist does not hold exactly the files the build recorded" >&2
+            exit 1
+          fi
+          (cd dist && sha256sum --check --strict "$manifest")
+
+      - name: Smoke-test the built artifacts
+        shell: bash
+        run: "python ./tools/tests.py tests/artifacts"
+
+  pypi-test-publish:
+    name: Upload release to Test PyPI
+    needs: [detect-and-tag-new-version, build-and-upload-artifacts, test-and-smoke]
+    # A dispatch skips the tagging job. cancelled() replaces the implicit
+    # success() over every need, so the results that matter are named; a
+    # push also needs the tagging job to have succeeded.
+    if: >-
+      needs.build-and-upload-artifacts.result == 'success'
+      && needs.test-and-smoke.result == 'success'
+      && !cancelled()
+      && (
+        (
+          github.event_name == 'push'
+          && needs.detect-and-tag-new-version.result == 'success'
+          && needs.detect-and-tag-new-version.outputs.new_tag != ''
+        )
+        || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')
+      )
+    runs-on: ubuntu-latest
+    environment: testpypi
+    permissions:
+      id-token: write
+    steps:
+      - name: Download artifacts
+        uses: actions/download-artifact@v8
+        with:
+          name: dist
+          path: dist/
+
+      - *verify-dist
+
+      - name: Publish distribution to Test PyPI
+        uses: pypa/gh-action-pypi-publish@release/v1
+        with:
+          repository-url: https://test.pypi.org/legacy/
+
+  pypi_publish:
+    name: Upload release to PyPI
+    needs: [detect-and-tag-new-version, build-and-upload-artifacts, test-and-smoke]
+    if: github.event_name == 'push' && needs.detect-and-tag-new-version.outputs.new_tag != ''
+    runs-on: ubuntu-latest
+    environment: pypi
+    permissions:
+      id-token: write
+    steps:
+      - name: Download artifacts
+        uses: actions/download-artifact@v8
+        with:
+          name: dist
+          path: dist/
+
+      - *verify-dist
+
+      - name: Publish distribution to PyPI
+        uses: pypa/gh-action-pypi-publish@release/v1
+
+  release-notes:
+    name: Create release notes
+    needs: [detect-and-tag-new-version, pypi_publish]
+    if: needs.detect-and-tag-new-version.outputs.new_tag != ''
+    permissions:
+      contents: write
+    runs-on: ubuntu-latest
+    steps:
+      - name: Publish the release notes
+        uses: release-drafter/release-drafter@34d80673e067bdc0c24568d3af899c216adcfaa9  # v7
+        with:
+          publish: ${{ needs.detect-and-tag-new-version.outputs.new_tag != '' }}
+          tag: ${{ needs.detect-and-tag-new-version.outputs.new_tag }}
+          config-name: release_drafting_config.yml
+          disable-autolabeler: true
+        env:
+          GITHUB_TOKEN: ${{ secrets.WORKFLOW_GENERAL_RW }}

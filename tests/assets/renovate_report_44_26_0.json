@@ -1,0 +1,103 @@
+{
+  "problems": [],
+  "repositories": {
+    "local": {
+      "problems": [
+        {
+          "name": "renovate",
+          "level": 40,
+          "lockFile": "requirements/constraints.txt",
+          "msg": "pip-compile: dependency not found in lock file"
+        },
+        {
+          "name": "renovate",
+          "level": 40,
+          "depName": "setuptools",
+          "lockFile": "requirements/constraints.txt",
+          "msg": "pip-compile: dependency not found in lock file"
+        },
+        {
+          "name": "renovate",
+          "level": 40,
+          "packageFile": "requirements/overrides.in",
+          "msg": "pip-compile: failed to find dependencies in source file"
+        },
+        {
+          "name": "renovate",
+          "level": 40,
+          "githubDeps": [
+            "actions/checkout",
+            "stefanzweifel/changelog-updater-action",
+            "peter-evans/create-pull-request"
+          ],
+          "msg": "GitHub token is required for some dependencies"
+        }
+      ],
+      "branches": [],
+      "packageFiles": {
+        "pip-compile": [
+          {
+            "deps": [
+              {
+                "depName": "actionlint-py",
+                "packageName": "actionlint-py",
+                "datasource": "pypi",
+                "lockedVersion": "1.7.12.25",
+                "versioning": "pep440",
+                "warnings": []
+              },
+              {
+                "depName": "black",
+                "packageName": "black",
+                "datasource": "pypi",
+                "lockedVersion": "26.12.0",
+                "versioning": "pep440",
+                "warnings": []
+              }
+            ],
+            "lockFiles": [
+              "requirements/constraints.txt"
+            ],
+            "packageFile": "requirements/dev-compile.in"
+          },
+          {
+            "extractedConstraints": {
+              "python": ">=3.12"
+            },
+            "deps": [
+              {
+                "depName": "python",
+                "packageName": "python",
+                "currentValue": ">=3.12",
+                "datasource": "python-version",
+                "depType": "requires-python",
+                "versioning": "pep440",
+                "warnings": [
+                  {
+                    "topic": "python",
+                    "message": "Failed to look up python-version package python: no-result"
+                  }
+                ]
+              },
+              {
+                "depName": "pypaperless",
+                "packageName": "pypaperless",
+                "currentValue": ">=6.0.5,<7",
+                "datasource": "pypi",
+                "depType": "project.dependencies",
+                "currentVersion": "6.0.5",
+                "lockedVersion": "6.0.5",
+                "versioning": "pep440",
+                "warnings": []
+              }
+            ],
+            "lockFiles": [
+              "requirements/constraints.txt"
+            ],
+            "packageFile": "pyproject.toml"
+          }
+        ]
+      }
+    }
+  }
+}
