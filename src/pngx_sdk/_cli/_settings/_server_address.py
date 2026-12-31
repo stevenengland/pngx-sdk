@@ -42,7 +42,7 @@ class ServerAddress:
         if "@" in parts.netloc:
             raise ValueError("must not contain a user name or password")
         host = (parts.hostname or "").lower()
-        if not host or not _is_plain(address):
+        if not _is_host(host) or not _is_plain(address):
             raise ValueError("is not a valid address")
         location = _authority(parts, host) + parts.path.rstrip("/")
         return cls(f"{parts.scheme}://{location}", host)
@@ -51,6 +51,26 @@ class ServerAddress:
     def exposes_token(self) -> bool:
         """Whether a token travels unencrypted to another machine."""
         return self.url.startswith("http:") and not _is_local(self.host)
+
+
+def _is_host(host: str) -> bool:
+    """Tell a host from a typing error.
+
+    A name that ends in a number is an IPv4 address, as in every browser.
+    ``0177.0.0.1`` is refused, because programs disagree on what it means.
+    """
+    labels = host.removesuffix(".").split(".")
+    if ":" in host or labels[-1].isdecimal():
+        return _is_ip_address(host)
+    return all(labels)
+
+
+def _is_ip_address(host: str) -> bool:
+    try:
+        ipaddress.ip_address(host)
+    except ValueError:
+        return False
+    return True
 
 
 def _split(address: str) -> SplitResult:
