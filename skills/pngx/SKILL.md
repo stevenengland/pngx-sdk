@@ -1,6 +1,6 @@
 ---
 name: pngx
-description: Drive a Paperless-ngx document archive through the pngx CLI, to search, read, upload and tag documents. Only the access check `auth status` works so far. Use for any task that names pngx or asks to work with documents in Paperless-ngx, and stop when the installed pngx lacks the command.
+description: Drive a Paperless-ngx document archive through the pngx CLI, to search, read, upload and tag documents. Only the access commands `auth login`, `auth status` and `auth logout` work so far. Use for any task that names pngx or asks to work with documents in Paperless-ngx, and stop when the installed pngx lacks the command.
 ---
 
 # pngx
@@ -8,10 +8,11 @@ description: Drive a Paperless-ngx document archive through the pngx CLI, to sea
 `pngx` is a command line client for Paperless-ngx, a document archive. The
 documents behind it are private letters, invoices and contracts.
 
-## Status: only the access check works
+## Status: only access works
 
-`pngx` can report its version and check the access to the server with
-`auth status`. No command searches, reads or changes documents yet.
+`pngx` can report its version and handle the access to the server with
+`auth login`, `auth status` and `auth logout`. No command searches, reads or
+changes documents yet.
 
 Check what the installed copy can do before anything else:
 
@@ -48,8 +49,11 @@ A yes covers one change. It does not cover the next one.
 ### The API token stays hidden
 
 Never print the API token, pass it on the command line or write it to a file.
-Do not read the place where it is stored. If `pngx` says the token is missing
-or rejected, ask the user to fix it.
+Do not read the place where it is stored.
+
+Logging in and out belongs to the user. Never run `pngx auth login` or
+`pngx auth logout`. Never ask for the token. When `pngx` says that no login
+exists or that it is refused, tell the user which command to run.
 
 ### stdout and stderr
 
@@ -71,9 +75,10 @@ accepts the token. Run it first when a task fails for access reasons.
 pngx auth status --json
 ```
 
-It reads the address from `PNGX_URL` and the token from `PNGX_TOKEN`. The
-address may also come from `--url` or from `config.toml`. The user sets up the
-token. All flags and settings are in the [reference](reference.md).
+Address and token come from the stored login, or from `PNGX_URL` and
+`PNGX_TOKEN`. The address may also come from `--url` or from `config.toml`. The
+user sets up the token. All flags and settings are in the
+[reference](reference.md).
 
 ## JSON output
 

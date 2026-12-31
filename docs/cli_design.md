@@ -1,8 +1,8 @@
 # CLI design
 
-> **Only `auth status` exists.** This page is the brief for the first version
-> of the `pngx` commands. It also describes the settings, output and errors
-> that `auth status` already uses. Planned commands and flags appear without
+> **Only the `auth` commands exist.** This page is the brief for the first
+> version of the `pngx` commands. It also describes the settings, output and
+> errors that they already use. Planned commands and flags appear without
 > the program name, so that nobody mistakes them for something to run.
 
 The command line serves two readers: a person in a terminal and an agent. Both
@@ -18,7 +18,7 @@ work with the same commands and the same data.
 | `upload` | Add a file and report the result |
 | `edit` | Change the metadata of one or many documents |
 | `tags`, `correspondents`, `document-types`, `custom-fields` | List and create master data |
-| `auth` | Check the access to the server. Logging in and out is planned. |
+| `auth` | Log in, check the access to the server and log out |
 
 Custom fields matter most. They carry what ties documents together, such as a
 reference number, an accounting year or a due date. Every command that reads
@@ -60,9 +60,8 @@ shows the similar entry first and creates nothing without confirmation.
 ## Settings
 
 There are two files in one directory. `config.toml` belongs to the user, and
-`pngx` only reads it. `credentials.json` belongs to `pngx` and will hold a
-stored login. Logging in is planned as `auth login`, so nothing writes that
-file yet.
+`pngx` only reads it. `credentials.json` belongs to `pngx` and holds the one
+stored login. `pngx auth login` writes it and `pngx auth logout` deletes it.
 
 The directory is `$XDG_CONFIG_HOME/pngx`, otherwise `~/.config/pngx`. On
 Windows it is `%APPDATA%\pngx`. `PNGX_CONFIG_DIR` names another one.
@@ -73,14 +72,24 @@ warning. A token in this file is refused.
 Each setting comes from the flag, the environment variable, `config.toml` or
 the default, in this order. The variables are `PNGX_URL`, `PNGX_PAGE_SIZE`
 and `PNGX_TIMEOUT`. The page size defaults to 20 and the timeout to 30
-seconds. The token comes from `PNGX_TOKEN` and has no flag.
+seconds. The token comes from `PNGX_TOKEN` or the stored login and has no flag.
 
 A token is bound to its server. `PNGX_TOKEN` belongs to `PNGX_URL`, and
-without that variable to `--url` or the `url` in `config.toml`. A mismatch ends
-before any request. Addresses are compared after normalising scheme, host case,
-default port and trailing slash. An address with a user name or password is
-refused. Redirects are never followed. A token that goes over `http://` to
-another machine draws a warning.
+without that variable to `--url` or the `url` in `config.toml`. The stored
+token belongs to the stored address. `PNGX_TOKEN` wins over it and is never
+sent to an address that only the stored login names. Without any other address
+the stored one is used. A mismatch ends before any request. Addresses are
+compared after normalising scheme, host case, default port and trailing slash.
+An address with a user name or password is refused. Redirects are never
+followed. A token that goes over `http://` to another machine draws a warning.
+
+`auth login` reads the token by hidden input or from standard input. It stores
+a token only when the server confirms it. No other command asks a question.
+
+File permissions protect the stored token. It is not encrypted. The directory
+has mode 0700 and the file mode 0600. A file that others can read is refused.
+On Windows `pngx` sets and checks no permissions, and the access rights of the
+user's profile directory apply.
 
 ## Later
 
@@ -158,9 +167,11 @@ The JSON keys are English and stable. A change to them is a breaking change.
 
 ### Changes
 
-A changing command shows each planned change with the value before and after.
-It writes only with `--apply`. The dry run and the real run print the same
-format, so a reader can compare them.
+A command that changes something in the archive shows each planned change with
+the value before and after. It writes only with `--apply`. The dry run and the
+real run print the same format, so a reader can compare them. Its JSON object
+adds `applied`. `auth login` and `auth logout` change this machine only, so
+they have neither.
 
 ### Errors
 
@@ -200,7 +211,7 @@ unused.
 | 18 | `unconfirmed` | The change was sent, but its result is not known yet | no | planned |
 | 19 | `processing_failed` | The server could not process the file | no | planned |
 | 20 | `partial_failure` | Some documents were changed, others were not | no | planned |
-| 21 | `local_file` | A local file is missing, unreadable or in the way | no | planned |
+| 21 | `local_file` | A local file is missing, unreadable or in the way | no | yes |
 | 130 | `interrupted` | Stopped with Ctrl-C | no | yes |
 
 The codes of a server answer are in `ErrorKind` in `src/pngx_sdk/_backend/`.

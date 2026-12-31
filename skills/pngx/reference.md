@@ -5,6 +5,104 @@ JSON format and exit codes.
 
 ## Commands
 
+`auth login` and `auth logout` belong to the user. An agent does not run them.
+
+### `auth login`
+
+It checks an API token with the server and stores it on this machine. Later
+commands then need no variable.
+
+| Flag | Meaning | Variable |
+|---|---|---|
+| `--url ADDRESS` | Address of the server | `PNGX_URL` |
+| `--token-stdin` | Read the token from standard input and ask nothing | none |
+| `--timeout SECONDS` | Seconds to wait for the server | `PNGX_TIMEOUT` |
+| `--json` | Print one JSON object instead of text | none |
+
+```bash
+pngx auth login
+pngx auth login --url https://paperless.example.com
+```
+
+The address comes from `--url`, `PNGX_URL` or `config.toml`. Without them the
+command asks for it. It asks for the token with hidden input. The questions go
+to stderr.
+
+With `--token-stdin` the command asks nothing and needs an address. Without a
+terminal and without that flag it exits with 2. The flag is meant for a pipe.
+A token typed there is visible, so a person leaves the flag out.
+
+```bash
+cat token.txt | pngx auth login --url https://paperless.example.com --token-stdin
+```
+
+A token is stored only when the server confirms it. A failed or stopped login
+leaves an earlier login as it was. A server that answers without confirming the
+token gives `unexpected_response`.
+
+The text names the file:
+
+```text
+Logged in to https://paperless.example.com. The token is stored in /home/user/.config/pngx/credentials.json.
+```
+
+With `--json` the item has `url` and `login_file`:
+
+```json
+{
+  "ok": true,
+  "total": 1,
+  "next_page": null,
+  "items": [
+    {
+      "url": "https://paperless.example.com",
+      "login_file": "/home/user/.config/pngx/credentials.json"
+    }
+  ],
+  "warnings": []
+}
+```
+
+### `auth logout`
+
+It deletes the stored login from this machine. The token itself stays valid
+until the user removes it in Paperless-ngx.
+
+| Flag | Meaning | Variable |
+|---|---|---|
+| `--json` | Print one JSON object instead of text | none |
+
+```bash
+pngx auth logout
+```
+
+With nothing stored it succeeds and says so. It does not read the file, so it
+also removes a damaged one. With `--json` the item has `login_file` and
+`removed`:
+
+```json
+{
+  "ok": true,
+  "total": 1,
+  "next_page": null,
+  "items": [
+    {
+      "login_file": "/home/user/.config/pngx/credentials.json",
+      "removed": true
+    }
+  ],
+  "warnings": [
+    {
+      "code": "token_stays_valid",
+      "message": "The token itself stays valid until you remove it in Paperless-ngx."
+    }
+  ]
+}
+```
+
+`auth login` and `auth logout` change no document, so they have no `applied`
+key.
+
 ### `auth status`
 
 It shows which server and which login are in use. It asks the server whether
@@ -57,13 +155,13 @@ The item has these keys:
 | Key | Value |
 |---|---|
 | `url` | Address in use, or `null` when there is no usable one |
-| `url_source` | `flag`, `environment`, `config_file` or `null` |
-| `token_source` | `environment` or `null` |
+| `url_source` | `flag`, `environment`, `config_file`, `stored_login` or `null` |
+| `token_source` | `environment`, `stored_login` or `null` |
 | `login_file` | Where a stored login belongs. The file need not exist. |
 | `token_accepted` | `true`, `false` after a rejection, `null` when nobody knows |
 
-No command writes or reads `login_file` yet. Logging in with `auth login` is
-planned and does not exist.
+`stored_login` says that the value comes from the file of the stored login. The
+source is also named when that file is refused.
 
 ## Settings
 
@@ -74,6 +172,10 @@ Each setting comes from the first place that has it:
 3. `config.toml`.
 4. The default.
 
+For the address and the token the stored login fills a gap. Its address counts
+when no flag, variable or `config.toml` names one. Its token counts when
+`PNGX_TOKEN` is not set.
+
 | Key in `config.toml` | Variable | Flag | Default |
 |---|---|---|---|
 | `url` | `PNGX_URL` | `--url` | none |
@@ -83,8 +185,8 @@ Each setting comes from the first place that has it:
 The timeout counts for each phase of a request: connecting, sending and
 receiving. No command shows a list yet, so `page_size` is only checked.
 
-The token comes from `PNGX_TOKEN` only. It has no flag and no place in
-`config.toml`. A file with a token key is refused.
+The token comes from `PNGX_TOKEN` or from the stored login. It has no flag and
+no place in `config.toml`. A file with a token key is refused.
 
 `config.toml` stands in the settings directory. `pngx` only reads it. The
 directory is:
@@ -94,11 +196,34 @@ directory is:
 3. Elsewhere, `$XDG_CONFIG_HOME/pngx`, otherwise `~/.config/pngx`.
 
 An address starts with `http://` or `https://`. It holds no user name, no
-password, no `?` and no `#`.
+password, no `?` and no `#`. A host that ends in a number has to be an IP
+address. A host has no empty part between two dots.
 
 `PNGX_TOKEN` belongs to `PNGX_URL`. Without that variable it belongs to
 `--url` or to the address in `config.toml`. When `--url` names another server
-than `PNGX_URL`, `pngx` stops before any request. Redirects are not followed.
+than `PNGX_URL`, `pngx` stops before any request. `PNGX_TOKEN` wins over the
+stored token. It is never sent to an address that only the stored login names.
+
+The stored token goes to its own server only. When a flag, variable or
+`config.toml` names another server, `pngx` stops before any request. Addresses
+are compared without regard to the case of scheme and host, a default port or a
+trailing slash. Redirects are not followed.
+
+## The stored login
+
+`auth login` writes `credentials.json` into the settings directory. The
+directory gets mode 0700 and the file mode 0600. This also applies to a
+directory that `PNGX_CONFIG_DIR` names. A new login replaces the file in one
+step.
+
+The file is not encrypted. Whoever can read it has the token. On Windows `pngx`
+sets no permissions. There the access rights of the user's profile directory
+apply.
+
+A run needs the file only when the variables, flags and `config.toml` do not
+give it everything. It then refuses a file that other users can read, and names
+the command that repairs it. It refuses a damaged file and asks for a new
+login.
 
 ## JSON format
 
@@ -166,6 +291,9 @@ the reason instead.
 
 Exit code 0 means success.
 
+A file that `pngx` reads as a setting gives exit code 2 when it is refused. A
+file that `pngx` has to write or delete gives exit code 21 when that fails.
+
 ## Warnings
 
 A warning has `code` and `message`. It goes to stderr and into `warnings`. It
@@ -176,3 +304,5 @@ never changes the exit code.
 | `unknown_setting` | `config.toml` has a key that `pngx` does not know |
 | `unencrypted_token` | The token goes over `http://` to another machine |
 | `unconfirmed_token` | The server answered without confirming the token |
+| `token_stays_valid` | The login was removed, but the token still works on the server |
+| `token_variable_set` | `PNGX_TOKEN` is set and wins over a stored login |
