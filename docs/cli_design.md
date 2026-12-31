@@ -1,8 +1,9 @@
 # CLI design
 
-> **Nothing on this page exists yet.** It is the brief for the first version of
-> the `pngx` commands. Command names and flags appear here without the program
-> name, so that nobody mistakes them for something to run.
+> **Only `auth status` exists.** This page is the brief for the first version
+> of the `pngx` commands. It also describes the settings, output and errors
+> that `auth status` already uses. Planned commands and flags appear without
+> the program name, so that nobody mistakes them for something to run.
 
 The command line serves two readers: a person in a terminal and an agent. Both
 work with the same commands and the same data.
@@ -16,7 +17,8 @@ work with the same commands and the same data.
 | `download` | Save the file of a document |
 | `upload` | Add a file and report the result |
 | `edit` | Change the metadata of one or many documents |
-| name open | List and create master data |
+| `tags`, `correspondents`, `document-types`, `custom-fields` | List and create master data |
+| `auth` | Check the access to the server. Logging in and out is planned. |
 
 Custom fields matter most. They carry what ties documents together, such as a
 reference number, an accounting year or a due date. Every command that reads
@@ -54,6 +56,31 @@ Change one document or many in one call. Every change starts as a dry run. See
 List and create tags, correspondents, document types and custom fields. Guard
 against near duplicates: when "Stadtwerke" exists, creating "Stadtwerke GmbH"
 shows the similar entry first and creates nothing without confirmation.
+
+## Settings
+
+There are two files in one directory. `config.toml` belongs to the user, and
+`pngx` only reads it. `credentials.json` belongs to `pngx` and will hold a
+stored login. Logging in is planned as `auth login`, so nothing writes that
+file yet.
+
+The directory is `$XDG_CONFIG_HOME/pngx`, otherwise `~/.config/pngx`. On
+Windows it is `%APPDATA%\pngx`. `PNGX_CONFIG_DIR` names another one.
+
+`config.toml` knows `url`, `page_size` and `timeout`. An unknown key gives a
+warning. A token in this file is refused.
+
+Each setting comes from the flag, the environment variable, `config.toml` or
+the default, in this order. The variables are `PNGX_URL`, `PNGX_PAGE_SIZE`
+and `PNGX_TIMEOUT`. The page size defaults to 20 and the timeout to 30
+seconds. The token comes from `PNGX_TOKEN` and has no flag.
+
+A token is bound to its server. `PNGX_TOKEN` belongs to `PNGX_URL`, and
+without that variable to `--url` or the `url` in `config.toml`. A mismatch ends
+before any request. Addresses are compared after normalising scheme, host case,
+default port and trailing slash. An address with a user name or password is
+refused. Redirects are never followed. A token that goes over `http://` to
+another machine draws a warning.
 
 ## Later
 
@@ -137,16 +164,47 @@ format, so a reader can compare them.
 
 ### Errors
 
-An error has three parts:
+An error has a fixed code, a plain message and whether another try is
+worthwhile. With `--json` the run prints the usual object with `ok` set to
+`false` and `error` holding `code`, `message` and `retry`. `items` keeps what
+is known. Without `--json` the message goes to stderr. A usage error without
+`--json` prints the usage line and the reason.
 
-- a fixed code
-- a plain message
-- whether another try is worthwhile
+A warning is an object with `code` and `message`. It goes to stderr and into
+`warnings`, and it never changes the exit code.
 
-With `--json` the error is a JSON object too, with `ok` set to `false`. Each
-class of error has its own exit code, for example for "not found" and
-"no permission". The codes of `ErrorKind` in `src/pngx_sdk/_backend/` are the
-starting point.
+JSON holds real characters such as umlauts. When stdout cannot show one of
+them, the whole object uses JSON escapes. The table then shows a backslash
+escape.
+
+The exit code table is the contract. A new class of error gets a new number
+from 22 on. A number is never given a second meaning. 6, 7, 10 and 11 stay
+unused.
+
+| Exit | Code | Meaning | Retry | Today |
+|---|---|---|---|---|
+| 0 | | Success, also for a dry run | | yes |
+| 1 | `internal_error` | Unexpected failure in `pngx` | no | yes |
+| 2 | `usage`, `not_configured` | Wrong use, or settings missing or refused | no | yes |
+| 3 | `not_found` | The document or entry does not exist, or the token may not see it | no | planned |
+| 4 | `invalid_value`, `invalid_request` | A value is wrong | no | planned |
+| 5 | `server_error` | The server failed | yes | yes |
+| 8 | `unreachable` | No connection, or no answer in time | yes | yes |
+| 9 | `unexpected_response` | The answer does not look like Paperless-ngx | no | yes |
+| 12 | `unauthenticated` | The token was rejected | no | yes |
+| 13 | `forbidden` | The token lacks a permission | no | yes |
+| 14 | `incompatible_server` | The server version does not fit | no | yes |
+| 15 | `unknown_name`, `ambiguous_name` | A name matches no entry, or several | no | planned |
+| 16 | `already_exists` | The exact name or the identical file exists | no | planned |
+| 17 | `similar_exists` | A similar name exists and was not confirmed | no | planned |
+| 18 | `unconfirmed` | The change was sent, but its result is not known yet | no | planned |
+| 19 | `processing_failed` | The server could not process the file | no | planned |
+| 20 | `partial_failure` | Some documents were changed, others were not | no | planned |
+| 21 | `local_file` | A local file is missing, unreadable or in the way | no | planned |
+| 130 | `interrupted` | Stopped with Ctrl-C | no | yes |
+
+The codes of a server answer are in `ErrorKind` in `src/pngx_sdk/_backend/`.
+The codes of the command line are in `src/pngx_sdk/_cli/`.
 
 ## What pypaperless 6.0.5 means for this design
 
@@ -196,8 +254,3 @@ that depends on it.
 
 - Which custom fields and tags does the first real use need, and what is a
   sensible split between the two?
-- What is the command for master data called? One command, or one for each
-  kind?
-- Where does the configuration come from: environment variables, a file or
-  both? Where is the API token kept?
-- What is the full table of exit codes?

@@ -1,6 +1,6 @@
 ---
 name: pngx
-description: Drive a Paperless-ngx document archive through the pngx CLI, to search, read, upload and tag documents. Skeleton only, because the commands are not released yet. Use for any task that names pngx or asks to work with documents in Paperless-ngx, and stop when the installed pngx lacks the command.
+description: Drive a Paperless-ngx document archive through the pngx CLI, to search, read, upload and tag documents. Only the access check `auth status` works so far. Use for any task that names pngx or asks to work with documents in Paperless-ngx, and stop when the installed pngx lacks the command.
 ---
 
 # pngx
@@ -8,9 +8,10 @@ description: Drive a Paperless-ngx document archive through the pngx CLI, to sea
 `pngx` is a command line client for Paperless-ngx, a document archive. The
 documents behind it are private letters, invoices and contracts.
 
-## Status: the commands do not exist yet
+## Status: only the access check works
 
-This skill is a skeleton. The released `pngx` can only report its own version.
+`pngx` can report its version and check the access to the server with
+`auth status`. No command searches, reads or changes documents yet.
 
 Check what the installed copy can do before anything else:
 
@@ -61,21 +62,38 @@ Quote only what the user needs. Do not fetch the full text when the metadata
 answers the question. Do not send document content to any other service unless
 the user asks for it.
 
+## Commands
+
+`auth status` shows the server and the login in use, and whether the server
+accepts the token. Run it first when a task fails for access reasons.
+
+```bash
+pngx auth status --json
+```
+
+It reads the address from `PNGX_URL` and the token from `PNGX_TOKEN`. The
+address may also come from `--url` or from `config.toml`. The user sets up the
+token. All flags and settings are in the [reference](reference.md).
+
+## JSON output
+
+With `--json` a command prints one object with `ok`, `total`, `next_page`,
+`items` and `warnings`. When `ok` is `false`, `error` holds `code`, `message`
+and `retry`, and `items` holds what is known. Each warning has `code` and
+`message`. The [reference](reference.md) shows both forms.
+
+## Errors and exit codes
+
+Exit code 0 means success. Each error has its own `code`, and most have their
+own exit code. Decide by `code` and not by the message. Try again only when
+`retry` is `true`. The [reference](reference.md) holds the table.
+
 ## Placeholders
 
-The sections below are filled in when the commands exist. Until then they
-promise nothing.
+This section is filled in when the commands exist. Until then it promises
+nothing.
 
-### Commands
+### Missing commands
 
-TODO: one entry per command, with its flags and an example.
-
-### JSON output
-
-TODO: the fixed format that `--json` prints, with the fields `ok`, `total`,
-`next_page`, `items` and `warnings`. How to fetch the next page.
-
-### Errors and exit codes
-
-TODO: the table of error codes and exit codes, and which errors are worth a
-retry.
+TODO: one entry per command that searches, reads, uploads or changes
+documents, with its flags, an example and how to fetch the next page.
