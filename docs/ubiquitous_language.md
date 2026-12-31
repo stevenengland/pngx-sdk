@@ -12,6 +12,8 @@ labels in the German web interface may differ.
 |---|---|---|
 | **Document** | Dokument | One archived file with its recognised text and its metadata. |
 | **Recognised text** | Erkannter Text | What the text recognition (OCR) read from the file. The REST API calls it `content`. |
+| **Archived version** | Archivversion | The searchable PDF the server makes from a file. |
+| **Original** | Original | The file as it was uploaded. |
 | **Metadata** | Metadaten | Everything that describes a document: title, dates, tags, correspondent, type and custom fields. |
 | **Tag** | Tag, Schlagwort | A label. A document can have many. |
 | **Correspondent** | Korrespondent | The person or organisation a document comes from or goes to. A document has at most one. |

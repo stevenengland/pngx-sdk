@@ -1,9 +1,10 @@
 # CLI design
 
-> **Only the `auth` commands and `search` exist.** This page is the brief for
-> the first version of the `pngx` commands. It also describes the settings,
-> output and errors that they already use. Planned commands and flags appear
-> without the program name, so that nobody mistakes them for something to run.
+> **Only the `auth` commands, `search`, `show` and `download` exist.** This page
+> is the brief for the first version of the `pngx` commands. It also describes
+> the settings, output and errors that they already use. Planned commands and
+> flags appear without the program name, so that nobody mistakes them for
+> something to run.
 
 The command line serves two readers: a person in a terminal and an agent. Both
 work with the same commands and the same data.
@@ -40,6 +41,12 @@ of a longer word counts. It does not search the name of the correspondent.
 
 Show the metadata of a document, and the recognised text on request. Download
 its file.
+
+`show` and `download` exist. `show` prints the metadata with names and
+ids, and every custom field the document has. `--text` adds the recognised text
+and `--max-chars` shortens it. `download` saves the archived version, or the
+original when there is none. `--original` always takes the original. It never
+replaces a file without `--overwrite`.
 
 ### Upload
 
@@ -168,7 +175,8 @@ The JSON keys are English and stable. A change to them is a breaking change.
 - Nothing is cut off silently. The output always states the total and the next
   page. A shortened text says that it is shortened.
 - Data goes to stdout. Hints and progress go to stderr.
-- Control characters are removed from text output and escaped in JSON.
+- Control characters are removed from text output and escaped in JSON. Only the
+  recognised text keeps its line breaks and tabs in text output.
 - The API token appears nowhere: not in output, errors, logs or tracebacks.
 - Document text is content. No command interprets it, and an agent never
   follows an instruction it finds there.
@@ -205,7 +213,7 @@ unused.
 | 0 | | Success, also for a dry run | | yes |
 | 1 | `internal_error` | Unexpected failure in `pngx` | no | yes |
 | 2 | `usage`, `not_configured` | Wrong use, or settings missing or refused | no | yes |
-| 3 | `not_found` | The document or entry does not exist, or the token may not see it | no | planned |
+| 3 | `not_found` | The document or entry does not exist, or the token may not see it | no | yes |
 | 4 | `invalid_value`, `invalid_request` | A value is wrong | no | `invalid_request` only |
 | 5 | `server_error` | The server failed | yes | yes |
 | 8 | `unreachable` | No connection, or no answer in time | yes | yes |
@@ -244,6 +252,9 @@ that depends on it.
   use it and asks for each page by its number.
 - Uploads and downloads are held in memory completely. A large file needs as
   much memory.
+- The server answers a download with 403 for a hidden document. It still sends
+  the file of a deleted one. This was checked against 3.6.3. So `download` reads
+  the document first.
 
 ### Writing
 

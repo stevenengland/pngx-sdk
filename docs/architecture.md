@@ -20,17 +20,21 @@ internal. It may change without notice. No Python API is promised yet.
 | `_cli/_options.py` | The options that several commands share. |
 | `_cli/_command_options.py` | `CommandWithOptions`, for a command that takes its options as one dataclass. |
 | `_cli/_search/` | The `search` command, its options and its result in both output forms. |
-| `_cli/_master_data/` | The catalogue: names for ids, and custom fields for names. |
+| `_cli/_show/` | The `show` command, its options, its output and the excerpt of the recognised text. |
+| `_cli/_download/` | The `download` command, its options, the safe file name and the writing of the file. |
+| `_cli/_master_data/` | `Catalogue` holds one `EntryLookup` for each kind, from ids and from names to entries. `label_of` is an entry as text. |
 | `_cli/_auth/` | The `auth` group: the `login`, `status` and `logout` commands, what `login` asks, and the one request to the server. |
 | `_cli/_settings/` | Flags, environment and `config.toml`, the settings directory, the stored login, and the binding of a token to its server. |
 | `_cli/_output/` | The run report, the table, the error object, the warning codes, the exit code table and the removal of control characters. |
+| `_cli/_output/_field_cell.py` | The value of a custom field as a table shows it. |
 | `_cli/_cli_failure.py` | `CliFailure`, the error for a failure that no server answered. |
 | `_cli/_cli_error_code.py` | `CliErrorCode`: the reasons of a failure that no server answered. |
 | `_cli/_version.py` | The `--version` report. |
 | `_backend/_port.py` | The `Backend` protocol: `server_info` and the ports `documents` and `master_data`. |
 | `_backend/_documents_port.py`, `_master_data_port.py` | The operations on documents and on master data. |
 | `_backend/_document_query.py`, `_document_page.py`, `_found_document.py`, `_field_value.py` | What a search asks for and what it returns. |
-| `_backend/_master_data_entry.py`, `_custom_field.py` | An entry of the master data, and a custom field with the labels of its options. |
+| `_backend/_document.py`, `_document_file.py` | One document with everything that describes it, and its file. |
+| `_backend/_master_data_entry.py`, `_custom_field.py`, `_entry_kind.py` | An entry of the master data, a custom field with the labels of its options, and the kinds that are a plain name. |
 | `_backend/_connection.py` | `Connection`: server address, API token and time limit. The token stays out of `repr`. |
 | `_backend/_server_info.py` | `ServerInfo`: the versions a server reports. |
 | `_backend/_backend_error.py` | `BackendError`, the one error a backend raises. |
@@ -39,7 +43,8 @@ internal. It may change without notice. No Python API is promised yet.
 | `_backends/_pypaperless/` | The adapter for `pypaperless`. |
 | `_backends/_pypaperless/_adapter.py` | Opens the client and offers the ports. |
 | `_backends/_pypaperless/_documents.py`, `_master_data.py` | The operations of the two ports. |
-| `_backends/_pypaperless/_answer_reader.py`, `*_answer.py` | Ask for one page and check each answer against a dataclass. |
+| `_backends/_pypaperless/_answer_reader.py`, `*_answer.py` | Send one request and check each answer against a dataclass. |
+| `_backends/_pypaperless/_file_answer.py` | Takes the name and the bytes of a file out of an answer. |
 | `_backends/_pypaperless/_error_translation.py` | Turns a library error into a `BackendError`. |
 
 ## Direction of dependencies
@@ -74,9 +79,9 @@ run_cli ────────┴──> table or JSON on stdout, exit code
 backend and the output:
 
 ```text
-search_command ──> Catalogue.custom_fields() ──> backend.master_data
+search_command ──> Catalogue.custom_fields.by_name() ──> backend.master_data
                ──> backend.documents.search()
-               ──> Catalogue.correspondents() ──> backend.master_data
+               ──> Catalogue.correspondents.by_id() ──> backend.master_data
                ──> SearchResult ──> RunReport.show()
 ```
 
@@ -87,8 +92,13 @@ once per run.
 The server parameter behind the search text stands in one constant in
 `_documents.py`.
 
+`show` reads one document and then asks the catalogue for the names behind its
+ids. `download` asks for the file and writes it. The adapter reads the document
+before it asks for the file.
+
 A command with more than five parameters declares its options as one dataclass
-and registers it with `CommandWithOptions`. `search` does that.
+and registers it with `CommandWithOptions`. `search`, `show` and `download` do
+that.
 
 A command follows these steps:
 
@@ -117,8 +127,9 @@ answered is a `CliFailure`. `auth login` also raises `BackendError` with
 ## How the backend grows
 
 The protocol holds only what a command uses. Today that is `server_info`,
-`documents.search`, `master_data.correspondents` and
-`master_data.custom_fields`. Each new command adds one slice, in one change:
+`documents.search`, `documents.read`, `documents.download`,
+`master_data.entries` and `master_data.custom_fields`. Each new command adds
+one slice, in one change:
 
 1. The operation in the `Backend` protocol or in one of its ports, with its own
    input and result types in `_backend`.

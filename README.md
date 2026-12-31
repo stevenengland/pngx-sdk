@@ -7,9 +7,9 @@
 > *Paperless-ngx from the command line, for people and agents.*
 
 > [!WARNING]
-> **Pre-alpha.** Only `pngx --version`, `pngx auth login`, `pngx auth status`,
-> `pngx auth logout` and `pngx search` work today. No command reads the full
-> text, uploads or changes documents yet. This is an unofficial project. It is
+> **Pre-alpha.** Only `pngx --version` and the commands `auth login`,
+> `auth status`, `auth logout`, `search`, `show` and `download` work today. No
+> command uploads or changes documents yet. This is an unofficial project. It is
 > not affiliated with [Paperless-ngx](https://docs.paperless-ngx.com/).
 
 ## What it will do
@@ -36,8 +36,8 @@ accounts or workflows are deliberately not part of it.
 ## Requirements
 
 - Python 3.12, 3.13 and 3.14 are supported.
-- Paperless-ngx 3.0 or newer. `auth login`, `auth status` and `search` talk to
-  the server.
+- Paperless-ngx 3.0 or newer. `auth login`, `auth status`, `search`, `show` and
+  `download` talk to the server.
 
 ## Installation
 
@@ -88,6 +88,18 @@ pngx search "heating advance" --json
 
 The last line of the table says how many documents match and how to get the next
 page. `search` does not search the name of the correspondent.
+
+## Read and download
+
+`show` prints the metadata of one document, and `--text` adds its recognised
+text. `download` saves its file in the current directory.
+
+```bash
+pngx show 1423
+pngx download 1423
+```
+
+`download` leaves an existing file alone unless you add `--overwrite`.
 
 ## Why the name says SDK
 
