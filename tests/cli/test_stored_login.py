@@ -111,6 +111,27 @@ def test_a_file_others_can_read_is_refused_with_the_command_that_repairs_it(
     assert repaired.exit_code == 0
 
 
+@_needs_modes
+def test_the_repair_command_holds_for_a_path_with_a_space(
+    pngx: Pngx,
+    log_in: Pngx,
+    paperless: StubPaperless,
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: pathlib.Path,
+) -> None:
+    directory = tmp_path / "my settings"
+    monkeypatch.setenv("PNGX_CONFIG_DIR", str(directory))
+    log_in(paperless.url)
+    (directory / "credentials.json").chmod(0o644)
+
+    refused = pngx("auth", "status", "--json")
+    message = refused.envelope["error"]["message"]
+    subprocess.run(shlex.split(message.partition(": ")[2]), check=True)
+    repaired = pngx("auth", "status")
+
+    assert repaired.exit_code == 0
+
+
 def _store(credentials_file: pathlib.Path, content: str) -> None:
     credentials_file.parent.mkdir()
     credentials_file.write_text(content, encoding="utf-8")
