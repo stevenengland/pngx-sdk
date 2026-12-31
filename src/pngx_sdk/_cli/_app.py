@@ -1,11 +1,14 @@
 """Root of the ``pngx`` command line interface.
 
-Only ``--version`` exists so far. ``docs/cli_design.md`` describes the commands
-to come.
+``docs/cli_design.md`` describes the commands to come.
 """
+
+import sys
 
 import typer
 
+from pngx_sdk._cli._auth._group import auth_group
+from pngx_sdk._cli._output._run_report import RunReport
 from pngx_sdk._cli._version import exit_with_version
 
 app = typer.Typer(
@@ -14,6 +17,7 @@ app = typer.Typer(
     no_args_is_help=True,
     pretty_exceptions_show_locals=False,
 )
+app.add_typer(auth_group)
 
 
 @app.callback(invoke_without_command=True)
@@ -31,4 +35,4 @@ def main(
 
 def run_cli() -> None:
     """Run the CLI as the ``pngx`` console script does."""
-    app()
+    app(obj=RunReport(as_json="--json" in sys.argv[1:]))
