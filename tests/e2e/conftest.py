@@ -4,6 +4,7 @@ import json
 import secrets
 import time
 from collections.abc import Iterator
+from contextlib import contextmanager
 from http.client import HTTPConnection, HTTPException
 
 import pytest
@@ -53,24 +54,43 @@ def _await_token(host: str, port: int, container: DockerContainer) -> str:
     raise TimeoutError(f"Paperless-ngx did not start:\n{log}")
 
 
+@contextmanager
+def _serving(network: Network, database: int, language: str) -> Iterator[Connection]:
+    server = (
+        DockerContainer(_PAPERLESS_IMAGE)
+        .with_network(network)
+        .with_env("PAPERLESS_REDIS", f"redis://broker:6379/{database}")
+        # The default is "::", which a host without IPv6 cannot bind.
+        .with_env("PAPERLESS_BIND_ADDR", "0.0.0.0")
+        .with_env("PAPERLESS_OCR_LANGUAGE", language)
+        .with_env("PAPERLESS_SECRET_KEY", secrets.token_urlsafe())
+        .with_env("PAPERLESS_ADMIN_USER", _ADMIN)
+        .with_env("PAPERLESS_ADMIN_PASSWORD", _ADMIN)
+        .with_exposed_ports(_PORT)
+    )
+    with server:
+        host = server.get_container_host_ip()
+        port = int(server.get_exposed_port(_PORT))
+        token = _await_token(host, port, server)
+        yield Connection(f"http://{host}:{port}", token)
+
+
 @pytest.fixture(scope="session")
-def paperless() -> Iterator[Connection]:
+def broker_network() -> Iterator[Network]:
     with Network() as network:
         redis = DockerContainer(_REDIS_IMAGE).with_network(network)
         with redis.with_network_aliases("broker"):
-            server = (
-                DockerContainer(_PAPERLESS_IMAGE)
-                .with_network(network)
-                .with_env("PAPERLESS_REDIS", "redis://broker:6379")
-                # The default is "::", which a host without IPv6 cannot bind.
-                .with_env("PAPERLESS_BIND_ADDR", "0.0.0.0")
-                .with_env("PAPERLESS_SECRET_KEY", secrets.token_urlsafe())
-                .with_env("PAPERLESS_ADMIN_USER", _ADMIN)
-                .with_env("PAPERLESS_ADMIN_PASSWORD", _ADMIN)
-                .with_exposed_ports(_PORT)
-            )
-            with server:
-                host = server.get_container_host_ip()
-                port = int(server.get_exposed_port(_PORT))
-                token = _await_token(host, port, server)
-                yield Connection(f"http://{host}:{port}", token)
+            yield network
+
+
+@pytest.fixture(scope="session")
+def paperless(broker_network: Network) -> Iterator[Connection]:
+    with _serving(broker_network, database=0, language="eng") as connection:
+        yield connection
+
+
+@pytest.fixture(scope="module")
+def german_paperless(broker_network: Network) -> Iterator[Connection]:
+    """A second server, for the one thing that depends on the language."""
+    with _serving(broker_network, database=1, language="deu") as connection:
+        yield connection
