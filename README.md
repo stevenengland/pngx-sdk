@@ -7,10 +7,10 @@
 > *Paperless-ngx from the command line, for people and agents.*
 
 > [!WARNING]
-> **Pre-alpha.** Only `pngx --version`, `pngx auth login`, `pngx auth status`
-> and `pngx auth logout` work today. No command searches, reads or changes
-> documents yet. This is an unofficial project. It is not affiliated with
-> [Paperless-ngx](https://docs.paperless-ngx.com/).
+> **Pre-alpha.** Only `pngx --version`, `pngx auth login`, `pngx auth status`,
+> `pngx auth logout` and `pngx search` work today. No command reads the full
+> text, uploads or changes documents yet. This is an unofficial project. It is
+> not affiliated with [Paperless-ngx](https://docs.paperless-ngx.com/).
 
 ## What it will do
 
@@ -36,8 +36,8 @@ accounts or workflows are deliberately not part of it.
 ## Requirements
 
 - Python 3.12, 3.13 and 3.14 are supported.
-- Paperless-ngx 3.0 or newer. `auth login` and `auth status` are the first
-  commands that talk to a server.
+- Paperless-ngx 3.0 or newer. `auth login`, `auth status` and `search` talk to
+  the server.
 
 ## Installation
 
@@ -75,6 +75,19 @@ pngx auth status
 The
 [reference](https://github.com/stevenengland/pngx-sdk/blob/main/skills/pngx/reference.md)
 lists all flags, the settings file and the exit codes.
+
+## Search
+
+`search` finds documents whose title or recognised text holds every word.
+Without a text it lists the newest documents.
+
+```bash
+pngx search "heating advance"
+pngx search "heating advance" --json
+```
+
+The last line of the table says how many documents match and how to get the next
+page. `search` does not search the name of the correspondent.
 
 ## Why the name says SDK
 

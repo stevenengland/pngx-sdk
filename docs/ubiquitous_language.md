@@ -33,6 +33,10 @@ labels in the German web interface may differ.
 | **Master data** | Tags, correspondents, document types and custom fields together. German: Stammdaten. |
 | **Backend** | What talks to the server on behalf of the command line. A protocol in `_backend`. |
 | **Adapter** | An implementation of the backend on top of one library, in `_backends`. |
+| **Port** | A group of backend operations, such as `documents` or `master_data`. |
+| **Catalogue** | The master data of one run. It leads from an id to a name and from a name to its entry. |
+| **Candidate** | An entry that a refused name could have meant. |
+| **Snippet** | The text around a match of a search. |
 | **Connection** | The address of a server, the API token for it and the time limit of a request. |
 | **Setting** | A value that steers a run, such as the address, the page size or the timeout. |
 | **Source** | The place a setting comes from: a flag, the environment, `config.toml` or the stored login. |

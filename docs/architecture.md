@@ -18,19 +18,29 @@ internal. It may change without notice. No Python API is promised yet.
 | `__main__.py` | Entry point for `python -m pngx_sdk`. |
 | `_cli/_app.py` | Root of the command line. `run_cli` is what the `pngx` script calls, and the one place that turns a failure into output and an exit code. |
 | `_cli/_options.py` | The options that several commands share. |
+| `_cli/_command_options.py` | `CommandWithOptions`, for a command that takes its options as one dataclass. |
+| `_cli/_search/` | The `search` command, its options and its result in both output forms. |
+| `_cli/_master_data/` | The catalogue: names for ids, and custom fields for names. |
 | `_cli/_auth/` | The `auth` group: the `login`, `status` and `logout` commands, what `login` asks, and the one request to the server. |
 | `_cli/_settings/` | Flags, environment and `config.toml`, the settings directory, the stored login, and the binding of a token to its server. |
-| `_cli/_output/` | The run report, the table, the error object, the warning codes and the exit code table. |
+| `_cli/_output/` | The run report, the table, the error object, the warning codes, the exit code table and the removal of control characters. |
 | `_cli/_cli_failure.py` | `CliFailure`, the error for a failure that no server answered. |
 | `_cli/_cli_error_code.py` | `CliErrorCode`: the reasons of a failure that no server answered. |
 | `_cli/_version.py` | The `--version` report. |
-| `_backend/_port.py` | The `Backend` protocol: the operations a backend offers. |
+| `_backend/_port.py` | The `Backend` protocol: `server_info` and the ports `documents` and `master_data`. |
+| `_backend/_documents_port.py`, `_master_data_port.py` | The operations on documents and on master data. |
+| `_backend/_document_query.py`, `_document_page.py`, `_found_document.py`, `_field_value.py` | What a search asks for and what it returns. |
+| `_backend/_master_data_entry.py`, `_custom_field.py` | An entry of the master data, and a custom field with the labels of its options. |
 | `_backend/_connection.py` | `Connection`: server address, API token and time limit. The token stays out of `repr`. |
 | `_backend/_server_info.py` | `ServerInfo`: the versions a server reports. |
 | `_backend/_backend_error.py` | `BackendError`, the one error a backend raises. |
 | `_backend/_error_kind.py` | `ErrorKind`: the stable reason of a failure, and whether a retry may help. |
 | `_backends/_factory.py` | `open_backend`, the one place that chooses the backend. |
-| `_backends/_pypaperless/` | The adapter for `pypaperless`: one module for the client, one for error translation. |
+| `_backends/_pypaperless/` | The adapter for `pypaperless`. |
+| `_backends/_pypaperless/_adapter.py` | Opens the client and offers the ports. |
+| `_backends/_pypaperless/_documents.py`, `_master_data.py` | The operations of the two ports. |
+| `_backends/_pypaperless/_answer_reader.py`, `*_answer.py` | Ask for one page and check each answer against a dataclass. |
+| `_backends/_pypaperless/_error_translation.py` | Turns a library error into a `BackendError`. |
 
 ## Direction of dependencies
 
@@ -60,6 +70,26 @@ command ──> load_settings ──> Settings.connection() ──> open_backend
 run_cli ────────┴──> table or JSON on stdout, exit code
 ```
 
+`search` also passes the backend to the catalogue, which stands between the
+backend and the output:
+
+```text
+search_command ──> Catalogue.custom_fields() ──> backend.master_data
+               ──> backend.documents.search()
+               ──> Catalogue.correspondents() ──> backend.master_data
+               ──> SearchResult ──> RunReport.show()
+```
+
+The backend returns ids and the lists of master data. The catalogue turns ids
+into names and the names after `--field` into custom fields. It loads each kind
+once per run.
+
+The server parameter behind the search text stands in one constant in
+`_documents.py`.
+
+A command with more than five parameters declares its options as one dataclass
+and registers it with `CommandWithOptions`. `search` does that.
+
 A command follows these steps:
 
 1. It takes the report that `run_cli` made and calls `load_settings`.
@@ -87,11 +117,11 @@ answered is a `CliFailure`. `auth login` also raises `BackendError` with
 ## How the backend grows
 
 The protocol holds only what a command uses. Today that is `server_info`,
-which proves that the boundary works. Each new command adds one slice, in one
-change:
+`documents.search`, `master_data.correspondents` and
+`master_data.custom_fields`. Each new command adds one slice, in one change:
 
-1. The operation in the `Backend` protocol, with its own input and result
-   types in `_backend`.
+1. The operation in the `Backend` protocol or in one of its ports, with its own
+   input and result types in `_backend`.
 2. The implementation in the adapter.
 3. A contract test in `tests/backend/`.
 4. The command in `_cli`, with its tests.
