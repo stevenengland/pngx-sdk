@@ -167,8 +167,8 @@ format, so a reader can compare them.
 An error has a fixed code, a plain message and whether another try is
 worthwhile. With `--json` the run prints the usual object with `ok` set to
 `false` and `error` holding `code`, `message` and `retry`. `items` keeps what
-is known. Without `--json` the message goes to stderr. A usage error without
-`--json` prints the usage line and the reason.
+is known. Without `--json` the message goes to stderr. There, an unknown
+command or option prints the usage line and the reason instead.
 
 A warning is an object with `code` and `message`. It goes to stderr and into
 `warnings`, and it never changes the exit code.

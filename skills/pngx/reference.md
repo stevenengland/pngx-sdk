@@ -147,7 +147,8 @@ The table then shows a backslash escape.
 
 An `error` has `code`, `message` and `retry`. Decide by `code`. The message
 may change. Without `--json` the error goes to stderr as
-`Error (code): message`. A usage error then prints the usage line and the reason.
+`Error (code): message`. An unknown command or option prints the usage line and
+the reason instead.
 
 | Exit | Code | Meaning | Retry |
 |---|---|---|---|
