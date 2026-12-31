@@ -553,7 +553,8 @@ A new tag, correspondent or document type is matched automatically, as in the
 web interface: the server learns from the documents that have the entry and then
 assigns it to new documents by itself. As long as no document has the entry,
 the server assigns it to none. Paperless-ngx starts to learn only once at least
-one entry is matched automatically. The rule can be changed in the web interface. A
+one entry is matched automatically. The rule can be changed in the web interface.
+For a tag that names a status, such as "paid", switch the rule off there. A
 custom field has no such rule.
 
 A new tag, correspondent or document type belongs to the user of the token.

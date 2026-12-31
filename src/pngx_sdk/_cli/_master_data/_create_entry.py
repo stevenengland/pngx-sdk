@@ -14,7 +14,7 @@ from pngx_sdk._cli._master_data._name_check import checked_name
 from pngx_sdk._cli._master_data._noun import Noun
 from pngx_sdk._cli._output._run_report import report_of
 
-# Provisional. The web interface preselects it, but a request without it does not.
+# The web interface preselects it, but a request without it does not.
 _ASSIGNED_AUTOMATICALLY = True
 
 
