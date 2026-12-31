@@ -44,10 +44,7 @@ class SearchResult:
                 "title": document.title,
                 "created": document.created.isoformat(),
                 "correspondent": self._correspondent_item(document),
-                "fields": {
-                    column.name: column.shown(document.fields.get(column.id))
-                    for column in self.columns
-                },
+                "fields": self._shown_fields(document),
                 "url": f"{url}/documents/{document.id}",
                 **({"snippet": document.snippet} if with_snippet else {}),
             }
@@ -67,20 +64,22 @@ class SearchResult:
             return None
         return asdict(self.correspondents[document.correspondent])
 
+    def _shown_fields(self, document: FoundDocument) -> dict[str, FieldValue]:
+        return {
+            column.name: column.shown(document.fields.get(column.id))
+            for column in self.columns
+        }
+
     def _column_names(self) -> list[str]:
         return [column.name for column in self.columns]
 
     def _row(self, document: FoundDocument) -> tuple[str, ...]:
-        cells = [
-            _cell(column.shown(document.fields.get(column.id)))
-            for column in self.columns
-        ]
         return (
             str(document.id),
             document.created.isoformat(),
             self._correspondent_name(document.correspondent),
             document.title,
-            *cells,
+            *map(_cell, self._shown_fields(document).values()),
         )
 
     def _correspondent_name(self, correspondent: int | None) -> str:
