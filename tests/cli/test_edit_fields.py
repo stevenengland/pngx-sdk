@@ -1,0 +1,250 @@
+"""``edit``: custom fields, one value of each kind."""
+
+from collections.abc import Callable
+from typing import Any
+
+import pytest
+
+from tests.backend._canned_answers import (
+    BULK_EDIT,
+    CUSTOM_FIELDS,
+    DOCUMENTS,
+    custom_field,
+    description,
+    editable,
+    listing,
+)
+from tests.backend._stub_server import StubPaperless
+from tests.cli._finished_run import FinishedRun
+
+Pngx = Callable[..., FinishedRun]
+_FOREIGN = editable(17, user_can_change=False)
+
+
+@pytest.fixture(autouse=True)
+def archive(paperless: StubPaperless, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Document 7 without a field, 15 and 16 to link to, and 17 of somebody else."""
+    monkeypatch.setenv("PNGX_URL", paperless.url)
+    monkeypatch.setenv("PNGX_TOKEN", "stub-credential")
+    paperless.answer(
+        CUSTOM_FIELDS,
+        listing(
+            custom_field(1, "Reference"),
+            custom_field(2, "Remarks", "longtext"),
+            custom_field(3, "Page", "url"),
+            custom_field(4, "Due", "date"),
+            custom_field(5, "Done", "boolean"),
+            custom_field(6, "Year", "integer"),
+            custom_field(7, "Rate", "float"),
+            custom_field(8, "Sum", "monetary"),
+            custom_field(9, "Related", "documentlink"),
+            custom_field(10, "State", a1="Open", b2="Paid", c3="paid"),
+            custom_field(11, "Shape", "hologram"),
+            custom_field(12, "a=b"),
+        ),
+    )
+    _store(paperless, [])
+    paperless.answer(f"{DOCUMENTS}7/", description("PUT"), method="OPTIONS")
+    paperless.answer(BULK_EDIT, {"result": "OK", "task_id": "a1"}, method="POST")
+
+
+def _store(paperless: StubPaperless, custom_fields: list[dict[str, Any]]) -> None:
+    documents = (
+        editable(7, custom_fields=custom_fields),
+        editable(15),
+        editable(16),
+        _FOREIGN,
+    )
+    paperless.answer(DOCUMENTS, listing(*documents))
+
+
+def _changes(field: str, **sides: object) -> list[dict[str, object]]:
+    """One change. A side without the field is left out, as ``show`` does."""
+    return [{"field": f"fields.{field}", **sides}]
+
+
+@pytest.mark.parametrize(
+    ("given", "field", "field_id", "stored", "shown"),
+    [
+        ("Reference= R-1 ", "Reference", 1, "R-1", "R-1"),
+        ("reference=a=b", "Reference", 1, "a=b", "a=b"),
+        ("id:12=x", "a=b", 12, "x", "x"),
+        (f"Remarks={'x' * 200}", "Remarks", 2, "x" * 200, "x" * 200),
+        (
+            "Page=mailto:a@example.com",
+            "Page",
+            3,
+            "mailto:a@example.com",
+            "mailto:a@example.com",
+        ),
+        ("Due=2026-12-31", "Due", 4, "2026-12-31", "2026-12-31"),
+        ("Done=true", "Done", 5, True, True),
+        ("Done=No", "Done", 5, False, False),
+        ("Year=2026", "Year", 6, 2026, 2026),
+        ("Rate=-1.50", "Rate", 7, -1.5, -1.5),
+        ("Sum=EUR12.5", "Sum", 8, "EUR12.50", "EUR12.50"),
+        ("Sum=EUR-1200", "Sum", 8, "EUR-1200.00", "EUR-1200.00"),
+        ("Related=15, 16,15", "Related", 9, [15, 16], [15, 16]),
+        ("State=Open", "State", 10, "a1", "Open"),
+        ("State=OPEN", "State", 10, "a1", "Open"),
+        ("State=paid", "State", 10, "c3", "paid"),
+        ("State=id:b2", "State", 10, "b2", "Paid"),
+        ("Reference=", "Reference", 1, None, None),
+        ("State=", "State", 10, None, None),
+    ],
+)
+def test_a_value_is_shown_as_read_and_sent_as_the_server_stores_it(
+    pngx: Pngx,
+    paperless: StubPaperless,
+    given: str,
+    field: str,
+    field_id: int,
+    stored: object,
+    shown: object,
+) -> None:
+    planned = pngx("edit", "7", "--set-field", given, "--json")
+    paperless.on_change = lambda: _store(
+        paperless, [{"field": field_id, "value": stored}]
+    )
+
+    done = pngx("edit", "7", "--set-field", given, "--apply", "--json")
+
+    assert planned.item["changes"] == _changes(field, after=shown)
+    assert done.item == {**planned.item, "outcome": "changed"}
+    assert paperless.changes_for(BULK_EDIT)[0]["parameters"] == {
+        "add_custom_fields": {str(field_id): stored},
+        "remove_custom_fields": [],
+    }
+
+
+@pytest.mark.parametrize(
+    ("given", "named"),
+    [
+        (f"Reference={'x' * 129}", "129"),
+        ("Page=example.com", "https://"),
+        (f"Page=https://example.com/{'x' * 200}", "200"),
+        ("Due=31.12.2026", "YYYY-MM-DD"),
+        ("Done=maybe", "true or false"),
+        ("Year=12.5", "whole number"),
+        ("Year=2147483648", "whole number"),
+        # Python itself refuses to read more than 4300 digits.
+        (f"Year={'9' * 5000}", "whole number"),
+        ("Rate=1,5", "point"),
+        ("Rate=nan", "point"),
+        ("Sum=12.50", "EUR12.50"),
+        ("Sum=EUR12,50", "EUR12.50"),
+        ("Sum=eur12.50", "EUR12.50"),
+        ("Related=Letter", "ids of documents"),
+        (f"Related={'9' * 5000}", "ids of documents"),
+        ("Related=7", "itself"),
+        ("Related=15,77", "77"),
+        ("State=Late", "Open, Paid, paid"),
+        ("State=PAID", "id:b2, id:c3"),
+        ("Shape=round", "hologram"),
+    ],
+)
+def test_a_wrong_value_is_refused_before_anything_is_sent(
+    pngx: Pngx, paperless: StubPaperless, given: str, named: str
+) -> None:
+    run = pngx("edit", "7", "--set-field", given, "--apply", "--json")
+
+    assert run.exit_code == 4
+    assert run.envelope["error"]["code"] == "invalid_value"
+    assert named in run.envelope["error"]["message"]
+    assert run.envelope["applied"] is False
+    assert paperless.changes_for(BULK_EDIT) == []
+
+
+@pytest.mark.parametrize(
+    "flags",
+    [
+        ("--set-field", "Reference"),
+        ("--set-field", "=R-1"),
+        ("--set-field", "Reference=1", "--set-field", "reference=2"),
+        ("--set-field", "Reference=1", "--remove-field", "Reference"),
+    ],
+)
+def test_input_that_contradicts_itself_is_a_usage_error(
+    pngx: Pngx, paperless: StubPaperless, flags: tuple[str, ...]
+) -> None:
+    run = pngx("edit", "7", *flags, "--apply", "--json")
+
+    assert (run.exit_code, run.envelope["error"]["code"]) == (2, "usage")
+    assert paperless.changes_for(BULK_EDIT) == []
+
+
+@pytest.mark.parametrize("stored", [None, ""])
+def test_a_field_without_a_value_differs_from_no_field(
+    pngx: Pngx, paperless: StubPaperless, stored: str | None
+) -> None:
+    """JSON says it as ``show`` does: ``null`` or an empty text, and no key."""
+    _store(paperless, [{"field": 1, "value": stored}])
+
+    removed = pngx("edit", "7", "--remove-field", "Reference", "--json")
+    emptied = pngx("edit", "7", "--set-field", "Remarks=", "--json")
+    table = pngx("edit", "7", "--remove-field", "Reference", "--set-field", "Remarks=")
+
+    assert removed.item["changes"] == _changes("Reference", before=stored)
+    assert emptied.item["changes"] == _changes("Remarks", after=None)
+    assert table.stdout.splitlines()[1:] == [
+        "7   Letter 7  planned  fields.Remarks    (not assigned)  (empty)",
+        "7   Letter 7  planned  fields.Reference  (empty)         (not assigned)",
+    ]
+
+
+@pytest.mark.parametrize(
+    ("stored", "flags"),
+    [
+        ([{"field": 1, "value": ""}], ("--set-field", "Reference=")),
+        ([{"field": 9, "value": [16, 15]}], ("--set-field", "Related=15,16")),
+        ([{"field": 5, "value": True}], ("--set-field", "Done=yes")),
+        ([], ("--remove-field", "Reference")),
+    ],
+)
+def test_a_value_that_means_the_same_is_unchanged(
+    pngx: Pngx,
+    paperless: StubPaperless,
+    stored: list[dict[str, Any]],
+    flags: tuple[str, ...],
+) -> None:
+    _store(paperless, stored)
+
+    run = pngx("edit", "7", *flags, "--apply", "--json")
+
+    assert (run.exit_code, run.item["outcome"], run.item["changes"]) == (
+        0,
+        "unchanged",
+        [],
+    )
+    assert run.envelope["applied"] is False
+    assert paperless.changes_for(BULK_EDIT) == []
+
+
+def test_a_field_is_removed_and_the_other_fields_stay(
+    pngx: Pngx, paperless: StubPaperless
+) -> None:
+    year = {"field": 6, "value": 2026}
+    _store(paperless, [{"field": 1, "value": "R-1"}, year])
+    paperless.on_change = lambda: _store(paperless, [year])
+
+    run = pngx("edit", "7", "--remove-field", "Reference", "--apply", "--json")
+
+    assert run.exit_code == 0
+    assert run.item["changes"] == _changes("Reference", before="R-1")
+    assert paperless.changes_for(BULK_EDIT)[0]["parameters"] == {
+        "add_custom_fields": {},
+        "remove_custom_fields": [1],
+    }
+
+
+@pytest.mark.parametrize("flags", [(), ("--apply",)])
+def test_a_link_to_a_document_of_somebody_else_is_refused(
+    pngx: Pngx, paperless: StubPaperless, flags: tuple[str, ...]
+) -> None:
+    """The server writes the link on both sides and would refuse the whole call."""
+    run = pngx("edit", "7", "--set-field", "Related=15,17", *flags, "--json")
+
+    assert (run.exit_code, run.envelope["error"]["code"]) == (13, "forbidden")
+    assert "17" in run.envelope["error"]["message"]
+    assert run.envelope["applied"] is False
+    assert paperless.changes_for(BULK_EDIT) == []

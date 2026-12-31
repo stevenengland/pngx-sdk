@@ -13,6 +13,7 @@ from pngx_sdk._backend._backend_error import BackendError
 from pngx_sdk._backend._document_properties import DocumentProperties
 from pngx_sdk._backend._document_state import DocumentState
 from pngx_sdk._backend._error_kind import ErrorKind
+from pngx_sdk._backend._field_value import FieldValue
 from pngx_sdk._backends._pypaperless._answer_reader import fetch, read_answer
 from pngx_sdk._backends._pypaperless._change_request import send_change
 from pngx_sdk._backends._pypaperless._description_answer import DescriptionAnswer
@@ -62,6 +63,20 @@ class EditableDocuments:
         """Remove tags from all documents, then add others."""
         tags = {"add_tags": list(add), "remove_tags": list(remove)}
         await self._send_bulk("modify_tags", ids, tags)
+
+    async def modify_fields(
+        self,
+        ids: Sequence[int],
+        *,
+        assign: Mapping[int, FieldValue],
+        remove: Collection[int],
+    ) -> None:
+        """Set custom fields of all documents and remove others."""
+        custom_fields = {
+            "add_custom_fields": {str(each): new for each, new in assign.items()},
+            "remove_custom_fields": list(remove),
+        }
+        await self._send_bulk("modify_custom_fields", ids, custom_fields)
 
     async def update(self, document_id: int, properties: DocumentProperties) -> None:
         """Set properties of one document."""

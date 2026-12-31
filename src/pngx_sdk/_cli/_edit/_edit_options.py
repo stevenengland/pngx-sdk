@@ -51,5 +51,21 @@ class EditOptions(SharedOptions):
             "--remove-tag", help=f"Tag to remove. {_NAME_OR_ID} Can be repeated."
         ),
     ] = None
+    set_fields: Annotated[
+        list[str] | None,
+        typer.Option(
+            "--set-field",
+            metavar="NAME=VALUE",
+            help="Custom field to set. Can be repeated.",
+        ),
+    ] = None
+    remove_fields: Annotated[
+        list[str] | None,
+        typer.Option(
+            "--remove-field",
+            metavar="NAME",
+            help="Custom field to take off the document. Can be repeated.",
+        ),
+    ] = None
     apply: ApplyOption = False
     wait: WaitOption = 120

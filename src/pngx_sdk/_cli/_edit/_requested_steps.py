@@ -9,9 +9,11 @@ from pngx_sdk._cli._cli_failure import CliFailure
 from pngx_sdk._cli._date_input import parse_date
 from pngx_sdk._cli._edit._change_step import ChangeStep
 from pngx_sdk._cli._edit._edit_options import EditOptions
+from pngx_sdk._cli._edit._field_step import FieldStep
 from pngx_sdk._cli._edit._property_step import PropertyStep
 from pngx_sdk._cli._edit._tag_step import TagStep
 from pngx_sdk._cli._master_data._catalogue import Catalogue
+from pngx_sdk._cli._master_data._field_assignment import look_up_assignments
 from pngx_sdk._cli._master_data._tag_tree import TagTree
 from pngx_sdk._cli._text_input import checked_text
 
@@ -57,7 +59,7 @@ async def look_up_steps(
         the server checks them before it changes anything.
 
     Raises:
-        CliFailure: When a name is wrong, or named twice.
+        CliFailure: When a name or a value is wrong, or named twice.
     """
     named = DocumentProperties(**properties)
     for sender in await catalogue.correspondents.by_name(_given(options.correspondent)):
@@ -67,6 +69,8 @@ async def look_up_steps(
     steps: list[ChangeStep] = []
     if options.add_tags or options.remove_tags:
         steps.append(await _tag_step(options, catalogue))
+    if options.set_fields or options.remove_fields:
+        steps.append(await _field_step(options, catalogue))
     if named:
         steps.append(PropertyStep(named))
     return steps
@@ -86,6 +90,8 @@ def _refuse_contradiction(options: EditOptions) -> None:
         options.clear_document_type or None,
         options.add_tags,
         options.remove_tags,
+        options.set_fields,
+        options.remove_fields,
     )
     if all(each is None for each in asked):
         raise _usage("Nothing to change. Name at least one new value.")
@@ -99,6 +105,19 @@ async def _tag_step(options: EditOptions, catalogue: Catalogue) -> TagStep:
         add=frozenset(tag.id for tag in add),
         remove=frozenset(tag.id for tag in remove),
         tree=TagTree(await catalogue.tags.all_entries()),
+    )
+
+
+async def _field_step(options: EditOptions, catalogue: Catalogue) -> FieldStep:
+    assigned = await look_up_assignments(
+        options.set_fields or (), catalogue.custom_fields
+    )
+    removed = await catalogue.custom_fields.by_name(options.remove_fields or ())
+    fields = [*(each.field for each in assigned), *removed]
+    _refuse_repeated("custom field", fields)
+    return FieldStep(
+        definitions={field.id: field for field in fields},
+        assign={each.field.id: each.stored for each in assigned},
     )
 
 

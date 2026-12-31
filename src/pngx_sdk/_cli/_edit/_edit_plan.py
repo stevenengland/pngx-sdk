@@ -1,12 +1,15 @@
 """Which documents a run changes, and which it may not."""
 
-from collections.abc import Sequence
+from collections.abc import Collection, Mapping, Sequence
 
 from pngx_sdk._backend._backend_error import BackendError
 from pngx_sdk._backend._documents_port import DocumentsPort
 from pngx_sdk._backend._error_kind import ErrorKind
+from pngx_sdk._cli._cli_error_code import CliErrorCode
+from pngx_sdk._cli._cli_failure import CliFailure
 from pngx_sdk._cli._edit._change_step import ChangeStep
 from pngx_sdk._cli._edit._edited_document import EditedDocument
+from pngx_sdk._cli._edit._field_step import FieldStep
 
 
 async def plan_documents(
@@ -24,19 +27,22 @@ async def plan_documents(
         is refused already.
 
     Raises:
-        BackendError: When a document is unknown.
+        BackendError: When a document is unknown, or one to link to may not be
+            changed.
+        CliFailure: When a document to link to is wrong.
     """
     wanted = list(dict.fromkeys(ids))
+    linked = {each for step in steps for each in _linked_by(step)}
     states = {state.id: state for state in await documents.states(wanted)}
     unknown = [each for each in wanted if each not in states]
     if unknown:
-        listed = ", ".join(map(str, unknown))
         raise BackendError(
             ErrorKind.NOT_FOUND,
             f"These documents do not exist, or the token may not see them: "
-            f"{listed}. Nothing was changed.",
+            f"{_listed(unknown)}. Nothing was changed.",
         )
-    rights = await documents.may_change(wanted)
+    rights = await documents.may_change(list({*wanted, *linked}))
+    _check_links(linked, wanted, rights)
     edited = [EditedDocument(states[each], steps) for each in wanted]
     for each in edited:
         if not rights.get(each.before.id, False):
@@ -44,3 +50,36 @@ async def plan_documents(
                 ErrorKind.FORBIDDEN, "The token may not change this document."
             )
     return edited
+
+
+def _linked_by(step: ChangeStep) -> Collection[int]:
+    return step.linked_documents if isinstance(step, FieldStep) else ()
+
+
+def _check_links(
+    linked: Collection[int], edited: Collection[int], rights: Mapping[int, bool]
+) -> None:
+    to_itself = [each for each in edited if each in linked]
+    if to_itself:
+        raise _wrong_link("A document cannot link to itself", to_itself)
+    unknown = [each for each in sorted(linked) if each not in rights]
+    if unknown:
+        raise _wrong_link(
+            "These documents to link to do not exist, or the token may not see them",
+            unknown,
+        )
+    fixed = [each for each in sorted(linked) if not rights[each]]
+    if fixed:
+        # The server writes the link on both sides.
+        raise BackendError(
+            ErrorKind.FORBIDDEN,
+            f"The token may not change these documents to link to: {_listed(fixed)}.",
+        )
+
+
+def _wrong_link(reason: str, ids: Collection[int]) -> CliFailure:
+    return CliFailure(CliErrorCode.INVALID_VALUE, f"{reason}: {_listed(ids)}.")
+
+
+def _listed(ids: Collection[int]) -> str:
+    return ", ".join(map(str, ids))

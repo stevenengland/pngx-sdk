@@ -167,6 +167,29 @@ async def test_tags_are_added_and_removed_in_one_call(paperless: StubPaperless) 
     ]
 
 
+@pytest.mark.asyncio
+async def test_fields_are_set_and_removed_in_one_call(paperless: StubPaperless) -> None:
+    paperless.answer(BULK_EDIT, {"result": "OK", "task_id": "a1"}, method="POST")
+
+    await _with_backend(
+        paperless,
+        lambda backend: backend.documents.modify_fields(
+            [7, 9], assign={1: "R-1", 2: True, 3: [15], 4: None}, remove=[5]
+        ),
+    )
+
+    assert paperless.changes_for(BULK_EDIT) == [
+        {
+            "documents": [7, 9],
+            "method": "modify_custom_fields",
+            "parameters": {
+                "add_custom_fields": {"1": "R-1", "2": True, "3": [15], "4": None},
+                "remove_custom_fields": [5],
+            },
+        }
+    ]
+
+
 _EVERY_CHANGE = pytest.mark.parametrize(
     ("method", "path", "change"),
     [
@@ -180,8 +203,15 @@ _EVERY_CHANGE = pytest.mark.parametrize(
             BULK_EDIT,
             lambda backend: backend.documents.modify_tags([7], add=[3], remove=[]),
         ),
+        (
+            "POST",
+            BULK_EDIT,
+            lambda backend: backend.documents.modify_fields(
+                [7], assign={1: "R-1"}, remove=[]
+            ),
+        ),
     ],
-    ids=["properties", "tags"],
+    ids=["properties", "tags", "fields"],
 )
 
 

@@ -9,13 +9,14 @@ from pngx_sdk._backend._document_page import DocumentPage
 from pngx_sdk._backend._document_properties import DocumentProperties
 from pngx_sdk._backend._document_query import DocumentQuery
 from pngx_sdk._backend._document_state import DocumentState
+from pngx_sdk._backend._field_value import FieldValue
 
 
 class DocumentsPort(Protocol):
     """Reads and changes documents. References to master data stay ids.
 
-    A change returns nothing. ``modify_tags`` only says that the server accepted
-    it, so read the documents again to see the result.
+    A change returns nothing. ``modify_tags`` and ``modify_fields`` only say that
+    the server accepted it, so read the documents again to see the result.
     """
 
     async def search(self, query: DocumentQuery) -> DocumentPage:
@@ -65,6 +66,19 @@ class DocumentsPort(Protocol):
 
         The server also removes the tags below a removed one and adds the ones
         above an added one. It refuses the whole call when it refuses one id.
+        """
+        ...
+
+    async def modify_fields(
+        self,
+        ids: Sequence[int],
+        *,
+        assign: Mapping[int, FieldValue],
+        remove: Collection[int],
+    ) -> None:
+        """Set custom fields of all documents and remove others. Keep the rest.
+
+        It refuses the whole call when it refuses one id.
         """
         ...
 

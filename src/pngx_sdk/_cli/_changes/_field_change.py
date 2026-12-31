@@ -5,16 +5,18 @@ from dataclasses import dataclass
 
 from pngx_sdk._backend._field_value import FieldValue
 from pngx_sdk._backend._master_data_entry import MasterDataEntry
+from pngx_sdk._cli._changes._field_gap import FieldGap
 from pngx_sdk._cli._master_data._label import entry_cell, entry_item
 from pngx_sdk._cli._output._field_cell import field_cell
 
-type ChangedValue = FieldValue | MasterDataEntry | Sequence[str | MasterDataEntry]
+type ChangedValue = (
+    FieldValue | FieldGap | MasterDataEntry | Sequence[str | MasterDataEntry]
+)
 """A text, a number, a yes or no, an entry, or several of them.
 
-``None`` means that there is nothing.
+``None`` means that there is nothing. A custom field says with a ``FieldGap``
+whether the document has it at all.
 """
-
-_EMPTY = "(empty)"
 
 
 @dataclass(frozen=True, slots=True)
@@ -26,12 +28,17 @@ class FieldChange:
     after: ChangedValue
 
     def as_item(self) -> dict[str, object]:
-        """Return the JSON form."""
-        return {
-            "field": self.field,
-            "before": _as_json(self.before),
-            "after": _as_json(self.after),
+        """Return the JSON form.
+
+        A side on which the document does not have the custom field is left out.
+        """
+        sides = {"before": self.before, "after": self.after}
+        present = {
+            side: _as_json(shown)
+            for side, shown in sides.items()
+            if shown is not FieldGap.NOT_ASSIGNED
         }
+        return {"field": self.field, **present}
 
     def as_cells(self) -> dict[str, str]:
         """Return the cells of the table by their column."""
@@ -43,6 +50,8 @@ class FieldChange:
 
 
 def _as_json(shown: ChangedValue) -> object:
+    if isinstance(shown, FieldGap):
+        return None
     if isinstance(shown, MasterDataEntry):
         return entry_item(shown)
     if isinstance(shown, Sequence) and not isinstance(shown, str):
@@ -51,8 +60,10 @@ def _as_json(shown: ChangedValue) -> object:
 
 
 def _as_cell(shown: ChangedValue) -> str:
+    if isinstance(shown, FieldGap):
+        return shown.value
     if shown in ("", []):
-        return _EMPTY
+        return FieldGap.WITHOUT_VALUE.value
     if isinstance(shown, MasterDataEntry):
         return entry_cell(shown)
     if isinstance(shown, Sequence) and not isinstance(shown, str):

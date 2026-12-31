@@ -25,7 +25,7 @@ from pngx_sdk._cli._settings._load_settings import load_settings
 
 
 def edit_documents(ctx: typer.Context, options: EditOptions) -> None:
-    """Change title, date, tags, correspondent and document type.
+    """Change title, date, tags, correspondent, type and custom fields.
 
     Without --apply it only shows the plan.
     """
