@@ -2,6 +2,8 @@
 
 from dataclasses import dataclass
 
+from pngx_sdk._backend._document_filters import DocumentFilters
+
 
 @dataclass(frozen=True, slots=True)
 class DocumentQuery:
@@ -14,8 +16,10 @@ class DocumentQuery:
             newest first.
         page: Number of the page, starting with 1.
         page_size: How many documents a page holds.
+        filters: What a document has to meet besides the text.
     """
 
     text: str | None
     page: int
     page_size: int
+    filters: DocumentFilters = DocumentFilters()

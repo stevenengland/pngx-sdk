@@ -86,7 +86,9 @@ def test_the_help_lists_every_option_once(pngx: Pngx) -> None:
 
     assert run.exit_code == 0
     assert "Find documents by text" in run.stdout
-    for option in ("--field", "--page", "--page-size", "--url", "--timeout", "--json"):
+    narrowing = ("--tag", "--correspondent", "--document-type")
+    shown = ("--field", "--page", "--page-size", "--url", "--timeout", "--json")
+    for option in (*narrowing, *shown):
         assert len(re.findall(f"{option} ", run.stdout)) == 1
 
 

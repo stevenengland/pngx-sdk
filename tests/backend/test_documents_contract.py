@@ -9,6 +9,7 @@ import pytest
 
 from pngx_sdk._backend._backend_error import BackendError
 from pngx_sdk._backend._connection import Connection
+from pngx_sdk._backend._document_filters import DocumentFilters
 from pngx_sdk._backend._document_page import DocumentPage
 from pngx_sdk._backend._document_query import DocumentQuery
 from pngx_sdk._backend._error_kind import ErrorKind
@@ -95,6 +96,44 @@ async def test_a_text_goes_out_as_it_is_and_asks_for_shortened_documents(
             "page": "3",
             "page_size": "20",
             "truncate_content": "true",
+        }
+    ]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("filters", "conditions"),
+    [
+        (DocumentFilters(tags=[8]), {"tags__id__all": "8"}),
+        (DocumentFilters(tags=[8, 3]), {"tags__id__all": "8,3"}),
+        (DocumentFilters(correspondent=12), {"correspondent__id": "12"}),
+        (DocumentFilters(document_type=4), {"document_type__id": "4"}),
+        (
+            DocumentFilters(tags=[8, 3], correspondent=12, document_type=4),
+            {
+                "tags__id__all": "8,3",
+                "correspondent__id": "12",
+                "document_type__id": "4",
+            },
+        ),
+    ],
+    ids=["tag", "every-tag", "correspondent", "type", "all"],
+)
+async def test_filters_go_out_next_to_the_text_and_the_page(
+    paperless: StubPaperless, filters: DocumentFilters, conditions: dict[str, str]
+) -> None:
+    paperless.answer(DOCUMENTS, listing())
+
+    async with open_backend(Connection(paperless.url, _TOKEN)) as backend:
+        await backend.documents.search(DocumentQuery("heating", 2, 20, filters))
+
+    assert paperless.queries_for(DOCUMENTS) == [
+        {
+            "text": "heating",
+            "page": "2",
+            "page_size": "20",
+            "truncate_content": "true",
+            **conditions,
         }
     ]
 

@@ -11,6 +11,7 @@ from pypaperless.transport import PaperlessTransport
 from pngx_sdk._backend._backend_error import BackendError
 from pngx_sdk._backend._document import Document
 from pngx_sdk._backend._document_file import DocumentFile
+from pngx_sdk._backend._document_filters import DocumentFilters
 from pngx_sdk._backend._document_page import DocumentPage
 from pngx_sdk._backend._document_query import DocumentQuery
 from pngx_sdk._backend._error_kind import ErrorKind
@@ -98,8 +99,18 @@ def _request_for(query: DocumentQuery) -> dict[str, str | int]:
         "page": query.page,
         "page_size": query.page_size,
         "truncate_content": "true",
+        **_conditions_of(query.filters),
     }
     if query.text is None:
         # Without the id, documents of one day may repeat on the next page.
         return {**wanted, "ordering": "-created,-id"}
     return {**wanted, _TEXT_PARAMETER: query.text}
+
+
+def _conditions_of(filters: DocumentFilters) -> dict[str, str | int]:
+    conditions = {
+        "tags__id__all": ",".join(map(str, filters.tags)),
+        "correspondent__id": filters.correspondent,
+        "document_type__id": filters.document_type,
+    }
+    return {name: wanted for name, wanted in conditions.items() if wanted}

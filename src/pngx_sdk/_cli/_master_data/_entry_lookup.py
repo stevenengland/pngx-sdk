@@ -74,16 +74,30 @@ class EntryLookup[Entry: MasterDataEntry]:
 
         Raises:
             CliFailure: When a name fits no entry, or several.
+            BackendError: Also when the token may not read the kind. A name
+                could then be checked against nothing.
         """
         if not names:
             return ()
-        entries = await self._entries
+        entries = await self._comparable()
         found = [find_entry(name, entries, self._kind) for name in names]
         return list({entry.id: entry for entry in found}.values())
 
     @cached_property
     def _entries(self) -> asyncio.Task[Sequence[Entry]]:
         return asyncio.create_task(self._load())
+
+    async def _comparable(self) -> Sequence[Entry]:
+        try:
+            return await self._entries
+        except BackendError as error:
+            if error.kind is not ErrorKind.FORBIDDEN:
+                raise
+            raise BackendError(
+                error.kind,
+                f"The API token may not read the {self._kind}, "
+                "so no name or id of them can be looked up.",
+            ) from None
 
     async def _readable(self) -> Sequence[Entry]:
         try:

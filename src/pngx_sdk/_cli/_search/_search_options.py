@@ -20,6 +20,28 @@ class SearchOptions(SharedOptions):
             show_default=False,
         ),
     ] = None
+    tags: Annotated[
+        list[str] | None,
+        typer.Option(
+            "--tag",
+            help="Only documents with this tag, by name or id. "
+            "Can be repeated, and a document must have all of them.",
+        ),
+    ] = None
+    correspondents: Annotated[
+        list[str] | None,
+        typer.Option(
+            "--correspondent",
+            help="Only documents of this correspondent, by name or id.",
+        ),
+    ] = None
+    document_types: Annotated[
+        list[str] | None,
+        typer.Option(
+            "--document-type",
+            help="Only documents of this type, by name or id.",
+        ),
+    ] = None
     fields: Annotated[
         list[str] | None,
         typer.Option(
