@@ -27,7 +27,7 @@ def show_auth_status(
     """Show the server and the login in use, and whether the server accepts it."""
     report = report_of(ctx)
     settings = load_settings({"url": url, "timeout": timeout}, os.environ, report.warn)
-    status = AuthStatus.before_the_request(settings)
+    status = AuthStatus.before_the_request(settings.logins)
     _show(report, status)
     try:
         server = asyncio.run(_server_info(settings.connection()))

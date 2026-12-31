@@ -8,6 +8,8 @@ from pngx_sdk._cli._cli_failure import CliFailure
 from pngx_sdk._cli._output._warning_code import WarningCode
 from pngx_sdk._cli._settings._config_directory import config_directory
 from pngx_sdk._cli._settings._config_file import read_config_file
+from pngx_sdk._cli._settings._credentials_file import CredentialsFile
+from pngx_sdk._cli._settings._login_lookup import LoginLookup
 from pngx_sdk._cli._settings._setting_lookup import SettingLookup
 from pngx_sdk._cli._settings._settings import Settings
 
@@ -29,9 +31,10 @@ def load_settings(
         for the connection.
     """
     directory = config_directory(environ, platform.system(), pathlib.Path.home())
-    login_file = str(directory / "credentials.json")
+    stored = CredentialsFile(directory / "credentials.json")
     try:
-        entries = read_config_file(directory / "config.toml", warn)
-    except CliFailure as refusal:
-        return Settings(SettingLookup(flags, environ, {}), login_file, warn, refusal)
-    return Settings(SettingLookup(flags, environ, entries), login_file, warn)
+        entries, refusal = read_config_file(directory / "config.toml", warn), None
+    except CliFailure as error:
+        entries, refusal = {}, error
+    lookup = SettingLookup(flags, environ, entries)
+    return Settings(lookup, LoginLookup(lookup, stored), warn, refusal)

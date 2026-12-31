@@ -4,8 +4,8 @@ from dataclasses import asdict, dataclass
 from typing import Self
 
 from pngx_sdk._cli._output._table import format_table
+from pngx_sdk._cli._settings._login_lookup import LoginLookup
 from pngx_sdk._cli._settings._setting_source import SettingSource
-from pngx_sdk._cli._settings._settings import Settings
 
 _UNKNOWN = "unknown"
 
@@ -29,13 +29,13 @@ class AuthStatus:
     token_accepted: bool | None = None
 
     @classmethod
-    def before_the_request(cls, settings: Settings) -> Self:
+    def before_the_request(cls, logins: LoginLookup) -> Self:
         """Describe what is known without asking the server."""
         return cls(
-            url=settings.url,
-            url_source=settings.url_source,
-            token_source=settings.token_source,
-            login_file=settings.login_file,
+            url=logins.url,
+            url_source=logins.url_source,
+            token_source=logins.token_source,
+            login_file=str(logins.stored.path),
         )
 
     def as_item(self) -> dict[str, object]:

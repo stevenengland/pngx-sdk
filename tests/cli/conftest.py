@@ -1,6 +1,7 @@
 """Run ``pngx`` in the test process, against a stub server."""
 
 import importlib
+import json
 import os
 import pathlib
 import socket
@@ -34,6 +35,25 @@ def config_file() -> pathlib.Path:
     directory = pathlib.Path(os.environ["PNGX_CONFIG_DIR"])
     directory.mkdir()
     return directory / "config.toml"
+
+
+@pytest.fixture
+def credentials_file() -> pathlib.Path:
+    """Where a stored login belongs. Neither the file nor its directory exists."""
+    return pathlib.Path(os.environ["PNGX_CONFIG_DIR"]) / "credentials.json"
+
+
+@pytest.fixture
+def store_login(credentials_file: pathlib.Path) -> Callable[..., None]:
+    """Write a stored login by hand, as an earlier ``auth login`` left it."""
+
+    def store(url: str, token: str = "stub-credential") -> None:
+        credentials_file.parent.mkdir(mode=0o700, exist_ok=True)
+        login = {"version": 1, "url": url, "token": token}
+        credentials_file.write_text(json.dumps(login), encoding="utf-8")
+        credentials_file.chmod(0o600)
+
+    return store
 
 
 @pytest.fixture

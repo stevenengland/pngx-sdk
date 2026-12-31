@@ -1,5 +1,6 @@
 """The token goes to its own server and nowhere else."""
 
+import pathlib
 from collections.abc import Callable, Iterator
 
 import pytest
@@ -104,3 +105,119 @@ def test_a_local_server_needs_no_encryption(
     run = pngx("auth", "status", "--url", address, "--timeout", "0.5")
 
     assert "unencrypted" not in run.stderr
+
+
+def test_without_any_other_setting_the_stored_login_is_used(
+    pngx: Pngx,
+    store_login: Callable[..., None],
+    paperless: StubPaperless,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.delenv("PNGX_TOKEN")
+    store_login(paperless.url)
+
+    run = pngx("auth", "status", "--json")
+
+    assert run.exit_code == 0
+    assert run.item["url"] == paperless.url
+    assert run.item["url_source"] == "stored_login"
+    assert run.item["token_source"] == "stored_login"
+    assert paperless.authorizations == ["Token stub-credential"]
+
+
+def test_the_stored_token_goes_to_no_other_server(
+    pngx: Pngx,
+    store_login: Callable[..., None],
+    paperless: StubPaperless,
+    other_server: StubPaperless,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.delenv("PNGX_TOKEN")
+    store_login(paperless.url)
+
+    run = pngx("auth", "status", "--json", "--url", other_server.url)
+
+    assert run.exit_code == 2
+    assert run.envelope["error"]["code"] == "not_configured"
+    assert "--url" in run.envelope["error"]["message"]
+    assert run.item["url_source"] == "flag"
+    assert run.item["token_source"] == "stored_login"
+    assert paperless.authorizations == other_server.authorizations == []
+
+
+def test_the_setting_that_hides_the_stored_address_is_named(
+    pngx: Pngx,
+    store_login: Callable[..., None],
+    paperless: StubPaperless,
+    monkeypatch: pytest.MonkeyPatch,
+    config_file: pathlib.Path,
+) -> None:
+    monkeypatch.delenv("PNGX_TOKEN")
+    config_file.write_text('url = "https://paperless.example.com"', encoding="utf-8")
+    store_login(paperless.url)
+
+    run = pngx("auth", "status")
+
+    assert run.exit_code == 2
+    assert "url in config.toml" in run.stderr
+    assert paperless.authorizations == []
+
+
+def test_the_stored_token_goes_to_another_spelling_of_its_server(
+    pngx: Pngx,
+    store_login: Callable[..., None],
+    paperless: StubPaperless,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.delenv("PNGX_TOKEN")
+    # The stub stands in as HTTP proxy, so the name is never looked up.
+    monkeypatch.setenv("http_proxy", paperless.url)
+    store_login("http://paperless.example.com")
+
+    run = pngx("auth", "status", "--url", "HTTP://Paperless.Example.com:80/")
+
+    assert run.exit_code == 0
+
+
+def test_the_variable_wins_over_the_stored_token(
+    pngx: Pngx,
+    store_login: Callable[..., None],
+    paperless: StubPaperless,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    store_login(paperless.url, "another-credential")
+    monkeypatch.setenv("PNGX_URL", paperless.url)
+
+    run = pngx("auth", "status", "--json")
+
+    assert run.item["token_source"] == "environment"
+    assert paperless.authorizations[-1] == "Token stub-credential"
+
+
+def test_the_variable_is_not_sent_to_the_address_of_the_stored_login(
+    pngx: Pngx, store_login: Callable[..., None], paperless: StubPaperless
+) -> None:
+    store_login(paperless.url, "another-credential")
+
+    run = pngx("auth", "status", "--json")
+
+    assert run.exit_code == 2
+    assert "PNGX_URL" in run.envelope["error"]["message"]
+    assert run.item["url_source"] == "stored_login"
+    assert paperless.authorizations == []
+
+
+@pytest.mark.parametrize("content", [None, "damaged"])
+def test_the_variable_alone_is_told_what_it_needs_and_not_to_log_in(
+    pngx: Pngx, credentials_file: pathlib.Path, content: str | None
+) -> None:
+    """No login would help, because the variable never goes to its address."""
+    if content:
+        credentials_file.parent.mkdir()
+        credentials_file.write_text(content, encoding="utf-8")
+
+    run = pngx("auth", "status", "--json")
+
+    assert run.exit_code == 2
+    assert "PNGX_URL" in run.envelope["error"]["message"]
+    assert "auth login" not in run.envelope["error"]["message"]
