@@ -1,4 +1,4 @@
-"""Asking for one page of a list and checking what comes back."""
+"""Asking the server for something and checking what comes back."""
 
 from collections.abc import Mapping
 
@@ -9,18 +9,18 @@ from pypaperless.transport import PaperlessTransport
 from pngx_sdk._backends._pypaperless._error_translation import translate_error
 
 
-async def request_page(
+async def fetch(
     transport: PaperlessTransport, path: str, query: Mapping[str, str | int]
 ) -> httpx.Response:
-    """Request one page of a list by its number.
+    """Send one GET request.
 
-    The page iterator of ``pypaperless`` requests the link to the next page in
-    advance, so it is not used.
+    A list is asked for page by page. The page iterator of ``pypaperless``
+    requests the link to the next page in advance, so it is not used.
 
     Args:
         transport: The open connection.
-        path: Path of the list.
-        query: The query, with ``page`` and ``page_size``.
+        path: Path below the address of the server.
+        query: The parameters of the request.
 
     Returns:
         The answer, whatever its status is.

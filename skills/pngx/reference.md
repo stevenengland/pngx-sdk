@@ -408,6 +408,7 @@ the reason instead.
 | 1 | `internal_error` | Unexpected failure in `pngx` | no |
 | 2 | `usage` | Wrong use of the command, or a refused flag | no |
 | 2 | `not_configured` | A setting is missing or refused | no |
+| 3 | `not_found` | The document or its file does not exist, or the token may not see it | no |
 | 4 | `invalid_request` | The server refused a value, or the page does not exist | no |
 | 5 | `server_error` | The server failed | yes |
 | 8 | `unreachable` | No connection, or no answer in time | yes |

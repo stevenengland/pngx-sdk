@@ -15,6 +15,10 @@ TimeoutOption = Annotated[
         "--timeout", help="Seconds to wait for the server. Variable: PNGX_TIMEOUT."
     ),
 ]
+DocumentIdArgument = Annotated[
+    int,
+    typer.Argument(metavar="ID", min=1, help="Id of the document."),
+]
 PageOption = Annotated[
     int,
     typer.Option("--page", min=1, help="Number of the page to show."),

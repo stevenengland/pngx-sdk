@@ -9,7 +9,7 @@ from pypaperless.transport import PaperlessTransport
 from pngx_sdk._backend._custom_field import CustomField
 from pngx_sdk._backend._master_data_entry import MasterDataEntry
 from pngx_sdk._backends._pypaperless._custom_field_answer import CustomFieldAnswer
-from pngx_sdk._backends._pypaperless._answer_reader import read_answer, request_page
+from pngx_sdk._backends._pypaperless._answer_reader import fetch, read_answer
 from pngx_sdk._backends._pypaperless._page_answer import PageAnswer
 
 _PAGE_SIZE = 1000
@@ -40,7 +40,7 @@ class PypaperlessMasterData:
         page: int | None = 1
         while page:
             query = {"page": page, "page_size": _PAGE_SIZE}
-            response = await request_page(self._transport, path, query)
+            response = await fetch(self._transport, path, query)
             answer = read_answer(response, shape)
             entries.extend(answer.entries)
             page = page + 1 if answer.next_link else None

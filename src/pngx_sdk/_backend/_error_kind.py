@@ -6,6 +6,7 @@ from enum import StrEnum
 class ErrorKind(StrEnum):
     """Stable error codes, independent of the library underneath."""
 
+    NOT_FOUND = "not_found"
     INVALID_REQUEST = "invalid_request"
     UNREACHABLE = "unreachable"
     SERVER_ERROR = "server_error"

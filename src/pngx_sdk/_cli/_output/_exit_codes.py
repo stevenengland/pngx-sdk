@@ -10,6 +10,7 @@ EXIT_CODES = MappingProxyType[ErrorKind | CliErrorCode, int](
         CliErrorCode.INTERNAL_ERROR: 1,
         CliErrorCode.USAGE: 2,
         CliErrorCode.NOT_CONFIGURED: 2,
+        ErrorKind.NOT_FOUND: 3,
         ErrorKind.INVALID_REQUEST: 4,
         ErrorKind.SERVER_ERROR: 5,
         ErrorKind.UNREACHABLE: 8,

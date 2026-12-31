@@ -3,6 +3,7 @@
 from typing import Any
 
 DOCUMENTS = "/api/documents/"
+DOCUMENT = f"{DOCUMENTS}1423/"
 CORRESPONDENTS = "/api/correspondents/"
 CUSTOM_FIELDS = "/api/custom_fields/"
 
@@ -30,6 +31,25 @@ def document(document_id: int = 1423, **changes: Any) -> dict[str, Any]:
         "created": "2026-11-03",
         "correspondent": None,
         "tags": [],
+        "custom_fields": [],
+        **changes,
+    }
+
+
+def full_document(**changes: Any) -> dict[str, Any]:
+    """Document 1423 on its own, with every key that was asked for but the text."""
+    return {
+        "id": 1423,
+        "title": "Heating advance",
+        "created": "2026-11-03",
+        "correspondent": None,
+        "document_type": None,
+        "tags": [],
+        "archive_serial_number": None,
+        "added": "2026-11-04T09:12:31.250000Z",
+        "modified": "2026-11-05T10:00:00Z",
+        "original_file_name": "scan.pdf",
+        "archived_file_name": None,
         "custom_fields": [],
         **changes,
     }
