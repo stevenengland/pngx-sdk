@@ -26,3 +26,7 @@ class DownloadOptions(SharedOptions):
             show_default="the current directory",
         ),
     ] = "."
+    overwrite: Annotated[
+        bool,
+        typer.Option("--overwrite", help="Replace a file that exists."),
+    ] = False

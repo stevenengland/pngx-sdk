@@ -12,6 +12,7 @@ from pngx_sdk._backends._factory import open_backend
 from pngx_sdk._cli._command_options import CommandWithOptions
 from pngx_sdk._cli._download._download_options import DownloadOptions
 from pngx_sdk._cli._download._file_name import safe_file_name
+from pngx_sdk._cli._download._save_file import save_file
 from pngx_sdk._cli._output._clean_text import clean_text
 from pngx_sdk._cli._output._run_report import report_of
 from pngx_sdk._cli._settings._load_settings import load_settings
@@ -24,8 +25,7 @@ def download_document(ctx: typer.Context, options: DownloadOptions) -> None:
     fetched = asyncio.run(_fetch(settings.connection(), options))
     name = safe_file_name(fetched.name, f"document-{options.document_id}")
     target = _target(options.output, name)
-    with target.open("xb") as created:
-        created.write(fetched.raw)
+    save_file(fetched.raw, target, overwrite=options.overwrite)
     path = str(target.absolute())
     report.show(
         [{"id": options.document_id, "file": path}],
