@@ -6,5 +6,6 @@ from enum import StrEnum
 class WarningCode(StrEnum):
     """Stable codes of warnings. A warning never changes the exit code."""
 
+    UNKNOWN_SETTING = "unknown_setting"
     UNENCRYPTED_TOKEN = "unencrypted_token"
     UNCONFIRMED_TOKEN = "unconfirmed_token"

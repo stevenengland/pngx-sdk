@@ -1,6 +1,8 @@
 """Run ``pngx`` in the test process, against a stub server."""
 
 import importlib
+import os
+import pathlib
 import socket
 import sys
 from collections.abc import Callable, Iterator
@@ -24,6 +26,14 @@ def closed_port() -> int:
     with socket.socket() as probe:
         probe.bind(("127.0.0.1", 0))
         return int(probe.getsockname()[1])
+
+
+@pytest.fixture
+def config_file() -> pathlib.Path:
+    """Where ``config.toml`` belongs. The directory exists, the file does not."""
+    directory = pathlib.Path(os.environ["PNGX_CONFIG_DIR"])
+    directory.mkdir()
+    return directory / "config.toml"
 
 
 @pytest.fixture

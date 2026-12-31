@@ -9,16 +9,17 @@ from pngx_sdk._cli._settings._setting_source import SettingSource
 
 @dataclass(frozen=True, slots=True)
 class SettingLookup:
-    """Finds a setting: flag before environment."""
+    """Finds a setting: flag before environment before ``config.toml``."""
 
     flags: Mapping[str, object]
     environ: Mapping[str, str] = field(repr=False)
+    entries: Mapping[str, object]
 
     def find(self, name: str) -> FoundSetting | None:
         """Return the setting from the strongest source that has it.
 
         Args:
-            name: The setting, such as ``url``.
+            name: The setting, as in ``config.toml``.
 
         Returns:
             The value with its source, or ``None`` when no source has it.
@@ -26,7 +27,11 @@ class SettingLookup:
         if self.flags.get(name) is not None:
             flag = f"--{name.replace('_', '-')}"
             return FoundSetting(self.flags[name], SettingSource.FLAG, flag)
-        return self.find_variable(name)
+        from_environment = self.find_variable(name)
+        if from_environment or name not in self.entries:
+            return from_environment
+        label = f"{name} in config.toml"
+        return FoundSetting(self.entries[name], SettingSource.CONFIG_FILE, label)
 
     def source_of(self, name: str) -> SettingSource | None:
         """Name the strongest source that has the setting."""

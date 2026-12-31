@@ -8,3 +8,4 @@ class SettingSource(StrEnum):
 
     FLAG = "flag"
     ENVIRONMENT = "environment"
+    CONFIG_FILE = "config_file"
