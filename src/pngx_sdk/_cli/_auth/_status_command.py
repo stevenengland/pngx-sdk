@@ -12,16 +12,18 @@ from pngx_sdk._backend._error_kind import ErrorKind
 from pngx_sdk._backend._server_info import ServerInfo
 from pngx_sdk._backends._factory import open_backend
 from pngx_sdk._cli._auth._auth_status import AuthStatus
-from pngx_sdk._cli._options import JsonOption
+from pngx_sdk._cli._options import JsonOption, UrlOption
 from pngx_sdk._cli._output._run_report import RunReport, report_of
 from pngx_sdk._cli._output._warning_code import WarningCode
 from pngx_sdk._cli._settings._load_settings import load_settings
 
 
-def show_auth_status(ctx: typer.Context, as_json: JsonOption = False) -> None:
+def show_auth_status(
+    ctx: typer.Context, url: UrlOption = None, as_json: JsonOption = False
+) -> None:
     """Show the server and the login in use, and whether the server accepts it."""
     report = report_of(ctx)
-    settings = load_settings(os.environ)
+    settings = load_settings({"url": url}, os.environ, report.warn)
     status = AuthStatus.before_the_request(settings)
     _show(report, status)
     try:

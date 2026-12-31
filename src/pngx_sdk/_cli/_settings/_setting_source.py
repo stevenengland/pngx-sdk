@@ -4,6 +4,7 @@ from enum import StrEnum
 
 
 class SettingSource(StrEnum):
-    """Stable names of the sources."""
+    """Stable names of the sources, strongest first."""
 
+    FLAG = "flag"
     ENVIRONMENT = "environment"
