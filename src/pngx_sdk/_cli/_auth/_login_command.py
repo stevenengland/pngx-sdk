@@ -5,6 +5,8 @@ from typing import Annotated
 
 import typer
 
+from pngx_sdk._backend._backend_error import BackendError
+from pngx_sdk._backend._error_kind import ErrorKind
 from pngx_sdk._cli._auth._ask_server import confirms_token
 from pngx_sdk._cli._auth._login_input import login_from_stdin, login_from_terminal
 from pngx_sdk._cli._options import JsonOption, TimeoutOption, UrlOption
@@ -30,7 +32,11 @@ def log_in(
     settings.check()
     read_login = login_from_stdin if token_stdin else login_from_terminal
     login = read_login(settings.logins.named_address())
-    confirms_token(settings.connection_with(login))
+    if not confirms_token(settings.connection_with(login)):
+        raise BackendError(
+            ErrorKind.UNEXPECTED_RESPONSE,
+            "The server answered without confirming the token. Nothing was stored.",
+        )
     stored = settings.stored_login
     stored.save(login)
     settings.warn_if_the_variable_wins()

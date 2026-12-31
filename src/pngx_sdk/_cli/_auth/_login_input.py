@@ -1,5 +1,7 @@
 """What ``auth login`` asks for, and what it reads from standard input."""
 
+import sys
+
 import typer
 
 from pngx_sdk._cli._cli_error_code import CliErrorCode
@@ -27,6 +29,11 @@ def login_from_stdin(address: ServerAddress | None) -> Login:
             CliErrorCode.NOT_CONFIGURED,
             "No server address. Use --url, set PNGX_URL or put url into config.toml.",
         )
+    if sys.stdin is None:
+        raise CliFailure(
+            CliErrorCode.USAGE,
+            "Standard input is closed, so there is no token to read.",
+        )
     # Bytes, because a text stream fails on a character it cannot decode.
     raw = typer.get_binary_stream("stdin").read()
     return _checked(address, raw.decode("utf-8-sig", errors="replace"))
@@ -42,8 +49,13 @@ def login_from_terminal(address: ServerAddress | None) -> Login:
         The login to check.
 
     Raises:
-        CliFailure: When an answer is refused.
+        CliFailure: When there is no terminal or an answer is refused.
     """
+    if sys.stdin is None or not sys.stdin.isatty():
+        raise CliFailure(
+            CliErrorCode.USAGE,
+            "There is no terminal to ask for the token. Use --token-stdin.",
+        )
     if address is None:
         address = _asked_address()
     return _checked(address, _ask("API token", hidden=True))
@@ -64,4 +76,8 @@ def _checked(address: ServerAddress, token: str) -> Login:
 
 
 def _ask(question: str, *, hidden: bool) -> str:
-    return str(typer.prompt(question, hide_input=hidden, err=True))
+    try:
+        return str(typer.prompt(question, hide_input=hidden, err=True))
+    except typer.Abort:
+        # Typer would end the run with exit code 1.
+        raise KeyboardInterrupt from None

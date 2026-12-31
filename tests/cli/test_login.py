@@ -180,3 +180,75 @@ def test_a_login_says_that_the_variable_wins(
     assert run.exit_code == 0
     assert "PNGX_TOKEN is still set" in run.stderr
     assert paperless.authorizations == ["Token stub-credential"]
+
+
+@pytest.mark.parametrize("stdin", [io.StringIO(_TOKEN), None])
+def test_without_a_terminal_nothing_is_asked(
+    pngx: Pngx,
+    paperless: StubPaperless,
+    monkeypatch: pytest.MonkeyPatch,
+    stdin: io.StringIO | None,
+) -> None:
+    monkeypatch.setitem(sys.__dict__, "stdin", stdin)
+
+    run = pngx("auth", "login", "--url", paperless.url)
+
+    assert run.exit_code == 2
+    assert "Error (usage)" in run.stderr
+    assert "--token-stdin" in run.stderr
+    assert "API token" not in run.stderr
+    assert paperless.authorizations == []
+
+
+def test_a_closed_standard_input_holds_no_token(
+    pngx: Pngx, paperless: StubPaperless, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setitem(sys.__dict__, "stdin", None)
+
+    run = pngx("auth", "login", "--token-stdin", "--url", paperless.url)
+
+    assert run.exit_code == 2
+    assert "Error (usage)" in run.stderr
+    assert paperless.authorizations == []
+
+
+@pytest.mark.parametrize(
+    ("status", "headers", "exit_code"),
+    [(401, {}, 12), (500, {}, 5), (200, {"X-Api-Version": "10"}, 9)],
+)
+def test_a_failed_login_leaves_the_earlier_one(
+    log_in: Pngx,
+    paperless: StubPaperless,
+    credentials_file: pathlib.Path,
+    status: int,
+    headers: dict[str, str],
+    exit_code: int,
+) -> None:
+    log_in(paperless.url)
+    earlier = credentials_file.read_bytes()
+    paperless.status = status
+    paperless.headers = headers
+
+    run = log_in(paperless.url, _TOKEN)
+
+    assert run.exit_code == exit_code
+    assert run.stdout == ""
+    assert "sesame" not in run.stderr
+    assert credentials_file.read_bytes() == earlier
+
+
+@pytest.mark.parametrize("form", [(), ("--json",)])
+def test_a_stop_at_the_prompt_stores_nothing(
+    pngx: Pngx,
+    paperless: StubPaperless,
+    credentials_file: pathlib.Path,
+    type_in: Callable[[str], None],
+    form: tuple[str, ...],
+) -> None:
+    type_in("")
+    when(getpass).getpass(...).thenRaise(KeyboardInterrupt)
+
+    run = pngx("auth", "login", "--url", paperless.url, *form)
+
+    assert run.exit_code == 130
+    assert not credentials_file.exists()
