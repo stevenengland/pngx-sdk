@@ -1,15 +1,12 @@
 """``search`` as a user starts it, against a real server."""
 
 import json
-import os
-import subprocess
-import sys
-from typing import Any
 
 import pytest
 
 from pngx_sdk._backend._connection import Connection
 from tests.e2e._archive import Archive
+from tests.e2e._json_run import run_json
 
 # The first test of the tier waits for the containers.
 pytestmark = [pytest.mark.e2e, pytest.mark.timeout(300)]
@@ -50,30 +47,12 @@ def documents(paperless: Connection) -> dict[str, int]:
     }
 
 
-def _search(paperless: Connection, *arguments: str) -> dict[str, Any]:
-    finished = subprocess.run(
-        [sys.executable, "-m", "pngx_sdk", "search", *arguments, "--json"],
-        env={
-            **os.environ,
-            "PNGX_URL": paperless.url,
-            "PNGX_TOKEN": paperless.token,
-            "PYTHONIOENCODING": "utf-8",
-        },
-        capture_output=True,
-        text=True,
-        encoding="utf-8",
-        errors="replace",
-        check=False,
-    )
-    assert paperless.token not in finished.stdout + finished.stderr
-    envelope: dict[str, Any] = json.loads(finished.stdout)
-    return {**envelope, "exit_code": finished.returncode}
-
-
 def test_a_text_finds_the_best_match_first(
     paperless: Connection, documents: dict[str, int]
 ) -> None:
-    found = _search(paperless, "boiler", "--field", "State", "--field", "Reference")
+    found = run_json(
+        paperless, "search", "boiler", "--field", "State", "--field", "Reference"
+    )
 
     best, other = found["items"]
     assert found["exit_code"] == 0
@@ -100,7 +79,7 @@ def test_a_text_finds_the_best_match_first(
 def test_every_word_has_to_occur_in_title_or_text(
     paperless: Connection, documents: dict[str, int], text: str, expected: list[str]
 ) -> None:
-    found = _search(paperless, text)
+    found = run_json(paperless, "search", text)
 
     assert found["exit_code"] == 0
     assert [item["id"] for item in found["items"]] == [
@@ -111,7 +90,7 @@ def test_every_word_has_to_occur_in_title_or_text(
 def test_a_hit_in_the_title_alone_has_no_snippet(
     paperless: Connection, documents: dict[str, int]
 ) -> None:
-    found = _search(paperless, "service")
+    found = run_json(paperless, "search", "service")
 
     assert [item["id"] for item in found["items"]] == [documents["match"]]
     assert found["items"][0]["snippet"] is None
@@ -122,7 +101,8 @@ def test_without_a_text_the_newest_comes_first_page_by_page(
 ) -> None:
     """Other tests of the tier may add documents, so only the order counts."""
     pages = [
-        _search(paperless, "--page-size", "2", "--page", number) for number in "12"
+        run_json(paperless, "search", "--page-size", "2", "--page", number)
+        for number in "12"
     ]
 
     found = [item for page in pages for item in page["items"]]
@@ -147,7 +127,7 @@ def test_a_refusal_of_the_real_server_has_its_code(
     exit_code: int,
     code: str,
 ) -> None:
-    refused = _search(paperless, *arguments)
+    refused = run_json(paperless, "search", *arguments)
 
     assert refused["exit_code"] == exit_code
     assert refused["error"]["code"] == code

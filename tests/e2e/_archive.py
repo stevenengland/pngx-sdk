@@ -3,6 +3,7 @@
 import json
 import time
 import uuid
+from dataclasses import replace
 from typing import Any
 from urllib.request import Request, urlopen
 
@@ -24,26 +25,40 @@ class Archive:
         )
         return created
 
-    def upload(self, text: str, **metadata: str) -> int:
-        """Store a text file as a document and return its id."""
+    def upload(self, letter: str | bytes, **metadata: str) -> int:
+        """Store a text file, or a PDF from its bytes, and return the document id."""
         boundary = uuid.uuid4().hex
+        raw = letter if isinstance(letter, bytes) else letter.encode()
+        suffix, kind = (
+            ("pdf", "application/pdf")
+            if isinstance(letter, bytes)
+            else ("txt", "text/plain")
+        )
         parts = [
-            f'name="{name}"\r\n\r\n{setting}' for name, setting in metadata.items()
+            f'name="{name}"\r\n\r\n{setting}\r\n' for name, setting in metadata.items()
         ]
         parts.append(
-            f'name="document"; filename="{boundary}.txt"\r\n'
-            f"Content-Type: text/plain\r\n\r\n{text}"
+            f'name="document"; filename="{boundary}.{suffix}"\r\n'
+            f"Content-Type: {kind}\r\n\r\n"
         )
         body = "".join(
-            f"--{boundary}\r\nContent-Disposition: form-data; {part}\r\n"
-            for part in parts
+            f"--{boundary}\r\nContent-Disposition: form-data; {part}" for part in parts
         )
         task_id = self._send(
             "/api/documents/post_document/",
-            f"{body}--{boundary}--\r\n".encode(),
+            b"%s%s\r\n--%s--\r\n" % (body.encode(), raw, boundary.encode()),
             f"multipart/form-data; boundary={boundary}",
         )
         return self._await_document(task_id)
+
+    def reader(self) -> Connection:
+        """Create a user who may read documents, but none of this one."""
+        login = {"username": uuid.uuid4().hex, "password": uuid.uuid4().hex}
+        self.create("users", **login, user_permissions=["view_document"])
+        token = self._send(
+            "/api/token/", json.dumps(login).encode(), "application/json"
+        )
+        return replace(self._connection, token=token["token"])
 
     def _await_document(self, task_id: str) -> int:
         deadline = time.monotonic() + _CONSUME_TIMEOUT_SECONDS
