@@ -7,7 +7,9 @@ import sys
 
 import typer
 
+from pngx_sdk._backend._backend_error import BackendError
 from pngx_sdk._cli._auth._group import auth_group
+from pngx_sdk._cli._output._failure import failure_of
 from pngx_sdk._cli._output._run_report import RunReport
 from pngx_sdk._cli._version import exit_with_version
 
@@ -34,5 +36,13 @@ def main(
 
 
 def run_cli() -> None:
-    """Run the CLI as the ``pngx`` console script does."""
-    app(obj=RunReport(as_json="--json" in sys.argv[1:]))
+    """Run the CLI as the ``pngx`` console script does.
+
+    Every failure of a command ends here and nowhere else.
+    """
+    # A usage error is found before ``--json`` has a value, so look for it here.
+    report = RunReport(as_json="--json" in sys.argv[1:])
+    try:
+        app(obj=report)
+    except BackendError as error:
+        sys.exit(report.print_failure(failure_of(error)))

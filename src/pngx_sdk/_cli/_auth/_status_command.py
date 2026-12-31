@@ -6,7 +6,9 @@ from dataclasses import replace
 
 import typer
 
+from pngx_sdk._backend._backend_error import BackendError
 from pngx_sdk._backend._connection import Connection
+from pngx_sdk._backend._error_kind import ErrorKind
 from pngx_sdk._backend._server_info import ServerInfo
 from pngx_sdk._backends._factory import open_backend
 from pngx_sdk._cli._auth._auth_status import AuthStatus
@@ -22,7 +24,12 @@ def show_auth_status(ctx: typer.Context, as_json: JsonOption = False) -> None:
     settings = load_settings(os.environ)
     status = AuthStatus.before_the_request(settings)
     _show(report, status)
-    server = asyncio.run(_server_info(settings.connection()))
+    try:
+        server = asyncio.run(_server_info(settings.connection()))
+    except BackendError as error:
+        if error.kind is ErrorKind.UNAUTHENTICATED:
+            _show(report, replace(status, token_accepted=False))
+        raise
     if server.version is None:
         report.warn(
             WarningCode.UNCONFIRMED_TOKEN,

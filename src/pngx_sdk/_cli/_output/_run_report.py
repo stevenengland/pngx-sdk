@@ -4,6 +4,8 @@ from collections.abc import Mapping, Sequence
 
 import typer
 
+from pngx_sdk._cli._output._exit_codes import EXIT_CODES
+from pngx_sdk._cli._output._failure import Failure
 from pngx_sdk._cli._output._printable import printable_json, printable_text
 from pngx_sdk._cli._output._warning_code import WarningCode
 
@@ -12,7 +14,7 @@ class RunReport:
     """Collects data and warnings of a run and prints them once at its end.
 
     A command calls ``show`` as soon as it knows something, and again when it
-    knows more. Whatever was shown last is what gets printed.
+    knows more. Whatever was shown last is printed even when the run fails.
     """
 
     def __init__(self, *, as_json: bool) -> None:
@@ -41,6 +43,26 @@ class RunReport:
         self._print_warnings()
         self._print_data({"ok": True})
 
+    def print_failure(self, failure: Failure) -> int:
+        """Print the error next to whatever is already known.
+
+        Args:
+            failure: Why the run ended.
+
+        Returns:
+            The exit code of the run.
+        """
+        self._print_warnings()
+        error = {
+            "code": failure.code,
+            "message": failure.message,
+            "retry": failure.retry,
+        }
+        self._print_data({"ok": False, "error": error})
+        if not self.as_json:
+            typer.echo(_sentence(failure), err=True)
+        return EXIT_CODES[failure.code]
+
     def _print_data(self, outcome: Mapping[str, object]) -> None:
         if self.as_json:
             envelope = {
@@ -57,6 +79,11 @@ class RunReport:
     def _print_warnings(self) -> None:
         for warning in self._warnings:
             typer.echo(f"Warning: {warning['message']}", err=True)
+
+
+def _sentence(failure: Failure) -> str:
+    hint = " Another try may help." if failure.retry else ""
+    return f"Error ({failure.code}): {failure.message}{hint}"
 
 
 def report_of(ctx: typer.Context) -> RunReport:

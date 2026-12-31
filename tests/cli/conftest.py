@@ -1,6 +1,7 @@
 """Run ``pngx`` in the test process, against a stub server."""
 
 import importlib
+import socket
 import sys
 from collections.abc import Callable, Iterator
 from importlib import metadata
@@ -15,6 +16,14 @@ from tests.cli._finished_run import FinishedRun
 def paperless() -> Iterator[StubPaperless]:
     with serve(StubPaperless()) as stub:
         yield stub
+
+
+@pytest.fixture
+def closed_port() -> int:
+    """A local port nobody listens on."""
+    with socket.socket() as probe:
+        probe.bind(("127.0.0.1", 0))
+        return int(probe.getsockname()[1])
 
 
 @pytest.fixture
