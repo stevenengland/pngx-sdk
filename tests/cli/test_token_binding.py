@@ -98,6 +98,9 @@ def test_an_unencrypted_token_warns_and_is_still_sent(
 def test_a_local_server_needs_no_encryption(
     pngx: Pngx, paperless: StubPaperless, form: str
 ) -> None:
-    run = pngx("auth", "status", "--url", form.format(paperless.url))
+    address = form.format(paperless.url)
+
+    # Nobody answers on port 1, and Windows takes seconds to say so.
+    run = pngx("auth", "status", "--url", address, "--timeout", "0.5")
 
     assert "unencrypted" not in run.stderr
