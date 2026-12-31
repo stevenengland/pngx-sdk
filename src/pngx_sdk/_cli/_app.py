@@ -7,9 +7,10 @@ import sys
 
 import typer
 
-from pngx_sdk._backend._backend_error import BackendError
 from pngx_sdk._cli._auth._group import auth_group
-from pngx_sdk._cli._output._failure import failure_of
+from pngx_sdk._cli._cli_error_code import CliErrorCode
+from pngx_sdk._cli._output._exit_codes import EXIT_CODES
+from pngx_sdk._cli._output._failure import Failure, failure_of
 from pngx_sdk._cli._output._run_report import RunReport
 from pngx_sdk._cli._version import exit_with_version
 
@@ -43,6 +44,21 @@ def run_cli() -> None:
     # A usage error is found before ``--json`` has a value, so look for it here.
     report = RunReport(as_json="--json" in sys.argv[1:])
     try:
-        app(obj=report)
-    except BackendError as error:
-        sys.exit(report.print_failure(failure_of(error)))
+        exit_code = _run(report)
+    except Exception as error:
+        exit_code = report.print_failure(failure_of(error))
+    if exit_code == EXIT_CODES[CliErrorCode.INTERRUPTED]:
+        report.print_failure(Failure(CliErrorCode.INTERRUPTED, "Stopped with Ctrl-C."))
+    sys.exit(exit_code)
+
+
+def _run(report: RunReport) -> int:
+    """Run the command and return its exit code.
+
+    Without ``--json`` Typer prints usage errors itself and always exits. With
+    it, Typer raises them and returns the code of an ``Exit`` instead.
+    """
+    try:
+        return app(standalone_mode=not report.as_json, obj=report) or 0
+    except SystemExit as finished:
+        return int(finished.code or 0)

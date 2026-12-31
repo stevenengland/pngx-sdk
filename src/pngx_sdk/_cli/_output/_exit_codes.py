@@ -3,14 +3,19 @@
 from types import MappingProxyType
 
 from pngx_sdk._backend._error_kind import ErrorKind
+from pngx_sdk._cli._cli_error_code import CliErrorCode
 
-EXIT_CODES = MappingProxyType[ErrorKind, int](
+EXIT_CODES = MappingProxyType[ErrorKind | CliErrorCode, int](
     {
+        CliErrorCode.INTERNAL_ERROR: 1,
+        CliErrorCode.USAGE: 2,
+        CliErrorCode.NOT_CONFIGURED: 2,
         ErrorKind.SERVER_ERROR: 5,
         ErrorKind.UNREACHABLE: 8,
         ErrorKind.UNEXPECTED_RESPONSE: 9,
         ErrorKind.UNAUTHENTICATED: 12,
         ErrorKind.FORBIDDEN: 13,
         ErrorKind.INCOMPATIBLE_SERVER: 14,
+        CliErrorCode.INTERRUPTED: 130,
     }
 )

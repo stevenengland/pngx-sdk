@@ -1,0 +1,15 @@
+"""The reasons the command line itself can fail."""
+
+from enum import StrEnum
+
+
+class CliErrorCode(StrEnum):
+    """Stable error codes of failures that no server answered.
+
+    The reasons a server can give are in ``ErrorKind``.
+    """
+
+    INTERNAL_ERROR = "internal_error"
+    USAGE = "usage"
+    NOT_CONFIGURED = "not_configured"
+    INTERRUPTED = "interrupted"
