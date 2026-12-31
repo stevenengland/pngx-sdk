@@ -1,0 +1,78 @@
+---
+repos:
+  # First, so a credential is rejected before the slow type checkers run.
+  - repo: https://github.com/Yelp/detect-secrets
+    rev: v1.5.0
+    hooks:
+      - id: detect-secrets
+        args:
+          - "--baseline"
+          - ".secrets.baseline"
+
+  - repo: local
+    hooks:
+      - id: black
+        name: black
+        entry: |
+          python3 ./tools/checks.py black
+        language: system
+        types: [python]
+        pass_filenames: false
+
+      - id: flake8
+        name: flake8
+        entry: |
+          python3 ./tools/checks.py flake8
+        language: system
+        types: [python]
+        pass_filenames: false
+
+      - id: mypy
+        name: mypy
+        entry: |
+          python3 ./tools/checks.py mypy
+        language: system
+        types: [python]
+        pass_filenames: false
+
+      - id: pyright
+        name: pyright
+        entry: |
+          python3 ./tools/checks.py pyright
+        language: system
+        types: [python]
+        pass_filenames: false
+
+      - id: actionlint
+        name: actionlint
+        entry: |
+          python3 ./tools/checks.py actionlint
+        language: system
+        files: ^\.github/workflows/
+        pass_filenames: false
+
+      - id: shellcheck
+        name: shellcheck
+        entry: |
+          python3 ./tools/checks.py shellcheck
+        language: system
+        types: [shell]
+        pass_filenames: false
+
+  - repo: https://github.com/stevenengland/sten-precommit-hooks
+    rev: v0.3.0
+    hooks:
+      - id: check-mockito
+      - id: check-no-basic-config
+      - id: check-no-private-import
+        files: ^(src|tests)/
+        args:
+          - "--allow=pngx_sdk"
+          # Tests reach the package through the CLI or through the backend
+          # contract. tests/backend/ exercises that contract, and
+          # tests/architecture/ asserts on the module graph itself.
+          - "--allow-in-tests=tests/**:tests"
+          - "--allow-in-tests=tests/backend/**:pngx_sdk._backend"
+          - "--allow-in-tests=tests/backend/**:pngx_sdk._backends"
+          - "--allow-in-tests=tests/e2e/**:pngx_sdk._backend"
+          - "--allow-in-tests=tests/e2e/**:pngx_sdk._backends"

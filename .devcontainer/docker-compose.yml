@@ -1,0 +1,23 @@
+services:
+  devcontainer:
+    build:
+      context: ..
+      dockerfile: .devcontainer/Dockerfile
+      args:
+        http_proxy: ${http_proxy:-}
+        https_proxy: ${https_proxy:-}
+    volumes:
+      - ..:/workspaces/pngx-sdk:cached
+      - vscode-server:/home/vscode/.vscode-server
+    extra_hosts:
+      - host.docker.internal:host-gateway
+    command: sleep infinity
+
+# These use fixed global names so they are shared across devcontainer projects.
+# Compose may warn "volume X already exists but was not created by Docker
+# Compose" / "was created for project Y" — that is harmless: Compose still
+# attaches and reuses the existing volume. Left as managed (not `external: true`)
+# so the volumes are auto-created on first run.
+volumes:
+  vscode-server:
+    name: vscode-server

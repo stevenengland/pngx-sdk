@@ -1,0 +1,73 @@
+[build-system]
+requires = ["setuptools>=84.0.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "pngx-sdk"
+dynamic = ["version"]
+description = "Command line client for Paperless-ngx, built for people and agents"
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [
+    {name = "Steven England", email = "github@steven-england.info"},
+]
+keywords = ["paperless", "paperless-ngx", "dms", "documents", "cli"]
+classifiers = [
+    "Development Status :: 2 - Pre-Alpha",
+    "Environment :: Console",
+    "Intended Audience :: Developers",
+    "Intended Audience :: End Users/Desktop",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+    "Programming Language :: Python :: Implementation :: CPython",
+    "Topic :: Office/Business",
+    "Topic :: Utilities",
+    "Typing :: Typed",
+]
+requires-python = ">=3.12"
+dependencies = [
+    "pypaperless>=6.0.5,<7",
+    "typer>=0.27,<0.28",
+]
+
+[project.urls]
+Homepage = "https://github.com/stevenengland/pngx-sdk"
+Issues = "https://github.com/stevenengland/pngx-sdk/issues"
+Documentation = "https://github.com/stevenengland/pngx-sdk#readme"
+Changelog = "https://github.com/stevenengland/pngx-sdk/blob/main/CHANGELOG.md"
+
+[project.scripts]
+pngx = "pngx_sdk._cli._app:run_cli"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+pngx_sdk = ["py.typed"]
+
+[tool.setuptools.dynamic]
+version = {file = "version.txt"}
+
+# solely for Pyright (Pylance is built on top)
+# extraPaths lets the tests resolve the package without building it first.
+[tool.pyright]
+include = ["src", "tests"]
+# Pytest redirects tmp scratch into tests/test_temp (--basetemp); files a test
+# writes there are not real source. Specifying exclude overrides pyright's
+# built-in defaults, so the common ones are restated alongside it.
+exclude = ["**/node_modules", "**/__pycache__", "**/.*", "**/test_temp"]
+reportRedeclaration = "none"
+reportUnusedVariable = "warning"
+reportUnusedImport = "warning"
+reportUnusedFunction = "warning"
+reportUnusedClass = "warning"
+reportUnusedExpression = "warning"
+extraPaths = ["src", "."]
+executionEnvironments = [
+  { root = "tests", reportUnknownMemberType = "none", reportArgumentType = "none" },
+  { root = "." }
+]

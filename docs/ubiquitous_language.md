@@ -1,0 +1,39 @@
+# Ubiquitous language
+
+The words this project uses, in code, documentation and commands.
+
+When this project and Paperless-ngx disagree on a name, Paperless-ngx wins.
+The German column holds the words German-speaking users are likely to say. The
+labels in the German web interface may differ.
+
+## Paperless-ngx terms
+
+| Term | German | Definition |
+|---|---|---|
+| **Document** | Dokument | One archived file with its recognised text and its metadata. |
+| **Recognised text** | Erkannter Text | What the text recognition (OCR) read from the file. The REST API calls it `content`. |
+| **Metadata** | Metadaten | Everything that describes a document: title, dates, tags, correspondent, type and custom fields. |
+| **Tag** | Tag, Schlagwort | A label. A document can have many. |
+| **Correspondent** | Korrespondent | The person or organisation a document comes from or goes to. A document has at most one. |
+| **Document type** | Dokumenttyp | The kind of document, such as invoice or contract. A document has at most one. |
+| **Custom field** | Eigenes Feld, benutzerdefiniertes Feld | A typed field the user defines, such as a due date or a reference number. |
+| **Storage path** | Speicherpfad | A rule that decides where the server files a document on disk. |
+| **Created date** | Ausstellungsdatum | The date of the document itself, such as the date of a letter. |
+| **Added date** | Hinzugefügt am | The time the document entered the archive. |
+| **Note** | Notiz | A comment on a document. |
+| **Consumption** | Verarbeitung | What the server does with a new file: recognise, classify, archive. |
+| **Task** | Aufgabe | The server's record of a background job, such as one consumption. |
+| **Duplicate** | Dublette | A file whose content is already in the archive. |
+| **API token** | API-Token | The secret that identifies a user to the REST API. |
+
+## Project terms
+
+| Term | Definition |
+|---|---|
+| **Master data** | Tags, correspondents, document types and custom fields together. German: Stammdaten. |
+| **Backend** | What talks to the server on behalf of the command line. A protocol in `_backend`. |
+| **Adapter** | An implementation of the backend on top of one library, in `_backends`. |
+| **Connection** | The address of a server and the API token for it. |
+| **Error kind** | The stable code that says why a backend operation failed. |
+| **Slice** | One command with everything it needs, from the backend operation to the output. |
+| **Dry run** | A run that shows the planned change and writes nothing. |
