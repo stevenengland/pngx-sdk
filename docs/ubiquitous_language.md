@@ -33,7 +33,10 @@ labels in the German web interface may differ.
 | **Master data** | Tags, correspondents, document types and custom fields together. German: Stammdaten. |
 | **Backend** | What talks to the server on behalf of the command line. A protocol in `_backend`. |
 | **Adapter** | An implementation of the backend on top of one library, in `_backends`. |
-| **Connection** | The address of a server and the API token for it. |
+| **Connection** | The address of a server, the API token for it and the time limit of a request. |
+| **Setting** | A value that steers a run, such as the address, the page size or the timeout. |
+| **Source** | The place a setting comes from: a flag, the environment or `config.toml`. |
+| **Login** | A server address together with the API token that belongs to it. |
 | **Error kind** | The stable code that says why a backend operation failed. |
 | **Slice** | One command with everything it needs, from the backend operation to the output. |
 | **Dry run** | A run that shows the planned change and writes nothing. |

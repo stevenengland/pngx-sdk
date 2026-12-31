@@ -90,10 +90,18 @@ python ./tools/tests.py               # Full pytest output
 | `tests/backend/` | The backend contract at HTTP level, without a server. |
 | `tests/architecture/` | The rules of the code base and of the documentation. |
 | `tests/tooling/` | The scripts in `tools/` and the workflows. |
-| `tests/e2e/` | The backend against a real server. |
+| `tests/e2e/` | The backend and the `pngx` command against a real server. |
 | `tests/artifacts/` | The built package, as a user installs it. |
 
 The unit run needs 90% coverage. A run of single files skips that check.
+
+Most tests in `tests/cli/` run `pngx` in the test process, so that coverage and
+mockito see it. A test that needs a real process, for example to send a signal,
+starts one.
+
+A shared fixture hides your own settings from every test. It clears the `PNGX_`
+variables and points `PNGX_CONFIG_DIR` to a temporary directory.
+`PNGX_ARTIFACT_DIST` stays, because the artifact tier reads it.
 
 ### E2E tier
 
