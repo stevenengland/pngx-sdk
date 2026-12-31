@@ -8,7 +8,8 @@ import threading
 from collections.abc import Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass, field
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from http.server import BaseHTTPRequestHandler
+from socketserver import ThreadingTCPServer
 
 
 @dataclass
@@ -43,11 +44,20 @@ class _Handler(BaseHTTPRequestHandler):
         """Keep the test output free of access logs."""
 
 
+class _Server(ThreadingTCPServer):
+    """A plain TCP server, because ``HTTPServer`` looks up its own host name.
+
+    That reverse lookup takes seconds on some macOS hosts.
+    """
+
+    daemon_threads = True
+
+
 @contextmanager
 def serve(stub: StubPaperless) -> Iterator[StubPaperless]:
     """Serve ``stub`` on a free local port and fill in its ``url``."""
     handler = type("BoundHandler", (_Handler,), {"stub": stub})
-    with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server:
+    with _Server(("127.0.0.1", 0), handler) as server:
         stub.url = f"http://127.0.0.1:{server.server_address[1]}"
         threading.Thread(target=server.serve_forever, daemon=True).start()
         try:
