@@ -1,0 +1,61 @@
+"""The report of a run that changes the archive."""
+
+from collections.abc import Awaitable, Sequence
+from dataclasses import replace
+
+import typer
+
+from pngx_sdk._cli._changes._changed_item import ChangedItem
+from pngx_sdk._cli._changes._outcome import Outcome
+from pngx_sdk._cli._output._run_report import RunReport
+from pngx_sdk._cli._output._table import format_table
+
+
+class ChangeReport:
+    """Shows changes in one form, for the dry run and for the real run.
+
+    ``applied`` is false as long as it is certain that the run wrote nothing.
+    """
+
+    def __init__(self, report: RunReport) -> None:
+        """Start with no change, so that every failure from here on has ``applied``.
+
+        A command builds it before it checks anything.
+        """
+        self._report = report
+        self.warn = report.warn
+        report.applied = False
+
+    def show(self, changed: Sequence[ChangedItem], *, applied: bool) -> None:
+        """Replace what the run prints.
+
+        Args:
+            changed: Every entry the run is about.
+            applied: Whether the archive was changed or may have been.
+        """
+        rows = [row for each in changed for row in each.as_rows()]
+        self._report.applied = applied
+        self._report.show(
+            [each.as_item() for each in changed],
+            format_table(("ID", "Outcome", "Field", "Before", "After"), rows),
+        )
+
+    async def create(self, planned: ChangedItem, request: Awaitable[int]) -> None:
+        """Send the request for one new entry and show it with its id.
+
+        Args:
+            planned: The entry as the dry run shows it.
+            request: Creates the entry and returns its id.
+
+        Raises:
+            BackendError: When the server did not confirm the entry.
+        """
+        entry_id = await request
+        created = replace(planned, id=entry_id, outcome=Outcome.CREATED)
+        self.show([created], applied=True)
+
+    def print_success(self, *, dry_run: bool) -> None:
+        """Print the result, and say so when it was a dry run."""
+        self._report.print_success()
+        if dry_run:
+            typer.echo("Nothing was written. Add --apply to write.", err=True)

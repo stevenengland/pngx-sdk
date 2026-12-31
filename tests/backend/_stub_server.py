@@ -11,6 +11,7 @@ from contextlib import contextmanager
 from dataclasses import dataclass, field, replace
 from http.server import BaseHTTPRequestHandler
 from socketserver import ThreadingTCPServer
+from typing import Any
 from urllib.parse import parse_qsl, urlsplit
 
 from tests.backend._stub_route import StubRoute
@@ -60,10 +61,19 @@ class StubPaperless:
         """The query of each request for ``path``, in order."""
         return [seen.query for seen in self.requests if seen.path == path]
 
-    def respond_to(self, method: str, target: str) -> StubRoute:
+    def changes_for(self, path: str) -> list[Any]:
+        """The JSON object of each change posted to ``path``, in order."""
+        return [
+            json.loads(seen.sent)
+            for seen in self.requests
+            if (seen.method, seen.path) == ("POST", path)
+        ]
+
+    def respond_to(self, method: str, target: str, sent: bytes) -> StubRoute:
         """Record a request and choose its answer."""
         parts = urlsplit(target)
-        seen = StubRoute(method, parts.path, dict(parse_qsl(parts.query)))
+        query = dict(parse_qsl(parts.query))
+        seen = StubRoute(method, parts.path, query, sent=sent)
         self.requests.append(seen)
         for route in self.routes:
             if route.matches(seen):
@@ -84,7 +94,8 @@ class _Handler(BaseHTTPRequestHandler):
 
     def _respond(self) -> None:
         self.stub.authorizations.append(self.headers.get("Authorization"))
-        answer = self.stub.respond_to(self.command, self.path)
+        sent = self.rfile.read(int(self.headers.get("Content-Length", 0)))
+        answer = self.stub.respond_to(self.command, self.path, sent)
         self.send_response(answer.status)
         headers = {
             "Content-Type": "application/json",

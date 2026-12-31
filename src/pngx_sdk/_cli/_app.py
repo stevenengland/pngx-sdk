@@ -10,6 +10,7 @@ import typer
 from pngx_sdk._cli._auth._group import auth_group
 from pngx_sdk._cli._cli_error_code import CliErrorCode
 from pngx_sdk._cli._download._download_command import download_command
+from pngx_sdk._cli._master_data._groups import add_master_data_groups
 from pngx_sdk._cli._output._exit_codes import EXIT_CODES
 from pngx_sdk._cli._output._failure import Failure, failure_of
 from pngx_sdk._cli._output._run_report import RunReport
@@ -27,6 +28,7 @@ app.add_typer(auth_group)
 app.command("search")(search_command)
 app.command("show")(show_command)
 app.command("download")(download_command)
+add_master_data_groups(app)
 
 
 @app.callback(invoke_without_command=True)

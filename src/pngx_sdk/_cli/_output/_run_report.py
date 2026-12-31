@@ -16,11 +16,17 @@ class RunReport:
 
     A command calls ``show`` as soon as it knows something, and again when it
     knows more. Whatever was shown last is printed even when the run fails.
+
+    Attributes:
+        as_json: The form of the whole run.
+        applied: Whether the run changed the archive or may have changed it.
+            ``None`` for a command that only reads.
     """
 
     def __init__(self, *, as_json: bool) -> None:
         """Choose the form for the whole run."""
         self.as_json = as_json
+        self.applied: bool | None = None
         self._entries: Sequence[Mapping[str, object]] = ()
         self._text = ""
         self._total: int | None = None
@@ -75,8 +81,10 @@ class RunReport:
 
     def _print_data(self, outcome: Mapping[str, object]) -> None:
         if self.as_json:
+            applied = {} if self.applied is None else {"applied": self.applied}
             envelope = {
                 **outcome,
+                **applied,
                 "total": len(self._entries) if self._total is None else self._total,
                 "next_page": self._next_page,
                 "items": self._entries,

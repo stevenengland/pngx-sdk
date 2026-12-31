@@ -30,6 +30,10 @@ PageSizeOption = Annotated[
         help="Entries on a page, 20 by default. Variable: PNGX_PAGE_SIZE.",
     ),
 ]
+ApplyOption = Annotated[
+    bool,
+    typer.Option("--apply", help="Write the change. Without it, only show it."),
+]
 JsonOption = Annotated[
     bool,
     typer.Option("--json", help="Print one JSON object instead of text."),
