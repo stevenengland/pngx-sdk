@@ -3,6 +3,7 @@
 from collections.abc import Sequence
 from functools import reduce
 
+from pngx_sdk._backend._backend_error import BackendError
 from pngx_sdk._backend._document_state import DocumentState
 from pngx_sdk._cli._changes._changed_item import ChangedItem
 from pngx_sdk._cli._changes._field_change import FieldChange
@@ -10,7 +11,7 @@ from pngx_sdk._cli._changes._outcome import Outcome
 from pngx_sdk._cli._cli_error_code import CliErrorCode
 from pngx_sdk._cli._edit._change_step import ChangeStep, is_settled
 from pngx_sdk._cli._edit._document_names import DocumentNames, References
-from pngx_sdk._cli._output._failure import Failure
+from pngx_sdk._cli._output._failure import Failure, failure_of
 
 
 class EditedDocument:
@@ -21,6 +22,7 @@ class EditedDocument:
         now: The document as it was read last.
         needed: The steps that change something on it.
         sent: The steps that the server accepted or may have accepted.
+        refused: Why no more steps are sent for this document.
     """
 
     def __init__(self, before: DocumentState, steps: Sequence[ChangeStep]) -> None:
@@ -29,6 +31,7 @@ class EditedDocument:
         self.now = before
         self.needed = [step for step in steps if not is_settled(step, before)]
         self.sent: list[ChangeStep] = []
+        self.refused: BackendError | None = None
 
     @property
     def planned(self) -> DocumentState:
@@ -43,6 +46,8 @@ class EditedDocument:
     @property
     def outcome(self) -> Outcome:
         """What became of the document so far."""
+        if self.refused and not self.sent:
+            return Outcome.FAILED
         if not self.needed:
             return Outcome.UNCHANGED
         if all(is_settled(step, self.now) for step in self.needed):
@@ -80,6 +85,8 @@ class EditedDocument:
         ]
 
     def _error(self, outcome: Outcome, names: DocumentNames) -> Failure | None:
+        if outcome is Outcome.FAILED and self.refused:
+            return failure_of(self.refused)
         if outcome is not Outcome.UNCONFIRMED:
             return None
         still_open = self._changes(self.now, self._finished(self.now), names)

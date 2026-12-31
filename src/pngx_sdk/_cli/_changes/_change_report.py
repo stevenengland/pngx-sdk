@@ -48,9 +48,10 @@ class ChangeReport:
         """Print the result of a run about several entries.
 
         Raises:
-            CliFailure: When some entries are unconfirmed.
+            BackendError: When nothing was written and one reason explains it all.
+            CliFailure: When some entries failed or are unconfirmed.
         """
-        raise_for_failures(self._shown)
+        raise_for_failures(self._shown, applied=bool(self._report.applied))
         self.print_success()
 
     async def create(self, planned: ChangedItem, request: Awaitable[int]) -> None:

@@ -52,7 +52,11 @@ class EditRun:
 
     def _groups(self, step: ChangeStep) -> Sequence[Sequence[EditedDocument]]:
         """Return the documents that need a step, by the requests to send."""
-        needy = [edited for edited in self._edited if step in edited.needed]
+        needy = [
+            edited
+            for edited in self._edited
+            if step in edited.needed and not edited.refused
+        ]
         if step.in_bulk:
             return [needy] if needy else []
         return [[edited] for edited in needy]

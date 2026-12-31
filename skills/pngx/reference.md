@@ -757,6 +757,7 @@ the reason instead.
 | 16 | `already_exists` | An entry has exactly this name. `existing` names it | no |
 | 17 | `similar_exists` | A similar name exists. `candidates` lists them | no |
 | 18 | `unconfirmed` | The change was sent and may have been made. Look before you try again | no |
+| 20 | `partial_failure` | Some documents were not changed as asked. `items` has the result of each | no |
 | 21 | `local_file` | A local file is missing, unreadable or in the way | no |
 | 130 | `interrupted` | Stopped with Ctrl-C | no |
 

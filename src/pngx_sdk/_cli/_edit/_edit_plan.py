@@ -1,4 +1,4 @@
-"""Which documents a run changes."""
+"""Which documents a run changes, and which it may not."""
 
 from collections.abc import Sequence
 
@@ -20,7 +20,8 @@ async def plan_documents(
         steps: What the user asked for.
 
     Returns:
-        The documents in the order of ``ids``.
+        The documents in the order of ``ids``. One that the token may not change
+        is refused already.
 
     Raises:
         BackendError: When a document is unknown.
@@ -35,4 +36,11 @@ async def plan_documents(
             f"These documents do not exist, or the token may not see them: "
             f"{listed}. Nothing was changed.",
         )
-    return [EditedDocument(states[each], steps) for each in wanted]
+    rights = await documents.may_change(wanted)
+    edited = [EditedDocument(states[each], steps) for each in wanted]
+    for each in edited:
+        if not rights.get(each.before.id, False):
+            each.refused = BackendError(
+                ErrorKind.FORBIDDEN, "The token may not change this document."
+            )
+    return edited

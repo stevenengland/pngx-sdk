@@ -1,6 +1,6 @@
 """The operations on documents."""
 
-from collections.abc import Collection, Sequence
+from collections.abc import Collection, Mapping, Sequence
 from typing import Protocol
 
 from pngx_sdk._backend._document import Document
@@ -48,6 +48,13 @@ class DocumentsPort(Protocol):
         """Return the changeable metadata of many documents, in any order.
 
         An id that does not exist, or that the token may not see, is left out.
+        """
+        ...
+
+    async def may_change(self, ids: Sequence[int]) -> Mapping[int, bool]:
+        """Return for each document whether the token may change it.
+
+        An id that ``states`` leaves out is missing here too.
         """
         ...
 

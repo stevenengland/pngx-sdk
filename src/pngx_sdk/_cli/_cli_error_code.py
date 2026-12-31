@@ -18,5 +18,6 @@ class CliErrorCode(StrEnum):
     ALREADY_EXISTS = "already_exists"
     SIMILAR_EXISTS = "similar_exists"
     UNCONFIRMED = "unconfirmed"
+    PARTIAL_FAILURE = "partial_failure"
     LOCAL_FILE = "local_file"
     INTERRUPTED = "interrupted"

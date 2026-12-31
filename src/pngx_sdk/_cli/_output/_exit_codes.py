@@ -24,6 +24,7 @@ EXIT_CODES = MappingProxyType[ErrorKind | CliErrorCode, int](
         CliErrorCode.ALREADY_EXISTS: 16,
         CliErrorCode.SIMILAR_EXISTS: 17,
         CliErrorCode.UNCONFIRMED: 18,
+        CliErrorCode.PARTIAL_FAILURE: 20,
         CliErrorCode.LOCAL_FILE: 21,
         CliErrorCode.INTERRUPTED: 130,
     }
