@@ -1,7 +1,7 @@
 """A setting as the user gave it."""
 
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from pngx_sdk._cli._cli_error_code import CliErrorCode
 from pngx_sdk._cli._cli_failure import CliFailure
@@ -13,12 +13,13 @@ class FoundSetting:
     """A raw value and the place it comes from.
 
     Attributes:
-        raw: The value before any check.
+        raw: The value before any check. It can be the token, so it is kept
+            out of ``repr``.
         source: Which kind of place had it.
         label: What the user calls that place, such as ``PNGX_URL``.
     """
 
-    raw: object
+    raw: object = field(repr=False)
     source: SettingSource
     label: str
 
