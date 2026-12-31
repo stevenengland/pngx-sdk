@@ -51,10 +51,15 @@ class Archive:
         )
         return self._await_document(task_id)
 
-    def reader(self) -> Connection:
-        """Create a user who may read documents, but none of this one."""
+    def read(self, path: str) -> dict[str, Any]:
+        """Return the JSON object at ``path``."""
+        answer: dict[str, Any] = self._send(path)
+        return answer
+
+    def reader(self, permission: str = "view_document") -> Connection:
+        """Create a user with one permission, who sees nothing of this one."""
         login = {"username": uuid.uuid4().hex, "password": uuid.uuid4().hex}
-        self.create("users", **login, user_permissions=["view_document"])
+        self.create("users", **login, user_permissions=[permission])
         token = self._send(
             "/api/token/", json.dumps(login).encode(), "application/json"
         )
