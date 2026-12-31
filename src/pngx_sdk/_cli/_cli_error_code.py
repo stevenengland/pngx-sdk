@@ -13,5 +13,6 @@ class CliErrorCode(StrEnum):
     USAGE = "usage"
     NOT_CONFIGURED = "not_configured"
     UNKNOWN_NAME = "unknown_name"
+    AMBIGUOUS_NAME = "ambiguous_name"
     LOCAL_FILE = "local_file"
     INTERRUPTED = "interrupted"

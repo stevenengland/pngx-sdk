@@ -1,18 +1,14 @@
 """One kind of master data, by id and by name."""
 
 import asyncio
-import difflib
 from collections.abc import Callable, Collection, Coroutine, Iterable, Mapping, Sequence
 from functools import cached_property
 
 from pngx_sdk._backend._backend_error import BackendError
 from pngx_sdk._backend._error_kind import ErrorKind
 from pngx_sdk._backend._master_data_entry import MasterDataEntry
-from pngx_sdk._cli._cli_error_code import CliErrorCode
-from pngx_sdk._cli._cli_failure import CliFailure
+from pngx_sdk._cli._master_data._name_lookup import find_entry
 from pngx_sdk._cli._output._warning_code import WarningCode
-
-_MOST_CANDIDATES = 10
 
 type Load[Entry] = Callable[[], Coroutine[None, None, Sequence[Entry]]]
 """A backend operation that returns all entries of one kind."""
@@ -68,25 +64,22 @@ class EntryLookup[Entry: MasterDataEntry]:
         return {each: readable.get(each) or self._unnamed(each) for each in wanted}
 
     async def by_name(self, names: Collection[str]) -> Sequence[Entry]:
-        """Find entries by their exact names.
+        """Find entries by what a user wrote, a name or an id.
 
         Args:
-            names: The names as Paperless-ngx shows them. Without any, nothing
-                is requested.
+            names: What the user wrote. Without any, nothing is requested.
 
         Returns:
-            The entries in the order of ``names``.
+            The entries in the order of ``names``, each one once.
 
         Raises:
-            CliFailure: When a name belongs to no entry.
+            CliFailure: When a name fits no entry, or several.
         """
         if not names:
             return ()
-        by_name = {entry.name: entry for entry in await self._entries}
-        unknown = [name for name in names if name not in by_name]
-        if unknown:
-            raise self._unknown_name(unknown[0], by_name)
-        return [by_name[name] for name in names]
+        entries = await self._entries
+        found = [find_entry(name, entries, self._kind) for name in names]
+        return list({entry.id: entry for entry in found}.values())
 
     @cached_property
     def _entries(self) -> asyncio.Task[Sequence[Entry]]:
@@ -99,14 +92,3 @@ class EntryLookup[Entry: MasterDataEntry]:
             if error.kind is ErrorKind.FORBIDDEN:
                 return ()
             raise
-
-    def _unknown_name(self, name: str, by_name: Mapping[str, Entry]) -> CliFailure:
-        closest = difflib.get_close_matches(name, by_name, _MOST_CANDIDATES, cutoff=0)
-        message = f"None of the {len(by_name)} {self._kind} has the name {name!r}."
-        if len(closest) < len(by_name):
-            message = f"{message} Only the closest {len(closest)} are listed."
-        return CliFailure(
-            CliErrorCode.UNKNOWN_NAME,
-            message,
-            [by_name[candidate] for candidate in closest],
-        )

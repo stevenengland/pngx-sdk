@@ -582,7 +582,8 @@ the reason instead.
 | 12 | `unauthenticated` | The token was rejected | no |
 | 13 | `forbidden` | The token lacks a permission | no |
 | 14 | `incompatible_server` | The server version does not fit | no |
-| 15 | `unknown_name` | No entry has this name. `candidates` lists the closest ones | no |
+| 15 | `unknown_name` | No entry has this name or id. `candidates` lists the closest ones | no |
+| 15 | `ambiguous_name` | Several entries fit. `candidates` lists them. Use `id:N` | no |
 | 21 | `local_file` | A local file is missing, unreadable or in the way | no |
 | 130 | `interrupted` | Stopped with Ctrl-C | no |
 

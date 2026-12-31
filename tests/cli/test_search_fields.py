@@ -89,7 +89,7 @@ def test_a_shortened_list_of_candidates_says_so(
 
 
 def test_the_candidates_are_readable_without_json(pngx: Pngx) -> None:
-    run = pngx("search", "--field", "reference")
+    run = pngx("search", "--field", "Referenze")
 
     assert run.exit_code == 15
     assert run.stdout == ""
