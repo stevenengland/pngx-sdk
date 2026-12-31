@@ -27,22 +27,31 @@ def documents(paperless: Connection) -> dict[str, int]:
         data_type="select",
         extra_data={"select_options": [{"label": "Open"}, {"label": "Paid"}]},
     )
+    invoice = archive.create("document_types", name="Invoice")
+    house = archive.create("tags", name="House")
+    garden = archive.create("tags", name="Garden", parent=house["id"])
     paid = state["extra_data"]["select_options"][1]["id"]
     return {
         "mention": archive.upload(
             f"The <b>boiler</b> & the W\u00e4rme.{_FILLER}",
             title="Defect notice",
             created="2026-10-12",
+            tags=str(house["id"]),
         ),
         "match": archive.upload(
             f"Your boiler runs again.{_FILLER}",
             title="Boiler service",
             created="2026-09-01",
             correspondent=str(sender["id"]),
+            document_type=str(invoice["id"]),
+            tags=str(garden["id"]),
             custom_fields=json.dumps({str(state["id"]): paid}),
         ),
         "newest": archive.upload(
-            f"Parking permit.{_FILLER}", title="Permit", created="2026-11-03"
+            f"Parking permit.{_FILLER}",
+            title="Permit",
+            created="2026-11-03",
+            correspondent=str(sender["id"]),
         ),
     }
 
@@ -87,6 +96,48 @@ def test_every_word_has_to_occur_in_title_or_text(
     ]
 
 
+@pytest.mark.parametrize(
+    ("arguments", "expected"),
+    [
+        (("--tag", "House"), ["mention", "match"]),
+        (("--tag", "House", "--tag", "garden"), ["match"]),
+        (("--correspondent", "Stadtwerke Musterstadt"), ["newest", "match"]),
+        (("--document-type", "Invoice"), ["match"]),
+        (("boiler", "--correspondent", "Stadtwerke Musterstadt"), ["match"]),
+        (
+            (
+                *("boiler", "--tag", "House"),
+                *("--correspondent", "Stadtwerke Musterstadt"),
+                *("--document-type", "Invoice"),
+            ),
+            ["match"],
+        ),
+        (("notice", "--tag", "House", "--document-type", "Invoice"), []),
+    ],
+    ids=[
+        "a-tag-and-the-ones-below-it",
+        "every-tag",
+        "correspondent",
+        "type",
+        "text-and-correspondent",
+        "text-and-every-filter",
+        "all-of-them-must-fit",
+    ],
+)
+def test_filters_and_a_text_narrow_each_other(
+    paperless: Connection,
+    documents: dict[str, int],
+    arguments: tuple[str, ...],
+    expected: list[str],
+) -> None:
+    found = run_json(paperless, "search", *arguments)
+
+    assert found["exit_code"] == 0
+    assert [item["id"] for item in found["items"]] == [
+        documents[name] for name in expected
+    ]
+
+
 def test_a_hit_in_the_title_alone_has_no_snippet(
     paperless: Connection, documents: dict[str, int]
 ) -> None:
@@ -118,6 +169,7 @@ def test_without_a_text_the_newest_comes_first_page_by_page(
     [
         (("--page", "999"), 4, "invalid_request"),
         (("--field", "Referenze"), 15, "unknown_name"),
+        (("--tag", "id:999999"), 15, "unknown_name"),
     ],
 )
 def test_a_refusal_of_the_real_server_has_its_code(
