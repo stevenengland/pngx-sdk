@@ -1,6 +1,6 @@
 ---
 name: pngx
-description: Drive a Paperless-ngx document archive through the pngx CLI, to search, read, upload and tag documents. Only finding and reading documents with `search`, `show` and `download`, listing and creating tags, correspondents, document types and custom fields, and the access commands `auth login`, `auth status` and `auth logout` work so far. Use for any task that names pngx or asks to work with documents in Paperless-ngx, and stop when the installed pngx lacks the command.
+description: Drive a Paperless-ngx document archive through the pngx CLI, to search, read, upload and tag documents. Only finding and reading documents with `search`, `show` and `download`, changing their metadata with `edit`, listing and creating tags, correspondents, document types and custom fields, and the access commands `auth login`, `auth status` and `auth logout` work so far. Use for any task that names pngx or asks to work with documents in Paperless-ngx, and stop when the installed pngx lacks the command.
 ---
 
 # pngx
@@ -8,13 +8,13 @@ description: Drive a Paperless-ngx document archive through the pngx CLI, to sea
 `pngx` is a command line client for Paperless-ngx, a document archive. The
 documents behind it are private letters, invoices and contracts.
 
-## Status: access, search, reading and master data work
+## Status: everything but uploading works
 
 `pngx` can report its version and handle the access to the server with
 `auth login`, `auth status` and `auth logout`. `search` finds documents, `show`
-reads one and `download` saves its file. `tags`, `correspondents`,
-`document-types` and `custom-fields` list and create their entries. No command
-uploads or changes documents yet.
+reads one and `download` saves its file. `edit` changes the metadata of
+documents. `tags`, `correspondents`, `document-types` and `custom-fields` list
+and create their entries. No command uploads documents yet.
 
 Check what the installed copy can do before anything else:
 
@@ -144,6 +144,37 @@ An existing file gives `local_file`. Ask the user before you add `--overwrite`.
 `not_found` means that the document does not exist or that the token may not see
 it. Tell the user both.
 
+`edit` changes the title, date, correspondent, document type, tags and custom
+fields of one or many documents. It takes ids. Get them from `search`.
+
+```bash
+pngx edit 1423 --correspondent Stadtwerke --add-tag "Tax 2026" --json
+pngx edit 1423 1398 --set-field "Reference=R-0815" --set-field "Sum=EUR12.50" --json
+pngx edit 1423 1398 --remove-tag Inbox --remove-field Reference --apply --json
+```
+
+The first two are dry runs. Show the user the `changes` of every document and
+wait for a yes before you add `--apply`. `before` and `after` of `tags` hold all
+tags of the document. An added tag brings the tags above it along, and a removed
+tag takes the tags below it away. Point that out.
+
+A custom field that links to a document also writes to the linked document,
+which gets a link back. The dry run does not show that. Point it out before the
+user says yes.
+
+Change what the user asked for and nothing else. For a custom field, `null` means
+that the document has the field without a value, as in `show`. When `before` or
+`after` is missing, the document does not have the field on that side.
+
+With many documents, name at most about 100 ids in one call, and tell the user
+how many calls there will be.
+
+Read the `outcome` of each item afterwards. `partial_failure` means that some
+documents were not changed as asked. Their `error` says why. Nothing is rolled
+back. Repeat the change for a document only when `retry` in its own `error` is
+`true`. `unconfirmed` means that the server did not show the change in time. Look
+at the document with `show`, and do not send the change again on your own.
+
 `tags`, `correspondents`, `document-types` and `custom-fields` each have `list`
 and `create`.
 
@@ -191,5 +222,5 @@ nothing.
 
 ### Missing commands
 
-TODO: one entry per command that uploads or changes documents, with its flags and
-an example.
+TODO: one entry for the command that uploads documents, with its flags and an
+example.

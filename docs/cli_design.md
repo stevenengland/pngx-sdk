@@ -1,10 +1,10 @@
 # CLI design
 
-> **Only the `auth` commands, `search`, `show`, `download` and the four groups
-> for master data exist.** This page is the brief for the first version of the
-> `pngx` commands. It also describes the settings, output and errors that they
-> already use. Planned commands and flags appear without the program name, so
-> that nobody mistakes them for something to run.
+> **`upload` and some filters of `search` do not exist yet.** This page is the
+> brief for the first version of the `pngx` commands. It also describes the
+> settings, output and errors that they already use. Planned commands and flags
+> appear without the program name, so that nobody mistakes them for something to
+> run.
 
 The command line serves two readers: a person in a terminal and an agent. Both
 work with the same commands and the same data.
@@ -72,6 +72,13 @@ follows that task and reports the real result, which is one of these:
 
 Change one document or many in one call. Every change starts as a dry run. See
 [Changes](#changes).
+
+`edit` exists. It takes ids and changes title, date, correspondent, type, tags
+and custom fields. An unknown id or a wrong value stops the run before anything
+is written. A document the token may not change fails, and the others are
+changed. Tags and custom fields are added and removed one by one, so the change of
+someone else survives. The dry run also shows the parents that the server adds
+and the children that it removes.
 
 ### Master data
 
@@ -206,7 +213,10 @@ the value before and after. It writes only with `--apply`. The dry run and the
 real run print the same format, so a reader can compare them. Its JSON object
 adds `applied`. `false` means that the run wrote nothing. `true` means that it
 wrote something or may have done so. Each changed item has an outcome. The ones
-that exist today are `planned`, `created`, `failed` and `unconfirmed`.
+are `planned`, `unchanged`, `created`, `changed`, `failed` and `unconfirmed`. A
+document that failed or is unconfirmed has an error of its own. A dry run always
+says on stderr that nothing was written. A custom field looks as in `show`: `null`
+is a field without a value, and a side without the field has no key.
 `auth login` and `auth logout` change this machine only, so they have no dry run
 and no `applied`.
 
@@ -247,7 +257,7 @@ unused.
 | 17 | `similar_exists` | A similar name exists and was not confirmed | no | yes |
 | 18 | `unconfirmed` | The change was sent, but its result is not known yet | no | yes |
 | 19 | `processing_failed` | The server could not process the file | no | planned |
-| 20 | `partial_failure` | Some documents were changed, others were not | no | planned |
+| 20 | `partial_failure` | Some documents were changed, others were not | no | yes |
 | 21 | `local_file` | A local file is missing, unreadable or in the way | no | yes |
 | 130 | `interrupted` | Stopped with Ctrl-C | no | yes |
 
@@ -284,6 +294,22 @@ that depends on it.
 - `documents.update` sends the whole list of tags or custom fields. A change
   that someone else made in between is lost. The `bulk_edit.modify_*` calls add
   and remove single entries and avoid that.
+
+These facts were checked against Paperless-ngx 3.6.3:
+
+- A `PATCH` with the parameter `fields` writes only the keys that it names. It
+  answers with success all the same.
+- A tag list in a `PATCH` can remove nested tags that nobody named. `edit` changes
+  tags only through the bulk call.
+- `user_can_change` in a list of documents leaves out the general right to change
+  documents. `OPTIONS` on one document includes it.
+- A bulk call answers with a task before the work is done. It checks ids and most
+  values first, and refuses the whole call for one wrong id. A yes or no that
+  arrives as text passes the check and fails later.
+- A bulk call does not report a failure of its work. `edit` reads the documents and
+  not the task, so it waits the full time and reports `unconfirmed`.
+- A document link is written on both sides. The linked document gets a link back.
+- When a bulk call replaces a document link, the old target keeps its link back.
 
 ### Uploading
 

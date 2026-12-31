@@ -21,12 +21,17 @@ internal. It may change without notice. No Python API is promised yet.
 | `_cli/_command_options.py` | `CommandWithOptions`, for a command that takes its options as one dataclass. |
 | `_cli/_search/` | The `search` command, its options, the way from its filter options to ids, and its result in both output forms. |
 | `_cli/_show/` | The `show` command, its options, its output and the excerpt of the recognised text. |
+| `_cli/_edit/` | The `edit` command. `EditRun` sends the steps and reads back, `EditedDocument` knows what became of one document, and `TagStep`, `FieldStep` and `PropertyStep` are the parts of a change. |
 | `_cli/_download/` | The `download` command, its options, the safe file name and the writing of the file. |
 | `_cli/_master_data/` | `Catalogue` holds one `EntryLookup` for each kind, from ids and from names to entries. `label_of` is an entry as text. |
 | `_cli/_master_data/_groups.py`, `_list_*.py`, `_create_*.py`, `_creation.py`, `_noun.py` | The groups `tags`, `correspondents`, `document-types` and `custom-fields` with their `list` and `create` commands. |
 | `_cli/_master_data/_name_lookup.py` | The one way from what a user wrote to an entry. |
 | `_cli/_master_data/_name_check.py`, `_similar_names.py` | Whether a new name may join the existing ones. |
+| `_cli/_master_data/_field_input.py`, `_field_assignment.py`, `_option_lookup.py` | From what a user wrote to the value of a custom field. |
+| `_cli/_master_data/_tag_tree.py` | Which tag stands above which. |
+| `_cli/_text_input.py`, `_date_input.py` | A short text and a date that a user gave. |
 | `_cli/_changes/` | A changed item, its outcome, and the one renderer for the dry run and the real run. |
+| `_cli/_changes/_batch_failure.py`, `_wait.py` | How a run about several entries ends, and the waiting for the server. |
 | `_cli/_auth/` | The `auth` group: the `login`, `status` and `logout` commands, what `login` asks, and the one request to the server. |
 | `_cli/_settings/` | Flags, environment and `config.toml`, the settings directory, the stored login, and the binding of a token to its server. |
 | `_cli/_output/` | The run report, the table, the error object, the warning codes, the exit code table and the removal of control characters. |
@@ -38,6 +43,7 @@ internal. It may change without notice. No Python API is promised yet.
 | `_backend/_documents_port.py`, `_master_data_port.py` | The operations on documents and on master data. |
 | `_backend/_document_query.py`, `_document_filters.py`, `_document_page.py`, `_found_document.py`, `_field_value.py` | What a search asks for and what it returns. |
 | `_backend/_document.py`, `_document_file.py` | One document with everything that describes it, and its file. |
+| `_backend/_document_state.py`, `_document_properties.py` | What of a document can be changed, and new values for it. |
 | `_backend/_master_data_entry.py`, `_custom_field.py`, `_entry_kind.py` | An entry of the master data, a custom field with the labels of its options, and the kinds that are a plain name. |
 | `_backend/_new_entry.py`, `_new_custom_field.py`, `_custom_field_type.py` | What a new entry of the master data needs, and the types of a custom field. |
 | `_backend/_connection.py` | `Connection`: server address, API token and time limit. The token stays out of `repr`. |
@@ -48,6 +54,7 @@ internal. It may change without notice. No Python API is promised yet.
 | `_backends/_pypaperless/` | The adapter for `pypaperless`. |
 | `_backends/_pypaperless/_adapter.py` | Opens the client and offers the ports. |
 | `_backends/_pypaperless/_documents.py`, `_master_data.py` | The operations of the two ports. |
+| `_backends/_pypaperless/_editable_documents.py` | The operations that change documents, and what they need to read. |
 | `_backends/_pypaperless/_answer_reader.py`, `*_answer.py` | Send one request and check each answer against a dataclass. |
 | `_backends/_pypaperless/_change_request.py` | `send_change`, the one way to write. It says whether a failed change may have been made. |
 | `_backends/_pypaperless/_file_answer.py` | Takes the name and the bytes of a file out of an answer. |
@@ -108,7 +115,7 @@ ids. `download` asks for the file and writes it. The adapter reads the document
 before it asks for the file.
 
 A command with more than five parameters declares its options as one dataclass
-and registers it with `CommandWithOptions`. `search`, `show`, `download` and the
+and registers it with `CommandWithOptions`. `search`, `show`, `download`, `edit` and the
 commands of the master data do that.
 
 A command follows these steps:
@@ -151,10 +158,33 @@ that nothing happened. Every write of the adapter goes through `send_change`. It
 marks a `BackendError` with `may_have_written`, and `failure_of` is the one place
 that turns it into `unconfirmed`.
 
+`edit` changes many documents, so it shows them once at the end, also when it is
+stopped halfway. Each `EditedDocument` learns of a step before the step is sent.
+
+```text
+options ──> steps ──> plan_documents ──> EditedDocument per id ──> dry run ends here
+                                              │
+              EditRun: send each step ──> read the states until they show it
+                                              │
+                                 EditView ──> ChangeReport.finish()
+```
+
+One test answers three questions: a step is settled when applying it to the
+present state of a document changes nothing. Before sending, this means
+`unchanged`. While waiting, it means that the change is visible. After a refusal,
+it tells what is missing. A step only knows what the user asked for, so a change
+that someone else makes in between is neither undone nor taken for a failure.
+
+`ChangeReport.finish()` chooses the exit code of a run about several entries.
+`wait_until` is the one function that waits. It takes its clock and its pause as
+parameters.
+
 ## How the backend grows
 
 The protocol holds only what a command uses. Today that is `server_info`,
-`documents.search`, `documents.read`, `documents.download`,
+`documents.search`, `documents.read`, `documents.download`, `documents.states`,
+`documents.may_change`, `documents.modify_tags`, `documents.modify_fields`,
+`documents.update`,
 `master_data.entries`, `master_data.custom_fields`, `master_data.create` and
 `master_data.create_custom_field`. Each new command adds one slice, in one
 change:

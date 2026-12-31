@@ -488,6 +488,173 @@ is in the trash, or when the token may not see it. The server does not tell
 these cases apart. When the token may not read documents at all, the code is
 `forbidden`.
 
+### `edit`
+
+It changes the metadata of one or many documents. Only `--apply` writes.
+
+| Flag | Meaning | Variable |
+|---|---|---|
+| `ID...` | Ids of the documents, as `search` shows them | none |
+| `--title TEXT` | New title, the same for all, at most 128 characters | none |
+| `--created DATE` | New date of the document, as `YYYY-MM-DD` | none |
+| `--correspondent NAME` | New correspondent, by name or id | none |
+| `--clear-correspondent` | Remove the correspondent | none |
+| `--document-type NAME` | New document type, by name or id | none |
+| `--clear-document-type` | Remove the document type | none |
+| `--add-tag NAME` | Tag to add, by name or id. Can be repeated. | none |
+| `--remove-tag NAME` | Tag to remove, by name or id. Can be repeated. | none |
+| `--set-field NAME=VALUE` | Custom field to set. Can be repeated. | none |
+| `--remove-field NAME` | Custom field to take off the document. Can be repeated. | none |
+| `--apply` | Write the change. Without it, only show it. | none |
+| `--wait SECONDS` | How long to wait until the server shows the change, 120 by default | none |
+| `--url ADDRESS` | Address of the server | `PNGX_URL` |
+| `--timeout SECONDS` | Seconds to wait for the server in one request | `PNGX_TIMEOUT` |
+| `--json` | Print one JSON object instead of text | none |
+
+```bash
+pngx edit 1423 --title "Heating advance 2026" --created 2026-11-03
+pngx edit 1423 1398 --add-tag "Tax 2026" --remove-tag Inbox --apply
+pngx edit 1423 --set-field "Reference=R-0815" --set-field "State=Paid" --json
+pngx edit 1423 --clear-correspondent --remove-field Reference --apply --json
+```
+
+The dry run and the real run print the same form:
+
+```text
+ID    Title            Outcome  Field             Before          After
+1423  Heating advance  planned  tags              Inbox (5)       Finance (1), Inbox (5), Tax 2026 (8)
+1423  Heating advance  planned  fields.Reference  (not assigned)  R-0815
+1398  Defect notice    planned  tags              (empty)         Finance (1), Tax 2026 (8)
+1398  Defect notice    planned  fields.Reference  R-0814          R-0815
+2 planned
+```
+
+```json
+{
+  "ok": true,
+  "applied": true,
+  "total": 1,
+  "next_page": null,
+  "items": [
+    {
+      "id": 1398,
+      "title": "Defect notice",
+      "outcome": "changed",
+      "changes": [
+        {
+          "field": "correspondent",
+          "before": null,
+          "after": {"id": 7, "name": "Example Ltd"}
+        },
+        {"field": "fields.Reference", "before": "R-0814", "after": "R-0815"}
+      ]
+    }
+  ],
+  "warnings": []
+}
+```
+
+There is one item per document. `title` is the title before the change. `changes`
+lists only what differs, by these fields:
+
+| `field` | `before` and `after` |
+|---|---|
+| `title` | A text |
+| `created` | A date as `YYYY-MM-DD` |
+| `correspondent`, `document_type` | `id` and `name`, or `null` without one |
+| `tags` | All tags of the document, as a list of `id` and `name` |
+| `fields.NAME` | The value of the custom field NAME, as `fields` in `show` has it. `null` means that the document has the field without a value. |
+
+As in `show`, a field that the document does not have has no key. So `before` is
+missing when the field is new on the document, and `after` is missing when the
+field is taken off:
+
+```json
+{"field": "fields.Reference", "after": "R-0815"}
+{"field": "fields.Reference", "before": "R-0815", "after": null}
+{"field": "fields.Reference", "before": null}
+```
+
+The first line assigns the field, the second one empties it, and the third one takes
+an empty field off. The table shows `(not assigned)` and `(empty)`. It also shows
+`(empty)` for a document without tags.
+
+#### Values of custom fields
+
+The first `=` ends the name, so a value may hold more of them. A field with a `=`
+in its name is written with its id, as in `id:5=VALUE`. Spaces around the value
+are dropped.
+
+| Type | VALUE |
+|---|---|
+| `string` | At most 128 characters |
+| `longtext` | Any text |
+| `url` | A full link, such as `https://example.com/page`, at most 200 characters |
+| `date` | `YYYY-MM-DD` |
+| `boolean` | `true` or `false`, also `yes` or `no` |
+| `integer` | A whole number |
+| `float` | A number with a point, such as `12.5` |
+| `monetary` | A currency and an amount with a point, such as `EUR12.50` |
+| `documentlink` | Ids of documents, such as `12,15`. They replace the present ones. |
+| `select` | The label of an option. `id:` and an option id names one of several equal labels. |
+
+`--set-field NAME=` keeps the field on the document and empties it.
+`--remove-field NAME` takes the field off the document.
+
+The server writes a document link on both sides. Each linked document gets a link
+back, which the dry run does not show. So the token needs the right to change the
+linked documents too. A document cannot link to itself. When
+`--set-field` replaces or empties the links, the document that was linked before
+keeps its link back. `--remove-field` removes both sides.
+
+#### Nested tags
+
+Paperless-ngx adds the tags above an added tag, and it removes the tags below a
+removed tag. The dry run shows both. A tag above an added tag stays, even when
+`--remove-tag` names it.
+
+#### What is checked first
+
+Nothing is changed when an id is unknown, a name is unknown or ambiguous, or a
+value is wrong. The dry run ends in the same way.
+
+`pngx` also asks for each document whether the token may change it. A document it
+may not change gets the outcome `failed` with the error `forbidden`, in the dry
+run too. The other documents are changed.
+
+#### What happens with `--apply`
+
+Tags and custom fields go out first, in one request for all documents. The server
+adds and removes single entries, so the ones that somebody else added stay. Title,
+date, correspondent and type follow, with one request for each document. Then
+`pngx` reads the documents again until they show the change. A few hundred
+documents take less than a minute on a small server.
+
+When the work of the server fails in the background, `pngx` does not learn of it. It
+waits until `--wait` is over and reports `unconfirmed`.
+
+The result comes from what was read. `after` can therefore hold a tag that somebody
+else added in between. What else changed on a document is not listed.
+
+A failure stops the requests for the documents it is about. The others go on.
+When the server cannot be reached or rejects the token, nothing more is sent.
+Nothing is rolled back.
+
+An item that is `failed` or `unconfirmed` has an `error` with `code`, `message` and
+`retry`. `retry` is `false` as soon as something was sent for the document. The
+table shows the message in the column `Reason`. `changes` of a failed
+document lists what was changed in spite of the failure, and the message names what
+was not.
+
+The run ends with one of these:
+
+| Result | Exit |
+|---|---|
+| Every document is `changed` or `unchanged` | 0 |
+| No document failed, and at least one is `unconfirmed` | 18 |
+| Nothing was written, and all documents failed for one reason | The code of that reason |
+| Any other failure | 20 |
+
 ### `tags`, `correspondents`, `document-types`, `custom-fields`
 
 Each group has `list` and `create`. `list` changes nothing.
@@ -713,14 +880,21 @@ otherwise.
 ### Changes
 
 An item of a command that changes something has `outcome` and `changes`. Each
-change has `field`, `before` and `after`.
+change has `field`, `before` and `after`. Only a custom field can lack one of the
+two, see [`edit`](#edit). An item of `edit` that is `failed` or
+`unconfirmed` also has an `error` of its own.
+
+Every dry run says on stderr that nothing was written, also when it ends with an
+error.
 
 | Outcome | Meaning |
 |---|---|
 | `planned` | A dry run. Nothing was written. |
+| `unchanged` | The document already is as asked. Nothing was sent for it. |
 | `created` | The entry exists now, and `id` names it |
-| `failed` | The server refused it or was not reached. Nothing was written. |
-| `unconfirmed` | The change was sent, and nobody knows what became of it |
+| `changed` | The document shows the change |
+| `failed` | The change was not made, or only a part of it. For `edit`, `changes` lists that part. |
+| `unconfirmed` | The change was sent, and nobody knows what became of it. `changes` is the plan. |
 
 `unconfirmed` also stands in the output of a run that was stopped while the
 server was working. A usage error that is found before the command starts has

@@ -16,6 +16,7 @@ labels in the German web interface may differ.
 | **Original** | Original | The file as it was uploaded. |
 | **Metadata** | Metadaten | Everything that describes a document: title, dates, tags, correspondent, type and custom fields. |
 | **Tag** | Tag, Schlagwort | A label. A document can have many. |
+| **Nested tag** | Untergeordnetes Schlagwort | A tag below another one. A document that has it also has the ones above. |
 | **Correspondent** | Korrespondent | The person or organisation a document comes from or goes to. A document has at most one. |
 | **Document type** | Dokumenttyp | The kind of document, such as invoice or contract. A document has at most one. |
 | **Custom field** | Eigenes Feld, benutzerdefiniertes Feld | A typed field the user defines, such as a due date or a reference number. |
@@ -50,5 +51,7 @@ labels in the German web interface may differ.
 | **Slice** | One command with everything it needs, from the backend operation to the output. |
 | **Dry run** | A run that shows the planned change and writes nothing. |
 | **Outcome** | What became of a change. |
+| **Step** | The part of a change that the server takes in one kind of request. |
+| **State** | The changeable metadata of a document at one moment. |
 | **Unconfirmed** | A change that was sent without a clear answer. |
 | **Similar name** | A name that may mean an existing entry. |

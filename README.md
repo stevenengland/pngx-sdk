@@ -8,10 +8,10 @@
 
 > [!WARNING]
 > **Pre-alpha.** Only `pngx --version` and the commands `auth login`,
-> `auth status`, `auth logout`, `search`, `show`, `download`, `tags`,
+> `auth status`, `auth logout`, `search`, `show`, `download`, `edit`, `tags`,
 > `correspondents`, `document-types` and `custom-fields` work today. No command
-> uploads or changes documents yet. This is an unofficial project. It is not
-> affiliated with [Paperless-ngx](https://docs.paperless-ngx.com/).
+> uploads documents yet. This is an unofficial project. It is not affiliated
+> with [Paperless-ngx](https://docs.paperless-ngx.com/).
 
 ## What it will do
 
@@ -38,8 +38,8 @@ accounts or workflows are deliberately not part of it.
 
 - Python 3.12, 3.13 and 3.14 are supported.
 - Paperless-ngx 3.0 or newer. `auth login`, `auth status`, `search`, `show`,
-  `download`, `tags`, `correspondents`, `document-types` and `custom-fields`
-  talk to the server.
+  `download`, `edit`, `tags`, `correspondents`, `document-types` and
+  `custom-fields` talk to the server.
 
 ## Installation
 
@@ -107,6 +107,19 @@ pngx download 1423
 ```
 
 `download` leaves an existing file alone unless you add `--overwrite`.
+
+## Change documents
+
+`edit` changes title, date, correspondent, type, tags and custom fields of one or
+many documents.
+
+```bash
+pngx edit 1423 1398 --add-tag "Tax 2026" --set-field "Reference=R-0815"
+pngx edit 1423 1398 --add-tag "Tax 2026" --set-field "Reference=R-0815" --apply
+```
+
+The first run shows every value before and after and writes nothing. `--apply`
+writes, and the output then says for each document what became of it.
 
 ## Tags and other master data
 
