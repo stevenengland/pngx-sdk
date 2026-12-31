@@ -18,10 +18,10 @@ internal. It may change without notice. No Python API is promised yet.
 | `__main__.py` | Entry point for `python -m pngx_sdk`. |
 | `_cli/_app.py` | Root of the command line. `run_cli` is what the `pngx` script calls, and the one place that turns a failure into output and an exit code. |
 | `_cli/_options.py` | The options that several commands share. |
-| `_cli/_auth/` | The `auth` group: the `auth status` command and the item it shows. |
-| `_cli/_settings/` | Flags, environment and `config.toml`, the settings directory, and the binding of the token to its server. |
+| `_cli/_auth/` | The `auth` group: the `login`, `status` and `logout` commands, what `login` asks, and the one request to the server. |
+| `_cli/_settings/` | Flags, environment and `config.toml`, the settings directory, the stored login, and the binding of a token to its server. |
 | `_cli/_output/` | The run report, the table, the error object, the warning codes and the exit code table. |
-| `_cli/_cli_failure.py` | `CliFailure`, the one error the command line raises itself. |
+| `_cli/_cli_failure.py` | `CliFailure`, the error for a failure that no server answered. |
 | `_cli/_cli_error_code.py` | `CliErrorCode`: the reasons of a failure that no server answered. |
 | `_cli/_version.py` | The `--version` report. |
 | `_backend/_port.py` | The `Backend` protocol: the operations a backend offers. |
@@ -52,7 +52,9 @@ The tests in `tests/architecture/` hold these rules.
 
 ```text
 command ──> load_settings ──> Settings.connection() ──> open_backend ──> Backend
-   │                                                                      │
+   │                              │        │                              │
+   │                              │        └──> LoginLookup               │
+   │                              └── check() and connection_with()       │
    └──> RunReport.show() <─────────────────── result ─────────────────────┘
                 │
 run_cli ────────┴──> table or JSON on stdout, exit code
@@ -62,12 +64,25 @@ A command follows these steps:
 
 1. It takes the report that `run_cli` made and calls `load_settings`.
 2. It asks `Settings.connection()` for the way to the server. This is the only
-   way to the token. It checks the settings and refuses before any request.
+   way for a command to the token in use. It checks the settings and refuses
+   before any request.
 3. It opens the backend and calls `report.show` with what it knows.
 4. It calls `report.print_success`.
 
+`Settings.connection()` calls `Settings.check()`, takes the login from
+`LoginLookup` and builds the connection with `Settings.connection_with()`.
+`LoginLookup` binds the token to its server. It reads the stored login only
+when the environment leaves a gap.
+
+`auth login` brings a login of its own, which is not stored yet. It is the only
+caller of `Settings.connection_with()` from outside `Settings`. It calls
+`Settings.check()` before it asks anything. It stores the login only when the
+server confirms the token.
+
 A command raises a failure and never prints one. `run_cli` prints the error
-object next to whatever the report already holds.
+object next to whatever the report already holds. A failure that no server
+answered is a `CliFailure`. `auth login` also raises `BackendError` with
+`unexpected_response`, because there the reason is an answer of the server.
 
 ## How the backend grows
 

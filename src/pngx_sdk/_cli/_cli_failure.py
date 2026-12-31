@@ -1,4 +1,4 @@
-"""The one error the command line raises on its own account."""
+"""The error for a failure that no server answered."""
 
 from pngx_sdk._cli._cli_error_code import CliErrorCode
 

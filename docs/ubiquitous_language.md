@@ -35,8 +35,9 @@ labels in the German web interface may differ.
 | **Adapter** | An implementation of the backend on top of one library, in `_backends`. |
 | **Connection** | The address of a server, the API token for it and the time limit of a request. |
 | **Setting** | A value that steers a run, such as the address, the page size or the timeout. |
-| **Source** | The place a setting comes from: a flag, the environment or `config.toml`. |
+| **Source** | The place a setting comes from: a flag, the environment, `config.toml` or the stored login. |
 | **Login** | A server address together with the API token that belongs to it. |
+| **Stored login** | The one login that `auth login` keeps in `credentials.json`. |
 | **Error kind** | The stable code that says why a backend operation failed. |
 | **Slice** | One command with everything it needs, from the backend operation to the output. |
 | **Dry run** | A run that shows the planned change and writes nothing. |

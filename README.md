@@ -7,9 +7,9 @@
 > *Paperless-ngx from the command line, for people and agents.*
 
 > [!WARNING]
-> **Pre-alpha.** Only `pngx --version` and `pngx auth status` work today. No
-> command searches, reads or changes documents yet. This is an unofficial
-> project. It is not affiliated with
+> **Pre-alpha.** Only `pngx --version`, `pngx auth login`, `pngx auth status`
+> and `pngx auth logout` work today. No command searches, reads or changes
+> documents yet. This is an unofficial project. It is not affiliated with
 > [Paperless-ngx](https://docs.paperless-ngx.com/).
 
 ## What it will do
@@ -36,8 +36,8 @@ accounts or workflows are deliberately not part of it.
 ## Requirements
 
 - Python 3.12, 3.13 and 3.14 are supported.
-- Paperless-ngx 3.0 or newer. `auth status` is the first command that talks to
-  a server.
+- Paperless-ngx 3.0 or newer. `auth login` and `auth status` are the first
+  commands that talk to a server.
 
 ## Installation
 
@@ -50,9 +50,21 @@ pngx --version
 
 ## Setup
 
-`pngx` reads the address of your server and your API token from two
-environment variables. In a Bash shell, `read -rs` takes the token without
-showing it or keeping it in the history:
+Log in once with the address of your server and your API token. `pngx` asks for
+both and does not show the token:
+
+```bash
+pngx auth login
+pngx auth status
+```
+
+The last command says whether the server accepts the token. The token is stored
+in a file only you can read, and it is not encrypted. On Windows the access
+rights of your profile directory protect it. `pngx auth logout` removes it.
+
+Scripts can use two environment variables instead, `PNGX_URL` and `PNGX_TOKEN`.
+In a Bash shell, `read -rs` takes the token without showing it or keeping it in
+the history:
 
 ```bash
 export PNGX_URL=https://paperless.example.com
@@ -60,7 +72,7 @@ read -rs PNGX_TOKEN && export PNGX_TOKEN
 pngx auth status
 ```
 
-The last command says whether the server accepts the token. The
+The
 [reference](https://github.com/stevenengland/pngx-sdk/blob/main/skills/pngx/reference.md)
 lists all flags, the settings file and the exit codes.
 
