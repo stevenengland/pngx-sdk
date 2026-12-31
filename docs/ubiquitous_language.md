@@ -41,6 +41,8 @@ labels in the German web interface may differ.
 | **Catalogue** | The master data of one run. It leads from an id to a name and from a name to its entry. |
 | **Candidate** | An entry that a refused name could have meant. |
 | **Filter** | A condition that narrows a search, such as a tag. A document must meet all of them. |
+| **Condition** | A filter on the value of a custom field: a name, a sign and a value. |
+| **Query** | A search in the syntax of Paperless-ngx, given with `--query`. The plain text of a search is no query. |
 | **Snippet** | The text around a match of a search. |
 | **Connection** | The address of a server, the API token for it and the time limit of a request. |
 | **Setting** | A value that steers a run, such as the address, the page size or the timeout. |

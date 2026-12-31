@@ -20,6 +20,7 @@ internal. It may change without notice. No Python API is promised yet.
 | `_cli/_options.py` | The options that several commands share. |
 | `_cli/_command_options.py` | `CommandWithOptions`, for a command that takes its options as one dataclass. |
 | `_cli/_search/` | The `search` command, its options, the way from its filter options to ids, and its result in both output forms. |
+| `_cli/_search/_condition_input.py` | From `--where` to a condition on a custom field. |
 | `_cli/_show/` | The `show` command, its options, its output and the excerpt of the recognised text. |
 | `_cli/_edit/` | The `edit` command. `EditRun` sends the steps and reads back, `EditedDocument` knows what became of one document, and `TagStep`, `FieldStep` and `PropertyStep` are the parts of a change. |
 | `_cli/_download/` | The `download` command, its options, the safe file name and the writing of the file. |
@@ -42,6 +43,7 @@ internal. It may change without notice. No Python API is promised yet.
 | `_backend/_port.py` | The `Backend` protocol: `server_info` and the ports `documents` and `master_data`. |
 | `_backend/_documents_port.py`, `_master_data_port.py` | The operations on documents and on master data. |
 | `_backend/_document_query.py`, `_document_filters.py`, `_document_page.py`, `_found_document.py`, `_field_value.py` | What a search asks for and what it returns. |
+| `_backend/_field_condition.py`, `_field_comparison.py` | What the value of a custom field has to be. |
 | `_backend/_document.py`, `_document_file.py` | One document with everything that describes it, and its file. |
 | `_backend/_document_state.py`, `_document_properties.py` | What of a document can be changed, and new values for it. |
 | `_backend/_master_data_entry.py`, `_custom_field.py`, `_entry_kind.py` | An entry of the master data, a custom field with the labels of its options, and the kinds that are a plain name. |
@@ -55,6 +57,7 @@ internal. It may change without notice. No Python API is promised yet.
 | `_backends/_pypaperless/_adapter.py` | Opens the client and offers the ports. |
 | `_backends/_pypaperless/_documents.py`, `_master_data.py` | The operations of the two ports. |
 | `_backends/_pypaperless/_editable_documents.py` | The operations that change documents, and what they need to read. |
+| `_backends/_pypaperless/_custom_field_query.py` | Writes the conditions on custom fields in the query language of the server, and knows its limit. |
 | `_backends/_pypaperless/_answer_reader.py`, `*_answer.py` | Send one request and check each answer against a dataclass. |
 | `_backends/_pypaperless/_change_request.py` | `send_change`, the one way to write. It says whether a failed change may have been made. |
 | `_backends/_pypaperless/_file_answer.py` | Takes the name and the bytes of a file out of an answer. |
@@ -103,12 +106,14 @@ The backend returns ids and the lists of master data. The catalogue turns ids
 into names and names into entries. It loads each kind once per run, and only the
 kinds the run needs.
 
-`DocumentQuery` holds the text, the page and the `DocumentFilters`. The filters
-hold ids only. The server answers an id that nobody has with an empty list, so
+`DocumentQuery` holds the text, the expression after `--query`, the page and the
+`DocumentFilters`. The filters hold ids, dates and conditions on custom fields. A
+condition holds the definition of its field, because the adapter needs the type to
+ask for an empty value. The server answers an id that nobody has with an empty list, so
 `look_up_filters` checks every name before the search.
 
-The server parameter behind the search text stands in one constant in
-`_documents.py`.
+The server parameters behind the search text and the expression stand in two
+constants in `_documents.py`.
 
 `show` reads one document and then asks the catalogue for the names behind its
 ids. `download` asks for the file and writes it. The adapter reads the document

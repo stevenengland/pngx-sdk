@@ -109,7 +109,8 @@ variables and points `PNGX_CONFIG_DIR` to a temporary directory.
 [testcontainers](https://pypi.org/project/testcontainers/). The images come from
 Docker Hub, and their versions are pinned. The first run downloads them and
 takes some minutes. The tests create everything they need. They never touch a
-server of yours.
+server of yours. One test starts a second Paperless-ngx with German as its
+language, because the language decides what `--query` finds.
 
 ### Artifact tier
 

@@ -87,10 +87,15 @@ Without a text it lists the newest documents.
 pngx search "heating advance"
 pngx search "heating advance" --json
 pngx search "heating" --tag "Tax 2026" --correspondent Stadtwerke
+pngx search heating --from 2026-01-01 --where "Amount>=100"
+pngx search --empty Reference
 ```
 
 `--tag`, `--correspondent` and `--document-type` narrow the search by a name or
 an id. `--tag` can be repeated, and a document must then have all of these tags.
+`--from` and `--to` narrow it by date, `--where` by the value of a custom field, and
+`--empty` finds the documents without one. `--query` offers the query search of
+Paperless-ngx, with "and", "or" and "not".
 
 The last line of the table says how many documents match and how to get the next
 page. The text does not search the name of the correspondent. Use
