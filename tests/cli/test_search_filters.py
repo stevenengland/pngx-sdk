@@ -141,7 +141,9 @@ def test_a_token_that_may_not_list_the_kind_learns_which_one(
     assert paperless.queries_for(DOCUMENTS) == []
 
 
-@pytest.mark.parametrize("flag", ["--query", "--correspondent", "--document-type"])
+@pytest.mark.parametrize(
+    "flag", ["--query", "--correspondent", "--document-type", "--from", "--to"]
+)
 def test_an_option_that_counts_once_is_not_taken_twice(
     pngx: Pngx, paperless: StubPaperless, flag: str
 ) -> None:

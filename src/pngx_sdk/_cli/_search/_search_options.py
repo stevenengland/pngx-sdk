@@ -50,6 +50,22 @@ class SearchOptions(SharedOptions):
             help="Only documents of this type, by name or id.",
         ),
     ] = None
+    created_from: Annotated[
+        list[str] | None,
+        typer.Option(
+            "--from",
+            metavar="DATE",
+            help="Only documents of this date or later, as YYYY-MM-DD.",
+        ),
+    ] = None
+    created_to: Annotated[
+        list[str] | None,
+        typer.Option(
+            "--to",
+            metavar="DATE",
+            help="Only documents of this date or earlier, as YYYY-MM-DD.",
+        ),
+    ] = None
     fields: Annotated[
         list[str] | None,
         typer.Option(

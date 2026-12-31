@@ -114,5 +114,7 @@ def _conditions_of(filters: DocumentFilters) -> dict[str, str | int]:
         "tags__id__all": ",".join(map(str, filters.tags)),
         "correspondent__id": filters.correspondent,
         "document_type__id": filters.document_type,
+        "created__gte": filters.created_from and filters.created_from.isoformat(),
+        "created__lte": filters.created_to and filters.created_to.isoformat(),
     }
     return {name: wanted for name, wanted in conditions.items() if wanted}

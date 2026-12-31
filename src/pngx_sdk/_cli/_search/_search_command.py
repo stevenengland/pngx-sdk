@@ -13,6 +13,7 @@ from pngx_sdk._cli._command_options import CommandWithOptions
 from pngx_sdk._cli._master_data._catalogue import Catalogue
 from pngx_sdk._cli._output._run_report import RunReport, report_of
 from pngx_sdk._cli._search._filter_lookup import (
+    date_filters,
     joined_words,
     look_up_filters,
     refuse_repeated,
@@ -27,13 +28,12 @@ def search_documents(ctx: typer.Context, options: SearchOptions) -> None:
     refuse_repeated(options)
     text = joined_words("TEXT", options.words)
     expression = joined_words("--query", options.queries)
+    dates = date_filters(options)
     report = report_of(ctx)
     flags = {**options.setting_flags(), "page_size": options.page_size}
     settings = load_settings(flags, os.environ, report.warn)
     connection = settings.connection()
-    query = DocumentQuery(
-        text, options.page, settings.page_size(), expression=expression
-    )
+    query = DocumentQuery(text, options.page, settings.page_size(), dates, expression)
     found = asyncio.run(_search(connection, query, options, report))
     report.show(
         found.as_items(connection.url, with_snippet=bool(text or expression)),
@@ -54,7 +54,7 @@ async def _search(
         catalogue = Catalogue(backend.master_data, report.warn)
         # An unknown name ends the run before the search.
         columns = await catalogue.custom_fields.by_name(options.fields or ())
-        filters = await look_up_filters(options, catalogue)
+        filters = await look_up_filters(options, catalogue, query.filters)
         page = await backend.documents.search(replace(query, filters=filters))
         referenced = [document.correspondent for document in page.documents]
         correspondents = await catalogue.correspondents.by_id(filter(None, referenced))

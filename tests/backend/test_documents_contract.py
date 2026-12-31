@@ -109,15 +109,31 @@ async def test_a_text_goes_out_as_it_is_and_asks_for_shortened_documents(
         (DocumentFilters(correspondent=12), {"correspondent__id": "12"}),
         (DocumentFilters(document_type=4), {"document_type__id": "4"}),
         (
-            DocumentFilters(tags=[8, 3], correspondent=12, document_type=4),
+            DocumentFilters(created_from=date(2026, 1, 1)),
+            {"created__gte": "2026-01-01"},
+        ),
+        (
+            DocumentFilters(created_to=date(2026, 12, 31)),
+            {"created__lte": "2026-12-31"},
+        ),
+        (
+            DocumentFilters(
+                tags=[8, 3],
+                correspondent=12,
+                document_type=4,
+                created_from=date(2026, 1, 1),
+                created_to=date(2026, 12, 31),
+            ),
             {
                 "tags__id__all": "8,3",
                 "correspondent__id": "12",
                 "document_type__id": "4",
+                "created__gte": "2026-01-01",
+                "created__lte": "2026-12-31",
             },
         ),
     ],
-    ids=["tag", "every-tag", "correspondent", "type", "all"],
+    ids=["tag", "every-tag", "correspondent", "type", "from", "to", "all"],
 )
 async def test_filters_go_out_next_to_the_text_and_the_page(
     paperless: StubPaperless, filters: DocumentFilters, conditions: dict[str, str]

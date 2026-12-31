@@ -1,10 +1,12 @@
 """From the options of ``search`` to what the backend searches for."""
 
 from collections.abc import Sequence
+from dataclasses import replace
 
 from pngx_sdk._backend._document_filters import DocumentFilters
 from pngx_sdk._cli._cli_error_code import CliErrorCode
 from pngx_sdk._cli._cli_failure import CliFailure
+from pngx_sdk._cli._date_input import parse_date
 from pngx_sdk._cli._master_data._catalogue import Catalogue
 from pngx_sdk._cli._search._search_options import SearchOptions
 
@@ -24,6 +26,8 @@ def refuse_repeated(options: SearchOptions) -> None:
         "--query": options.queries,
         "--correspondent": options.correspondents,
         "--document-type": options.document_types,
+        "--from": options.created_from,
+        "--to": options.created_to,
     }
     for flag, given in single.items():
         if given and len(given) > 1:
@@ -51,22 +55,50 @@ def joined_words(name: str, given: Sequence[str] | None) -> str | None:
     return " ".join(given)
 
 
+def date_filters(options: SearchOptions) -> DocumentFilters:
+    """Read the filters that need no lookup.
+
+    Args:
+        options: What the user asked for.
+
+    Returns:
+        The filters by date.
+
+    Raises:
+        CliFailure: When a date is none, or when no day lies between them.
+    """
+    first, last = (
+        next((parse_date(each, flag) for each in given or ()), None)
+        for flag, given in (
+            ("--from", options.created_from),
+            ("--to", options.created_to),
+        )
+    )
+    if first and last and first > last:
+        raise CliFailure(
+            CliErrorCode.INVALID_VALUE, f"--from {first} is later than --to {last}."
+        )
+    return DocumentFilters(created_from=first, created_to=last)
+
+
 async def look_up_filters(
-    options: SearchOptions, catalogue: Catalogue
+    options: SearchOptions, catalogue: Catalogue, dates: DocumentFilters
 ) -> DocumentFilters:
     """Find the entries behind the names.
 
     Args:
         options: What the user asked for.
         catalogue: Asked only for the kinds that are filtered by.
+        dates: The filters that need no lookup.
 
     Returns:
-        The filters, with ids.
+        All filters.
     """
     tags = await catalogue.tags.by_name(options.tags or ())
     senders = await catalogue.correspondents.by_name(options.correspondents or ())
     kinds = await catalogue.document_types.by_name(options.document_types or ())
-    return DocumentFilters(
+    return replace(
+        dates,
         tags=[tag.id for tag in tags],
         correspondent=next((sender.id for sender in senders), None),
         document_type=next((kind.id for kind in kinds), None),
