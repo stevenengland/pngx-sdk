@@ -25,7 +25,7 @@ from pngx_sdk._cli._settings._load_settings import load_settings
 
 
 def edit_documents(ctx: typer.Context, options: EditOptions) -> None:
-    """Change title, date, correspondent and document type.
+    """Change title, date, tags, correspondent and document type.
 
     Without --apply it only shows the plan.
     """
@@ -33,7 +33,7 @@ def edit_documents(ctx: typer.Context, options: EditOptions) -> None:
     properties = properties_without_names(options)
     settings = load_settings(options.setting_flags(), os.environ, changes.warn)
     asyncio.run(_edit(settings.connection(), options, properties, changes))
-    changes.print_success()
+    changes.finish()
 
 
 async def _edit(
@@ -52,7 +52,7 @@ async def _edit(
             # A run that is stopped halfway still shows how far it came.
             at_the_end.callback(view.show)
             if options.apply:
-                await EditRun(backend.documents, steps, edited).run()
+                await EditRun(backend.documents, steps, edited).run(options.wait)
                 await view.look_up_names()
 
 

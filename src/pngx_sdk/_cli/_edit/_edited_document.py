@@ -5,9 +5,12 @@ from functools import reduce
 
 from pngx_sdk._backend._document_state import DocumentState
 from pngx_sdk._cli._changes._changed_item import ChangedItem
+from pngx_sdk._cli._changes._field_change import FieldChange
 from pngx_sdk._cli._changes._outcome import Outcome
+from pngx_sdk._cli._cli_error_code import CliErrorCode
 from pngx_sdk._cli._edit._change_step import ChangeStep, is_settled
 from pngx_sdk._cli._edit._document_names import DocumentNames, References
+from pngx_sdk._cli._output._failure import Failure
 
 
 class EditedDocument:
@@ -30,9 +33,12 @@ class EditedDocument:
     @property
     def planned(self) -> DocumentState:
         """The document as it is when every step has succeeded."""
-        return reduce(
-            lambda found, step: step.applied_to(found), self.needed, self.before
-        )
+        return self._finished(self.before)
+
+    @property
+    def shows_what_was_sent(self) -> bool:
+        """Whether the last reading shows every step that was sent."""
+        return all(is_settled(step, self.now) for step in self.sent)
 
     @property
     def outcome(self) -> Outcome:
@@ -56,10 +62,30 @@ class EditedDocument:
         return ChangedItem(
             id=self.before.id,
             labels={"title": self.before.title},
-            changes=[
-                change
-                for step in self.needed
-                for change in step.changes(self.before, after, names)
-            ],
+            changes=self._changes(self.before, after, names),
             outcome=outcome,
+            error=self._error(outcome, names),
+        )
+
+    def _finished(self, state: DocumentState) -> DocumentState:
+        return reduce(lambda found, step: step.applied_to(found), self.needed, state)
+
+    def _changes(
+        self, before: DocumentState, after: DocumentState, names: DocumentNames
+    ) -> list[FieldChange]:
+        return [
+            change
+            for step in self.needed
+            for change in step.changes(before, after, names)
+        ]
+
+    def _error(self, outcome: Outcome, names: DocumentNames) -> Failure | None:
+        if outcome is not Outcome.UNCONFIRMED:
+            return None
+        still_open = self._changes(self.now, self._finished(self.now), names)
+        open_fields = ", ".join(change.field for change in still_open)
+        return Failure(
+            CliErrorCode.UNCONFIRMED,
+            f"The server does not show the change yet: {open_fields}. "
+            "Look at the document before you try again.",
         )

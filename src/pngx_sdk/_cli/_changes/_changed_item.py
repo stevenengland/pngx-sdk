@@ -5,6 +5,7 @@ from dataclasses import dataclass
 
 from pngx_sdk._cli._changes._field_change import FieldChange
 from pngx_sdk._cli._changes._outcome import Outcome
+from pngx_sdk._cli._output._failure import Failure
 
 
 @dataclass(frozen=True, slots=True)
@@ -16,20 +17,25 @@ class ChangedItem:
         labels: The keys that name the entry for a reader, such as ``name``.
         changes: Every value that changes.
         outcome: What became of the change.
+        error: Why the change of this one entry failed or is unconfirmed, when
+            the run is about several.
     """
 
     id: int | None
     labels: Mapping[str, str]
     changes: Sequence[FieldChange]
     outcome: Outcome = Outcome.PLANNED
+    error: Failure | None = None
 
     def as_item(self) -> dict[str, object]:
         """Return the JSON form."""
+        reason = {"error": self.error.as_item()} if self.error else {}
         return {
             "id": self.id,
             **self.labels,
             "outcome": self.outcome,
             "changes": [change.as_item() for change in self.changes],
+            **reason,
         }
 
     def as_rows(self) -> list[dict[str, str]]:
@@ -46,4 +52,8 @@ class ChangedItem:
         }
         cells = [change.as_cells() for change in self.changes]
         first, *others = cells or [{}]
-        return [{**entry, **first}, *({**entry, **other} for other in others)]
+        reason = "" if self.error is None else self.error.message
+        return [
+            {**entry, **first, "Reason": reason},
+            *({**entry, **other} for other in others),
+        ]

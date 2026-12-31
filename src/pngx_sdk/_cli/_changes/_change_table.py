@@ -6,8 +6,8 @@ from collections.abc import Sequence
 from pngx_sdk._cli._changes._changed_item import ChangedItem
 from pngx_sdk._cli._output._table import format_table
 
-_COLUMNS = ("ID", "Title", "Outcome", "Field", "Before", "After")
-_ONLY_WHEN_FILLED = frozenset(("Title",))
+_COLUMNS = ("ID", "Title", "Outcome", "Field", "Before", "After", "Reason")
+_ONLY_WHEN_FILLED = frozenset(("Title", "Reason"))
 
 
 def format_changes(changed: Sequence[ChangedItem]) -> str:

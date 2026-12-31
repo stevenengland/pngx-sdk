@@ -1,6 +1,6 @@
 """The operations that change documents, on top of ``pypaperless``."""
 
-from collections.abc import AsyncIterator, Sequence
+from collections.abc import AsyncIterator, Collection, Mapping, Sequence
 from dataclasses import fields
 from http import HTTPMethod
 from itertools import batched
@@ -38,6 +38,13 @@ class EditableDocuments:
         listed = self._listed(ids, _STATE_KEYS, _STATES)
         return [answer.as_state() async for answer in listed]
 
+    async def modify_tags(
+        self, ids: Sequence[int], *, add: Collection[int], remove: Collection[int]
+    ) -> None:
+        """Remove tags from all documents, then add others."""
+        tags = {"add_tags": list(add), "remove_tags": list(remove)}
+        await self._send_bulk("modify_tags", ids, tags)
+
     async def update(self, document_id: int, properties: DocumentProperties) -> None:
         """Set properties of one document."""
         body = _PROPERTIES.dump_python(properties, mode="json")
@@ -65,3 +72,11 @@ class EditableDocuments:
             response = await fetch(self._transport, EndpointPath.DOCUMENTS, query)
             for answer in read_answer(response, shape).entries:
                 yield answer
+
+    async def _send_bulk(
+        self, method: str, ids: Sequence[int], change: Mapping[str, object]
+    ) -> None:
+        body = {"documents": list(ids), "method": method, "parameters": change}
+        await send_change(
+            self._transport, EndpointPath.DOCUMENTS_BULK_EDIT, body, _ACCEPTED
+        )

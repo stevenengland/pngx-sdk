@@ -43,12 +43,14 @@ async def read_names(
     for portion in references:
         for kind, ids in portion.items():
             wanted[kind].update(ids)
-    senders, types = await asyncio.gather(
+    tags, senders, types = await asyncio.gather(
+        catalogue.tags.by_id(wanted[EntryKind.TAGS]),
         catalogue.correspondents.by_id(wanted[EntryKind.CORRESPONDENTS]),
         catalogue.document_types.by_id(wanted[EntryKind.DOCUMENT_TYPES]),
     )
     return DocumentNames(
         {
+            EntryKind.TAGS: tags,
             EntryKind.CORRESPONDENTS: senders,
             EntryKind.DOCUMENT_TYPES: types,
         }

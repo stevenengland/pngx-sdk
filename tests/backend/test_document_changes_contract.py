@@ -14,6 +14,7 @@ from pngx_sdk._backend._error_kind import ErrorKind
 from pngx_sdk._backend._port import Backend
 from pngx_sdk._backends._factory import open_backend
 from tests.backend._canned_answers import (
+    BULK_EDIT,
     DOCUMENT,
     DOCUMENTS,
     editable,
@@ -148,6 +149,24 @@ async def test_a_document_that_is_gone_is_not_found(paperless: StubPaperless) ->
     assert _TOKEN not in "".join(traceback.format_exception(error))
 
 
+@pytest.mark.asyncio
+async def test_tags_are_added_and_removed_in_one_call(paperless: StubPaperless) -> None:
+    paperless.answer(BULK_EDIT, {"result": "OK", "task_id": "a1"}, method="POST")
+
+    await _with_backend(
+        paperless,
+        lambda backend: backend.documents.modify_tags([7, 9], add={3}, remove={8}),
+    )
+
+    assert paperless.changes_for(BULK_EDIT) == [
+        {
+            "documents": [7, 9],
+            "method": "modify_tags",
+            "parameters": {"add_tags": [3], "remove_tags": [8]},
+        }
+    ]
+
+
 _EVERY_CHANGE = pytest.mark.parametrize(
     ("method", "path", "change"),
     [
@@ -156,8 +175,13 @@ _EVERY_CHANGE = pytest.mark.parametrize(
             DOCUMENT,
             lambda backend: backend.documents.update(1423, {"title": "New"}),
         ),
+        (
+            "POST",
+            BULK_EDIT,
+            lambda backend: backend.documents.modify_tags([7], add=[3], remove=[]),
+        ),
     ],
-    ids=["properties"],
+    ids=["properties", "tags"],
 )
 
 

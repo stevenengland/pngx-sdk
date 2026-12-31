@@ -79,15 +79,16 @@ class EntryLookup[Entry: MasterDataEntry]:
         """
         if not names:
             return ()
-        entries = await self._comparable()
+        entries = await self.all_entries()
         found = [find_entry(name, entries, self._kind) for name in names]
         return list({entry.id: entry for entry in found}.values())
 
-    @cached_property
-    def _entries(self) -> asyncio.Task[Sequence[Entry]]:
-        return asyncio.create_task(self._load())
+    async def all_entries(self) -> Sequence[Entry]:
+        """Return every entry the token may read.
 
-    async def _comparable(self) -> Sequence[Entry]:
+        Raises:
+            BackendError: Also when the token may not read the kind.
+        """
         try:
             return await self._entries
         except BackendError as error:
@@ -98,6 +99,10 @@ class EntryLookup[Entry: MasterDataEntry]:
                 f"The API token may not read the {self._kind}, "
                 "so no name or id of them can be looked up.",
             ) from None
+
+    @cached_property
+    def _entries(self) -> asyncio.Task[Sequence[Entry]]:
+        return asyncio.create_task(self._load())
 
     async def _readable(self) -> Sequence[Entry]:
         try:

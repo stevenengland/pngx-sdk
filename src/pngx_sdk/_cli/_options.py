@@ -34,6 +34,12 @@ ApplyOption = Annotated[
     bool,
     typer.Option("--apply", help="Write the change. Without it, only show it."),
 ]
+WaitOption = Annotated[
+    int,
+    typer.Option(
+        "--wait", min=0, help="Seconds to wait until the server has finished."
+    ),
+]
 JsonOption = Annotated[
     bool,
     typer.Option("--json", help="Print one JSON object instead of text."),

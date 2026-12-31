@@ -1,6 +1,6 @@
 """The operations on documents."""
 
-from collections.abc import Sequence
+from collections.abc import Collection, Sequence
 from typing import Protocol
 
 from pngx_sdk._backend._document import Document
@@ -12,7 +12,11 @@ from pngx_sdk._backend._document_state import DocumentState
 
 
 class DocumentsPort(Protocol):
-    """Reads and changes documents. References to master data stay ids."""
+    """Reads and changes documents. References to master data stay ids.
+
+    A change returns nothing. ``modify_tags`` only says that the server accepted
+    it, so read the documents again to see the result.
+    """
 
     async def search(self, query: DocumentQuery) -> DocumentPage:
         """Return one page of the matching documents.
@@ -44,6 +48,16 @@ class DocumentsPort(Protocol):
         """Return the changeable metadata of many documents, in any order.
 
         An id that does not exist, or that the token may not see, is left out.
+        """
+        ...
+
+    async def modify_tags(
+        self, ids: Sequence[int], *, add: Collection[int], remove: Collection[int]
+    ) -> None:
+        """Remove tags from all documents, then add others. Keep the rest.
+
+        The server also removes the tags below a removed one and adds the ones
+        above an added one. It refuses the whole call when it refuses one id.
         """
         ...
 

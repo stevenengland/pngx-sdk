@@ -5,7 +5,7 @@ from typing import Annotated
 
 import typer
 
-from pngx_sdk._cli._options import ApplyOption, SharedOptions
+from pngx_sdk._cli._options import ApplyOption, SharedOptions, WaitOption
 
 _NAME_OR_ID = "Name or id."
 
@@ -41,4 +41,15 @@ class EditOptions(SharedOptions):
     clear_document_type: Annotated[
         bool, typer.Option("--clear-document-type", help="Remove the document type.")
     ] = False
+    add_tags: Annotated[
+        list[str] | None,
+        typer.Option("--add-tag", help=f"Tag to add. {_NAME_OR_ID} Can be repeated."),
+    ] = None
+    remove_tags: Annotated[
+        list[str] | None,
+        typer.Option(
+            "--remove-tag", help=f"Tag to remove. {_NAME_OR_ID} Can be repeated."
+        ),
+    ] = None
     apply: ApplyOption = False
+    wait: WaitOption = 120

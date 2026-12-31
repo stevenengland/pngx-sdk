@@ -4,6 +4,7 @@ from collections.abc import Awaitable, Sequence
 from dataclasses import replace
 
 from pngx_sdk._backend._backend_error import BackendError
+from pngx_sdk._cli._changes._batch_failure import raise_for_failures
 from pngx_sdk._cli._changes._change_table import format_changes
 from pngx_sdk._cli._changes._changed_item import ChangedItem
 from pngx_sdk._cli._changes._outcome import Outcome
@@ -26,6 +27,7 @@ class ChangeReport:
             dry_run: Whether the run only shows the change.
         """
         self._report = report
+        self._shown: Sequence[ChangedItem] = ()
         self.warn = report.warn
         self.print_success = report.print_success
         report.applied = False
@@ -38,8 +40,18 @@ class ChangeReport:
             changed: Every entry the run is about.
             applied: Whether the archive was changed or may have been.
         """
+        self._shown = changed
         self._report.applied = applied
         self._report.show([each.as_item() for each in changed], format_changes(changed))
+
+    def finish(self) -> None:
+        """Print the result of a run about several entries.
+
+        Raises:
+            CliFailure: When some entries are unconfirmed.
+        """
+        raise_for_failures(self._shown)
+        self.print_success()
 
     async def create(self, planned: ChangedItem, request: Awaitable[int]) -> None:
         """Send the request for one new entry and show what became of it.

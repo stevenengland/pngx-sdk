@@ -3,13 +3,16 @@
 from collections.abc import Collection, Sequence
 
 from pngx_sdk._backend._document_properties import DocumentProperties
+from pngx_sdk._backend._master_data_entry import MasterDataEntry
 from pngx_sdk._cli._cli_error_code import CliErrorCode
 from pngx_sdk._cli._cli_failure import CliFailure
 from pngx_sdk._cli._date_input import parse_date
 from pngx_sdk._cli._edit._change_step import ChangeStep
 from pngx_sdk._cli._edit._edit_options import EditOptions
 from pngx_sdk._cli._edit._property_step import PropertyStep
+from pngx_sdk._cli._edit._tag_step import TagStep
 from pngx_sdk._cli._master_data._catalogue import Catalogue
+from pngx_sdk._cli._master_data._tag_tree import TagTree
 from pngx_sdk._cli._text_input import checked_text
 
 
@@ -50,17 +53,23 @@ async def look_up_steps(
         catalogue: Asked only for the kinds that occur.
 
     Returns:
-        The steps in the order they are sent.
+        The steps in the order they are sent. The bulk calls come first, because
+        the server checks them before it changes anything.
 
     Raises:
-        CliFailure: When a name is wrong.
+        CliFailure: When a name is wrong, or named twice.
     """
     named = DocumentProperties(**properties)
     for sender in await catalogue.correspondents.by_name(_given(options.correspondent)):
         named["correspondent"] = sender.id
     for kind in await catalogue.document_types.by_name(_given(options.document_type)):
         named["document_type"] = kind.id
-    return [PropertyStep(named)] if named else []
+    steps: list[ChangeStep] = []
+    if options.add_tags or options.remove_tags:
+        steps.append(await _tag_step(options, catalogue))
+    if named:
+        steps.append(PropertyStep(named))
+    return steps
 
 
 def _refuse_contradiction(options: EditOptions) -> None:
@@ -75,13 +84,32 @@ def _refuse_contradiction(options: EditOptions) -> None:
         options.document_type,
         options.clear_correspondent or None,
         options.clear_document_type or None,
+        options.add_tags,
+        options.remove_tags,
     )
     if all(each is None for each in asked):
         raise _usage("Nothing to change. Name at least one new value.")
 
 
+async def _tag_step(options: EditOptions, catalogue: Catalogue) -> TagStep:
+    add = await catalogue.tags.by_name(options.add_tags or ())
+    remove = await catalogue.tags.by_name(options.remove_tags or ())
+    _refuse_repeated("tag", (*add, *remove))
+    return TagStep(
+        add=frozenset(tag.id for tag in add),
+        remove=frozenset(tag.id for tag in remove),
+        tree=TagTree(await catalogue.tags.all_entries()),
+    )
+
+
 def _given(name: str | None) -> Collection[str]:
     return () if name is None else (name,)
+
+
+def _refuse_repeated(noun: str, entries: Sequence[MasterDataEntry]) -> None:
+    for entry in entries:
+        if entries.count(entry) > 1:
+            raise _usage(f"The {noun} {entry.name!r} is named twice.")
 
 
 def _usage(message: str) -> CliFailure:
