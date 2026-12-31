@@ -29,7 +29,10 @@ _TYPES = {
 
 @pytest.fixture(scope="module")
 def letters(paperless: Connection) -> dict[str, int]:
-    """One letter with every field but one filled in, three with nothing in them."""
+    """One letter with every field but one filled in, three with nothing in them.
+
+    A further letter, under a tag of its own, has an amount of zero.
+    """
     archive = Archive(paperless)
     tag = archive.create("tags", name="Conditions")["id"]
     fields = {
@@ -54,6 +57,13 @@ def letters(paperless: Connection) -> dict[str, int]:
             custom_fields=json.dumps(given),
         )
 
+    zero = archive.create("tags", name="Zero amount")["id"]
+    archive.upload(
+        "Nothing to pay.",
+        title="Zero",
+        tags=str(zero),
+        custom_fields=json.dumps({fields["Amount"]: "EUR0.00"}),
+    )
     unset = upload("Unset", "A quarterly statement.", "2026-03-01")
     return {
         "unset": unset,
@@ -169,6 +179,26 @@ def test_empty_covers_missing_without_a_value_and_blank(
     paperless: Connection, letters: dict[str, int], name: str, expected: list[str]
 ) -> None:
     assert _found(paperless, letters, "--empty", name) == expected
+
+
+@pytest.mark.parametrize(
+    ("given", "total"),
+    [
+        (("--where", "Amount=0"), 1),
+        (("--where", "Amount<=EUR0"), 1),
+        (("--empty", "Amount"), 0),
+    ],
+)
+def test_an_amount_of_zero_is_an_amount(
+    paperless: Connection,
+    letters: dict[str, int],
+    given: tuple[str, ...],
+    total: int,
+) -> None:
+    """The server takes an empty text for 0 as well."""
+    found = run_json(paperless, "search", "--tag", "Zero amount", *given)
+
+    assert found["total"] == total
 
 
 def test_everything_narrows_everything(
