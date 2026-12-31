@@ -12,16 +12,16 @@ from pngx_sdk._cli._cli_error_code import CliErrorCode
 from pngx_sdk._cli._cli_failure import CliFailure
 from pngx_sdk._cli._master_data._create_field_options import CreateFieldOptions
 from pngx_sdk._cli._master_data._creation import Creation
-from pngx_sdk._cli._master_data._name_check import checked_name
 from pngx_sdk._cli._master_data._noun import Noun
 from pngx_sdk._cli._output._run_report import report_of
+from pngx_sdk._cli._text_input import checked_text
 
 
 def create_custom_field(ctx: typer.Context, options: CreateFieldOptions) -> None:
     """Show the new custom field, and create it with ``--apply``."""
     changes = ChangeReport(report_of(ctx))
     choices = _checked_choices(options)
-    new = NewCustomField(checked_name(options.name), options.data_type, choices)
+    new = NewCustomField(checked_text(options.name, "NAME"), options.data_type, choices)
     details = [FieldChange("type", None, new.data_type)]
     if choices:
         details.append(FieldChange("options", None, choices))

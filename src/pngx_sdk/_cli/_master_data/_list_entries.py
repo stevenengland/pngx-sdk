@@ -11,6 +11,7 @@ from pngx_sdk._backend._connection import Connection
 from pngx_sdk._backend._entry_kind import EntryKind
 from pngx_sdk._backend._master_data_entry import MasterDataEntry
 from pngx_sdk._backends._factory import open_backend
+from pngx_sdk._cli._master_data._label import entry_item
 from pngx_sdk._cli._master_data._noun import Noun
 from pngx_sdk._cli._options import SharedOptions
 from pngx_sdk._cli._output._run_report import report_of
@@ -33,7 +34,7 @@ class ListEntries:
             ("ID", "Name"), [(str(entry.id), entry.name) for entry in entries]
         )
         report.show(
-            [{"id": entry.id, "name": entry.name} for entry in entries],
+            list(map(entry_item, entries)),
             f"{table}\n{Noun(self.kind).counted(len(entries))}",
         )
         report.print_success()

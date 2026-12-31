@@ -1,7 +1,7 @@
 """One entry of the archive that a run changes."""
 
 from collections.abc import Mapping, Sequence
-from dataclasses import asdict, dataclass
+from dataclasses import dataclass
 
 from pngx_sdk._cli._changes._field_change import FieldChange
 from pngx_sdk._cli._changes._outcome import Outcome
@@ -29,25 +29,21 @@ class ChangedItem:
             "id": self.id,
             **self.labels,
             "outcome": self.outcome,
-            "changes": [asdict(change) for change in self.changes],
+            "changes": [change.as_item() for change in self.changes],
         }
 
-    def as_rows(self) -> list[tuple[str, ...]]:
-        """Return the lines of the table, one per value."""
-        entry_id = "" if self.id is None else str(self.id)
-        return [
-            (
-                entry_id,
-                self.outcome,
-                change.field,
-                _cell(change.before),
-                _cell(change.after),
-            )
-            for change in self.changes
-        ]
+    def as_rows(self) -> list[dict[str, str]]:
+        """Return the lines of the table, one per value and at least one.
 
-
-def _cell(shown: str | Sequence[str] | None) -> str:
-    if shown is None:
-        return ""
-    return shown if isinstance(shown, str) else ", ".join(shown)
+        Each cell stands under the name of its column. The title is a column,
+        because an id says little about a document. The name of a new entry is
+        already among its values.
+        """
+        entry = {
+            "ID": "" if self.id is None else str(self.id),
+            "Title": self.labels.get("title", ""),
+            "Outcome": str(self.outcome),
+        }
+        cells = [change.as_cells() for change in self.changes]
+        first, *others = cells or [{}]
+        return [{**entry, **first}, *({**entry, **other} for other in others)]

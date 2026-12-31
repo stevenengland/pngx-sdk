@@ -1,13 +1,13 @@
 """What ``show`` prints about a document."""
 
 from collections.abc import Mapping, Sequence
-from dataclasses import asdict, dataclass
+from dataclasses import dataclass
 
 from pngx_sdk._backend._custom_field import CustomField
 from pngx_sdk._backend._document import Document
 from pngx_sdk._backend._field_value import FieldValue
 from pngx_sdk._backend._master_data_entry import MasterDataEntry
-from pngx_sdk._cli._master_data._label import label_of
+from pngx_sdk._cli._master_data._label import entry_cell, entry_item, label_of
 from pngx_sdk._cli._output._field_cell import field_cell
 from pngx_sdk._cli._output._table import format_table
 
@@ -40,9 +40,9 @@ class ShownDocument:
             "id": document.id,
             "title": document.title,
             "created": document.created.isoformat(),
-            "correspondent": _entry_item(self.correspondent),
-            "document_type": _entry_item(self.document_type),
-            "tags": [asdict(tag) for tag in self.tags],
+            "correspondent": _optional_item(self.correspondent),
+            "document_type": _optional_item(self.document_type),
+            "tags": list(map(entry_item, self.tags)),
             "archive_serial_number": document.archive_serial_number,
             "added": document.added.isoformat(),
             "modified": document.modified.isoformat(),
@@ -71,9 +71,9 @@ class ShownDocument:
             ("ID", str(document.id)),
             ("Title", document.title),
             ("Date", document.created.isoformat()),
-            ("Correspondent", _entry_cell(self.correspondent)),
-            ("Document type", _entry_cell(self.document_type)),
-            ("Tags", ", ".join(map(_entry_cell, self.tags))),
+            ("Correspondent", _optional_cell(self.correspondent)),
+            ("Document type", _optional_cell(self.document_type)),
+            ("Tags", ", ".join(map(entry_cell, self.tags))),
             ("Serial number", field_cell(document.archive_serial_number)),
             ("Added", document.added.isoformat(" ", "seconds")),
             ("Modified", document.modified.isoformat(" ", "seconds")),
@@ -90,11 +90,9 @@ class ShownDocument:
         }
 
 
-def _entry_item(entry: MasterDataEntry | None) -> object:
-    return None if entry is None else asdict(entry)
+def _optional_item(entry: MasterDataEntry | None) -> object:
+    return None if entry is None else entry_item(entry)
 
 
-def _entry_cell(entry: MasterDataEntry | None) -> str:
-    if entry is None:
-        return ""
-    return f"{entry.name} ({entry.id})" if entry.name else label_of(entry)
+def _optional_cell(entry: MasterDataEntry | None) -> str:
+    return "" if entry is None else entry_cell(entry)

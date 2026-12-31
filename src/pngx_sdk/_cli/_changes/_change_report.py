@@ -6,10 +6,10 @@ from dataclasses import replace
 import typer
 
 from pngx_sdk._backend._backend_error import BackendError
+from pngx_sdk._cli._changes._change_table import format_changes
 from pngx_sdk._cli._changes._changed_item import ChangedItem
 from pngx_sdk._cli._changes._outcome import Outcome
 from pngx_sdk._cli._output._run_report import RunReport
-from pngx_sdk._cli._output._table import format_table
 
 
 class ChangeReport:
@@ -34,12 +34,8 @@ class ChangeReport:
             changed: Every entry the run is about.
             applied: Whether the archive was changed or may have been.
         """
-        rows = [row for each in changed for row in each.as_rows()]
         self._report.applied = applied
-        self._report.show(
-            [each.as_item() for each in changed],
-            format_table(("ID", "Outcome", "Field", "Before", "After"), rows),
-        )
+        self._report.show([each.as_item() for each in changed], format_changes(changed))
 
     async def create(self, planned: ChangedItem, request: Awaitable[int]) -> None:
         """Send the request for one new entry and show what became of it.

@@ -4,6 +4,7 @@ from collections.abc import Mapping, Sequence
 
 import typer
 
+from pngx_sdk._cli._master_data._label import entry_cell
 from pngx_sdk._cli._output._clean_text import clean_text
 from pngx_sdk._cli._output._exit_codes import EXIT_CODES
 from pngx_sdk._cli._output._failure import Failure
@@ -74,7 +75,7 @@ class RunReport:
             The exit code of the run.
         """
         self._print_warnings()
-        self._print_data({"ok": False, "error": _error_object(failure)})
+        self._print_data({"ok": False, "error": failure.as_item()})
         if not self.as_json:
             typer.echo(clean_text(_sentence(failure)), err=True)
         return EXIT_CODES[failure.code]
@@ -99,26 +100,11 @@ class RunReport:
             typer.echo(clean_text(f"Warning: {warning['message']}"), err=True)
 
 
-def _error_object(failure: Failure) -> dict[str, object]:
-    error: dict[str, object] = {
-        "code": failure.code,
-        "message": failure.message,
-        "retry": failure.retry,
-    }
-    if failure.candidates is not None:
-        error["candidates"] = [
-            {"id": entry.id, "name": entry.name} for entry in failure.candidates
-        ]
-    if failure.existing is not None:
-        error["existing"] = {"id": failure.existing.id, "name": failure.existing.name}
-    return error
-
-
 def _sentence(failure: Failure) -> str:
     hint = " Another try may help." if failure.retry else ""
     if failure.candidates:
-        names = [f"{entry.name} ({entry.id})" for entry in failure.candidates]
-        hint = f" Candidates: {', '.join(names)}."
+        names = ", ".join(map(entry_cell, failure.candidates))
+        hint = f" Candidates: {names}."
     return f"Error ({failure.code}): {failure.message}{hint}"
 
 

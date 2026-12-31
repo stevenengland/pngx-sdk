@@ -10,9 +10,9 @@ from pngx_sdk._cli._changes._change_report import ChangeReport
 from pngx_sdk._cli._changes._field_change import FieldChange
 from pngx_sdk._cli._master_data._create_options import CreateOptions
 from pngx_sdk._cli._master_data._creation import Creation
-from pngx_sdk._cli._master_data._name_check import checked_name
 from pngx_sdk._cli._master_data._noun import Noun
 from pngx_sdk._cli._output._run_report import report_of
+from pngx_sdk._cli._text_input import checked_text
 
 # The web interface preselects it, but a request without it does not.
 _ASSIGNED_AUTOMATICALLY = True
@@ -27,7 +27,7 @@ class CreateEntry:
     def run(self, ctx: typer.Context, options: CreateOptions) -> None:
         """Show the new entry, and create it with ``--apply``."""
         changes = ChangeReport(report_of(ctx))
-        new = NewEntry(checked_name(options.name), _ASSIGNED_AUTOMATICALLY)
+        new = NewEntry(checked_text(options.name, "NAME"), _ASSIGNED_AUTOMATICALLY)
         matching = "automatic" if new.automatic else "none"
         Creation(
             noun=Noun(self.kind),

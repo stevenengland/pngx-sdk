@@ -12,6 +12,7 @@ from pngx_sdk._backend._error_kind import ErrorKind
 from pngx_sdk._backend._master_data_entry import MasterDataEntry
 from pngx_sdk._cli._cli_error_code import CliErrorCode
 from pngx_sdk._cli._cli_failure import CliFailure
+from pngx_sdk._cli._master_data._label import entry_item
 
 _PACKAGE = pathlib.Path(__file__).parents[2]
 _LOOK_FIRST = (
@@ -38,6 +39,19 @@ class Failure:
     retry: bool = False
     candidates: Sequence[MasterDataEntry] | None = None
     existing: MasterDataEntry | None = None
+
+    def as_item(self) -> dict[str, object]:
+        """Return the JSON form."""
+        shown: dict[str, object] = {
+            "code": self.code,
+            "message": self.message,
+            "retry": self.retry,
+        }
+        if self.candidates is not None:
+            shown["candidates"] = list(map(entry_item, self.candidates))
+        if self.existing is not None:
+            shown["existing"] = entry_item(self.existing)
+        return shown
 
 
 def failure_of(error: Exception) -> Failure:

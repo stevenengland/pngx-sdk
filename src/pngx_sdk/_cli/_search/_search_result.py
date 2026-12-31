@@ -1,14 +1,14 @@
 """What ``search`` found."""
 
 from collections.abc import Mapping, Sequence
-from dataclasses import asdict, dataclass
+from dataclasses import dataclass
 
 from pngx_sdk._backend._custom_field import CustomField
 from pngx_sdk._backend._document_page import DocumentPage
 from pngx_sdk._backend._field_value import FieldValue
 from pngx_sdk._backend._found_document import FoundDocument
 from pngx_sdk._backend._master_data_entry import MasterDataEntry
-from pngx_sdk._cli._master_data._label import label_of
+from pngx_sdk._cli._master_data._label import entry_item, label_of
 from pngx_sdk._cli._output._field_cell import field_cell
 from pngx_sdk._cli._output._table import format_table
 
@@ -63,7 +63,7 @@ class SearchResult:
     def _correspondent_item(self, document: FoundDocument) -> object:
         if document.correspondent is None:
             return None
-        return asdict(self.correspondents[document.correspondent])
+        return entry_item(self.correspondents[document.correspondent])
 
     def _shown_fields(self, document: FoundDocument) -> dict[str, FieldValue]:
         return {
