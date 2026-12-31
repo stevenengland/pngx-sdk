@@ -58,12 +58,29 @@ class Archive:
 
     def reader(self, permission: str = "view_document") -> Connection:
         """Create a user with one permission, who sees nothing of this one."""
+        return self.colleague(permission)[1]
+
+    def colleague(self, *permissions: str) -> tuple[int, Connection]:
+        """Create a user and return the id with the way to log in."""
         login = {"username": uuid.uuid4().hex, "password": uuid.uuid4().hex}
-        self.create("users", **login, user_permissions=[permission])
+        user = self.create("users", **login, user_permissions=list(permissions))
         token = self._send(
             "/api/token/", json.dumps(login).encode(), "application/json"
         )
-        return replace(self._connection, token=token["token"])
+        return user["id"], replace(self._connection, token=token["token"])
+
+    def share(self, document_id: int, user_id: int, *, may_change: bool) -> None:
+        """Let another user see a document, and change it when wanted."""
+        rights = {
+            "view": {"users": [user_id], "groups": []},
+            "change": {"users": [user_id] if may_change else [], "groups": []},
+        }
+        self._send(
+            f"/api/documents/{document_id}/",
+            json.dumps({"set_permissions": rights}).encode(),
+            "application/json",
+            method="PATCH",
+        )
 
     def _await_document(self, task_id: str) -> int:
         deadline = time.monotonic() + _CONSUME_TIMEOUT_SECONDS
@@ -76,13 +93,17 @@ class Archive:
         raise TimeoutError("Paperless-ngx did not store the document")
 
     def _send(
-        self, path: str, body: bytes | None = None, content_type: str = ""
+        self,
+        path: str,
+        body: bytes | None = None,
+        content_type: str = "",
+        method: str | None = None,
     ) -> Any:
         headers = {
             "Authorization": f"Token {self._connection.token}",
             "Accept": "application/json; version=10",
             **({"Content-Type": content_type} if body else {}),
         }
-        request = Request(f"{self._connection.url}{path}", body, headers)
+        request = Request(f"{self._connection.url}{path}", body, headers, method=method)
         with urlopen(request, timeout=30) as response:
             return json.load(response)
