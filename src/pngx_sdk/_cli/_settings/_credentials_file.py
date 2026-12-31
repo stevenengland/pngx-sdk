@@ -75,6 +75,25 @@ class CredentialsFile:
                 CliErrorCode.LOCAL_FILE, f"{self.path} cannot be written."
             ) from None
 
+    def delete(self) -> bool:
+        """Remove the stored login, usable or not.
+
+        Returns:
+            Whether there was one.
+
+        Raises:
+            CliFailure: When the file cannot be deleted.
+        """
+        try:
+            self.path.unlink()
+        except FileNotFoundError:
+            return False
+        except OSError:
+            raise CliFailure(
+                CliErrorCode.LOCAL_FILE, f"{self.path} cannot be deleted."
+            ) from None
+        return True
+
     def _read_private(self) -> str:
         with self.path.open(encoding="utf-8") as stored:
             mode = os.fstat(stored.fileno()).st_mode

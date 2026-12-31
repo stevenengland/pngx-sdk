@@ -9,4 +9,5 @@ class WarningCode(StrEnum):
     UNKNOWN_SETTING = "unknown_setting"
     UNENCRYPTED_TOKEN = "unencrypted_token"
     UNCONFIRMED_TOKEN = "unconfirmed_token"
+    TOKEN_STAYS_VALID = "token_stays_valid"
     TOKEN_VARIABLE_SET = "token_variable_set"
