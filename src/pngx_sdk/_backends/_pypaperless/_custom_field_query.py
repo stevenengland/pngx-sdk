@@ -1,12 +1,16 @@
 """Conditions on custom fields, in the query language of the server."""
 
 import json
+import re
+from types import MappingProxyType
 
 from pngx_sdk._backend._backend_error import BackendError
 from pngx_sdk._backend._custom_field import CustomField
 from pngx_sdk._backend._custom_field_type import CustomFieldType
 from pngx_sdk._backend._document_filters import DocumentFilters
 from pngx_sdk._backend._error_kind import ErrorKind
+from pngx_sdk._backend._field_comparison import FieldComparison
+from pngx_sdk._backend._field_condition import FieldCondition
 
 type _Expression = list[object]
 
@@ -14,6 +18,15 @@ type _Expression = list[object]
 _MOST_COMPARISONS = 20
 _EQUALS = "exact"
 _CONTAINS = "icontains"
+_OPERATORS = MappingProxyType(
+    {
+        FieldComparison.EQUAL: _EQUALS,
+        FieldComparison.CONTAINS: _CONTAINS,
+        FieldComparison.AT_LEAST: "gte",
+        FieldComparison.AT_MOST: "lte",
+    }
+)
+_CURRENCY = re.compile("[A-Z]{3}")
 
 
 def custom_field_query(filters: DocumentFilters) -> str:
@@ -28,7 +41,10 @@ def custom_field_query(filters: DocumentFilters) -> str:
     Raises:
         BackendError: When there are more than the server allows.
     """
-    conditions = list(map(_empty, filters.empty_fields))
+    conditions = [
+        *map(_compared, filters.field_conditions),
+        *map(_empty, filters.empty_fields),
+    ]
     if not conditions:
         return ""
     needed = _comparisons_in(conditions)
@@ -48,6 +64,18 @@ def _comparisons_in(part: object) -> int:
     if isinstance(part[0], int):
         return 1
     return sum(map(_comparisons_in, part))
+
+
+def _compared(condition: FieldCondition) -> _Expression:
+    field, wanted = condition.field, condition.wanted
+    compared: _Expression = [field.id, _OPERATORS[condition.comparison], wanted]
+    if field.data_type != CustomFieldType.MONETARY or not isinstance(wanted, str):
+        return compared
+    # The server compares the numbers and drops the currency.
+    currency = _CURRENCY.match(wanted)
+    if currency:
+        return _all_of(compared, [field.id, "istartswith", currency.group()])
+    return _all_of(compared, _not(_blank_amount(field)))
 
 
 def _empty(field: CustomField) -> _Expression:

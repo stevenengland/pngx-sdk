@@ -8,6 +8,7 @@ from pngx_sdk._cli._cli_error_code import CliErrorCode
 from pngx_sdk._cli._cli_failure import CliFailure
 from pngx_sdk._cli._date_input import parse_date
 from pngx_sdk._cli._master_data._catalogue import Catalogue
+from pngx_sdk._cli._search._condition_input import look_up_conditions
 from pngx_sdk._cli._search._search_options import SearchOptions
 
 
@@ -103,6 +104,7 @@ async def look_up_filters(
         tags=[tag.id for tag in tags],
         correspondent=next((sender.id for sender in senders), None),
         document_type=next((kind.id for kind in kinds), None),
+        field_conditions=await look_up_conditions(options.conditions or (), fields),
         empty_fields=await fields.by_name(options.empty_fields or ()),
     )
 

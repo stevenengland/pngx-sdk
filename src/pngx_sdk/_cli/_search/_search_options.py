@@ -66,6 +66,15 @@ class SearchOptions(SharedOptions):
             help="Only documents of this date or earlier, as YYYY-MM-DD.",
         ),
     ] = None
+    conditions: Annotated[
+        list[str] | None,
+        typer.Option(
+            "--where",
+            metavar="CONDITION",
+            help="Only documents whose custom field fits, such as 'Amount>=100'. "
+            "The signs are = ~ >= <=. Can be repeated, and all have to fit.",
+        ),
+    ] = None
     empty_fields: Annotated[
         list[str] | None,
         typer.Option(

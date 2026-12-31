@@ -5,6 +5,7 @@ from dataclasses import dataclass
 from datetime import date
 
 from pngx_sdk._backend._custom_field import CustomField
+from pngx_sdk._backend._field_condition import FieldCondition
 
 
 @dataclass(frozen=True, slots=True)
@@ -23,6 +24,7 @@ class DocumentFilters:
         created_to: The last date of a document that counts.
         empty_fields: Custom fields without a value on the document: not on
             it, without a value, or with an empty text.
+        field_conditions: Conditions on the values of custom fields.
     """
 
     tags: Sequence[int] = ()
@@ -31,3 +33,4 @@ class DocumentFilters:
     created_from: date | None = None
     created_to: date | None = None
     empty_fields: Sequence[CustomField] = ()
+    field_conditions: Sequence[FieldCondition] = ()
