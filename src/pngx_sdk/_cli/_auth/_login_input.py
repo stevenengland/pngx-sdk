@@ -1,5 +1,6 @@
 """What ``auth login`` asks for, and what it reads from standard input."""
 
+import contextlib
 import sys
 
 import typer
@@ -77,7 +78,9 @@ def _checked(address: ServerAddress, token: str) -> Login:
 
 def _ask(question: str, *, hidden: bool) -> str:
     try:
-        return str(typer.prompt(question, hide_input=hidden, err=True))
+        # Even with err=True the prompt writes its last character to stdout.
+        with contextlib.redirect_stdout(sys.stderr):
+            return str(typer.prompt(question, hide_input=hidden, err=True))
     except typer.Abort:
         # Typer would end the run with exit code 1.
         raise KeyboardInterrupt from None

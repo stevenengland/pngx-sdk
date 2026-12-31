@@ -88,6 +88,21 @@ def test_a_terminal_is_asked_for_what_is_missing(
     assert paperless.authorizations == [f"Token {_TOKEN}"]
 
 
+@pytest.mark.parametrize(("form", "start"), [((), "Logged in to "), (("--json",), "{")])
+def test_the_questions_leave_stdout_to_the_data(
+    pngx: Pngx,
+    paperless: StubPaperless,
+    type_in: Callable[[str], None],
+    form: tuple[str, ...],
+    start: str,
+) -> None:
+    type_in(f"{paperless.url}\n")
+
+    run = pngx("auth", "login", *form)
+
+    assert run.stdout.startswith(start)
+
+
 def test_a_known_address_is_not_asked_for(
     pngx: Pngx, paperless: StubPaperless, type_in: Callable[[str], None]
 ) -> None:
