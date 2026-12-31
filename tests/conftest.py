@@ -1,10 +1,12 @@
 import os
+import pathlib
 from collections.abc import Generator
 
 import pytest
 from mockito import unstub as mockito_unstub
 
 from tests._colour_forcing import COLOUR_FORCING_ENV
+from tests._own_settings import settings_in
 
 # The slow tiers are not even imported unless tools/tests.py asks for them.
 _TIER_SWITCHES = (
@@ -34,6 +36,14 @@ def unforced_colour(monkeypatch: pytest.MonkeyPatch) -> None:
     """
     for name in COLOUR_FORCING_ENV:
         monkeypatch.delenv(name, raising=False)
+
+
+@pytest.fixture(autouse=True)
+def no_own_settings(monkeypatch: pytest.MonkeyPatch, tmp_path: pathlib.Path) -> None:
+    """Hide the developer's server, token and settings directory from every test."""
+    for name in settings_in(tuple(os.environ)):
+        monkeypatch.delenv(name)
+    monkeypatch.setenv("PNGX_CONFIG_DIR", str(tmp_path / "pngx-config"))
 
 
 @pytest.fixture(autouse=True)
