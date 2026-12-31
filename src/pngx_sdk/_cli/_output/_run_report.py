@@ -22,17 +22,31 @@ class RunReport:
         self.as_json = as_json
         self._entries: Sequence[Mapping[str, object]] = ()
         self._text = ""
+        self._total: int | None = None
+        self._next_page: int | None = None
         self._warnings: list[dict[str, str]] = []
 
-    def show(self, entries: Sequence[Mapping[str, object]], text: str) -> None:
+    def show(
+        self,
+        entries: Sequence[Mapping[str, object]],
+        text: str,
+        *,
+        total: int | None = None,
+        next_page: int | None = None,
+    ) -> None:
         """Replace the data to print.
 
         Args:
             entries: The JSON form, one mapping per item.
             text: The same data for a person.
+            total: How many entries exist on all pages together. ``None`` when
+                ``entries`` is everything.
+            next_page: Number of the next page, or ``None`` without one.
         """
         self._entries = entries
         self._text = text
+        self._total = total
+        self._next_page = next_page
 
     def warn(self, code: WarningCode, message: str) -> None:
         """Add a warning. It goes to stderr and into the JSON object."""
@@ -67,8 +81,8 @@ class RunReport:
         if self.as_json:
             envelope = {
                 **outcome,
-                "total": len(self._entries),
-                "next_page": None,
+                "total": len(self._entries) if self._total is None else self._total,
+                "next_page": self._next_page,
                 "items": self._entries,
                 "warnings": self._warnings,
             }

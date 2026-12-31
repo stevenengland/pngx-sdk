@@ -12,6 +12,7 @@ from pngx_sdk._cli._cli_error_code import CliErrorCode
 from pngx_sdk._cli._output._exit_codes import EXIT_CODES
 from pngx_sdk._cli._output._failure import Failure, failure_of
 from pngx_sdk._cli._output._run_report import RunReport
+from pngx_sdk._cli._search._search_command import search_command
 from pngx_sdk._cli._version import exit_with_version
 
 app = typer.Typer(
@@ -21,6 +22,7 @@ app = typer.Typer(
     pretty_exceptions_show_locals=False,
 )
 app.add_typer(auth_group)
+app.command("search")(search_command)
 
 
 @app.callback(invoke_without_command=True)
