@@ -7,20 +7,30 @@ import typer
 
 from pngx_sdk._backend._connection import Connection
 from pngx_sdk._backends._factory import open_backend
+from pngx_sdk._cli._cli_error_code import CliErrorCode
+from pngx_sdk._cli._cli_failure import CliFailure
 from pngx_sdk._cli._command_options import CommandWithOptions
 from pngx_sdk._cli._master_data._catalogue import Catalogue
 from pngx_sdk._cli._output._run_report import RunReport, report_of
 from pngx_sdk._cli._settings._load_settings import load_settings
 from pngx_sdk._cli._show._show_options import ShowOptions
 from pngx_sdk._cli._show._shown_document import ShownDocument
+from pngx_sdk._cli._show._text_excerpt import TextExcerpt
 
 
 def show_document(ctx: typer.Context, options: ShowOptions) -> None:
-    """Show the metadata of a document."""
+    """Show the metadata of a document, and its recognised text on request."""
+    if options.max_chars is not None and not options.with_text:
+        raise CliFailure(CliErrorCode.USAGE, "--max-chars needs --text.")
     report = report_of(ctx)
     settings = load_settings(options.setting_flags(), os.environ, report.warn)
     found = asyncio.run(_read(settings.connection(), options, report))
-    report.show([found.as_item()], found.as_text())
+    entry, text = found.as_item(), found.as_text()
+    if options.with_text:
+        excerpt = TextExcerpt(found.document.text or "", options.max_chars)
+        entry.update(excerpt.as_item())
+        text = f"{text}\n\n{excerpt.as_text()}"
+    report.show([entry], text)
     report.print_success()
 
 
@@ -28,7 +38,9 @@ async def _read(
     connection: Connection, options: ShowOptions, report: RunReport
 ) -> ShownDocument:
     async with open_backend(connection) as backend:
-        document = await backend.documents.read(options.document_id, with_text=False)
+        document = await backend.documents.read(
+            options.document_id, with_text=options.with_text
+        )
         names = Catalogue(backend.master_data, report.warn)
         sender, kind = document.correspondent, document.document_type
         senders = await names.correspondents.by_id(filter(None, [sender]))

@@ -16,6 +16,16 @@ def clean_text(text: str) -> str:
     return "".join(map(_without_control, text))
 
 
+def clean_lines(text: str) -> str:
+    """Return ``text`` with its line breaks and tabs, and otherwise clean.
+
+    Every kind of line break becomes a plain one. A lone carriage return would
+    let the end of a line cover its beginning.
+    """
+    lines = [line.split("\t") for line in text.splitlines()]
+    return "\n".join("\t".join(map(clean_text, parts)) for parts in lines)
+
+
 def escape_control(json_text: str) -> str:
     """Write the control characters in JSON text as escapes.
 
