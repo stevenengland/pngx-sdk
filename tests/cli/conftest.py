@@ -1,6 +1,7 @@
 """Run ``pngx`` in the test process, against a stub server."""
 
 import importlib
+import io
 import json
 import os
 import pathlib
@@ -73,5 +74,29 @@ def pngx(
             start()
         captured = capsys.readouterr()
         return FinishedRun(int(finished.value.code or 0), captured.out, captured.err)
+
+    return run
+
+
+@pytest.fixture
+def pipe_in(monkeypatch: pytest.MonkeyPatch) -> Callable[[str], None]:
+    """Put text into standard input, as a shell pipe does."""
+
+    def pipe(text: str) -> None:
+        piped = io.TextIOWrapper(io.BytesIO(text.encode("utf-8")), encoding="utf-8")
+        monkeypatch.setitem(sys.__dict__, "stdin", piped)
+
+    return pipe
+
+
+@pytest.fixture
+def log_in(
+    pngx: Callable[..., FinishedRun], pipe_in: Callable[[str], None]
+) -> Callable[..., FinishedRun]:
+    """Run ``auth login`` with the token on standard input."""
+
+    def run(url: str, token: str = "stub-credential") -> FinishedRun:
+        pipe_in(f"{token}\n")
+        return pngx("auth", "login", "--token-stdin", "--url", url)
 
     return run

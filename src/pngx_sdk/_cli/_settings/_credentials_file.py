@@ -28,6 +28,16 @@ class CredentialsFile:
         """Whether something is stored, usable or not."""
         return os.path.lexists(self.path)
 
+    def save(self, login: Login) -> None:
+        """Replace the stored login.
+
+        Args:
+            login: What to store.
+        """
+        entries = {"version": _VERSION, "url": login.address.url, "token": login.token}
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        self.path.write_text(json.dumps(entries, indent=2), encoding="utf-8")
+
     def load(self) -> Login | None:
         """Read the stored login.
 

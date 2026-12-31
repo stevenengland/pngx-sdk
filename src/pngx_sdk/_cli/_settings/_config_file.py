@@ -35,7 +35,7 @@ def read_config_file(
         raise _refusal(f"{path} is not a readable TOML file.") from None
     if any("token" in name.lower() for name in _keys_in(entries)):
         raise _refusal(
-            f"{path} must not hold a token. Remove it there and use `auth login`."
+            f"{path} must not hold a token. Remove it there and use `pngx auth login`."
         )
     for unknown in sorted(entries.keys() - _KNOWN):
         warn(WarningCode.UNKNOWN_SETTING, f"{path} has an unknown key: {unknown!r}.")

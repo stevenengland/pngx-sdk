@@ -6,6 +6,7 @@ from dataclasses import dataclass, field
 from pngx_sdk._backend._connection import DEFAULT_TIMEOUT_SECONDS, Connection
 from pngx_sdk._cli._cli_failure import CliFailure
 from pngx_sdk._cli._output._warning_code import WarningCode
+from pngx_sdk._cli._settings._credentials_file import CredentialsFile
 from pngx_sdk._cli._settings._login import Login
 from pngx_sdk._cli._settings._login_lookup import LoginLookup
 from pngx_sdk._cli._settings._parse import parse_page_size, parse_timeout
@@ -27,6 +28,11 @@ class Settings:
     logins: LoginLookup
     warn: Callable[[WarningCode, str], None]
     config_refusal: CliFailure | None = None
+
+    @property
+    def stored_login(self) -> CredentialsFile:
+        """The file ``auth login`` writes and ``auth logout`` deletes."""
+        return self.logins.stored
 
     def page_size(self) -> int:
         """Return how many entries a page of a list holds.
@@ -82,6 +88,14 @@ class Settings:
                 "The token travels unencrypted, because the address starts with http://.",
             )
         return Connection(login.address.url, login.token, self._timeout())
+
+    def warn_if_the_variable_wins(self) -> None:
+        """Say that ``PNGX_TOKEN`` is set, so that no stored token is used."""
+        if self.lookup.find_variable("token"):
+            self.warn(
+                WarningCode.TOKEN_VARIABLE_SET,
+                "PNGX_TOKEN is still set and wins over a stored login.",
+            )
 
     def _timeout(self) -> float:
         found = self.lookup.find("timeout")
