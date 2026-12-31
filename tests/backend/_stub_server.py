@@ -11,6 +11,9 @@ from dataclasses import dataclass, field
 from http.server import BaseHTTPRequestHandler
 from socketserver import ThreadingTCPServer
 
+# The default of half a second is what every shutdown would wait.
+_POLL_SECONDS = 0.01
+
 
 @dataclass
 class StubPaperless:
@@ -59,7 +62,9 @@ def serve(stub: StubPaperless) -> Iterator[StubPaperless]:
     handler = type("BoundHandler", (_Handler,), {"stub": stub})
     with _Server(("127.0.0.1", 0), handler) as server:
         stub.url = f"http://127.0.0.1:{server.server_address[1]}"
-        threading.Thread(target=server.serve_forever, daemon=True).start()
+        threading.Thread(
+            target=server.serve_forever, args=(_POLL_SECONDS,), daemon=True
+        ).start()
         try:
             yield stub
         finally:
