@@ -1,13 +1,15 @@
 """Answers in the form of Paperless-ngx 3.6.3, with invented data."""
 
 from typing import Any
+from urllib.parse import quote
 
 DOCUMENTS = "/api/documents/"
-DOCUMENT = f"{DOCUMENTS}1423/"
 CORRESPONDENTS = "/api/correspondents/"
+CUSTOM_FIELDS = "/api/custom_fields/"
 DOCUMENT_TYPES = "/api/document_types/"
 TAGS = "/api/tags/"
-CUSTOM_FIELDS = "/api/custom_fields/"
+DOCUMENT = f"{DOCUMENTS}1423/"
+DOWNLOAD = f"{DOCUMENT}download/"
 
 FULL_TEXT = "Dear tenant, this text must stay on the server."
 
@@ -54,6 +56,19 @@ def full_document(**changes: Any) -> dict[str, Any]:
         "archived_file_name": None,
         "custom_fields": [],
         **changes,
+    }
+
+
+def file_headers(name: str) -> dict[str, str]:
+    """The headers of a file. Only the second name in them is complete."""
+    ascii_name = name.encode("ascii", "ignore").decode("ascii")
+    plain = "".join(filter(str.isprintable, ascii_name))
+    return {
+        "Content-Type": "application/pdf",
+        "Content-Disposition": (
+            f'attachment; filename="{plain}"; '
+            f"filename*=utf-8''{quote(name, safe='')}"
+        ),
     }
 
 

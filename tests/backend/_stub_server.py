@@ -8,7 +8,7 @@ import json
 import threading
 from collections.abc import Iterator
 from contextlib import contextmanager
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from http.server import BaseHTTPRequestHandler
 from socketserver import ThreadingTCPServer
 from urllib.parse import parse_qsl, urlsplit
@@ -44,28 +44,31 @@ class StubPaperless:
         method: str = "GET",
         query: dict[str, str] | None = None,
         status: int = 200,
+        headers: dict[str, str] | None = None,
     ) -> None:
         """Answer requests for ``path`` that carry at least ``query``.
 
         The latest answer that fits wins. ``bytes`` go out as they are,
-        everything else as JSON.
+        everything else as JSON. ``headers`` win over the usual ones, so a
+        larger ``Content-Length`` cuts the answer off.
         """
         raw = body if isinstance(body, bytes) else json.dumps(body).encode()
-        self.routes.insert(0, StubRoute(method, path, query or {}, status, raw))
+        route = StubRoute(method, path, query or {}, status, raw, headers or {})
+        self.routes.insert(0, route)
 
     def queries_for(self, path: str) -> list[dict[str, str]]:
         """The query of each request for ``path``, in order."""
         return [seen.query for seen in self.requests if seen.path == path]
 
-    def respond_to(self, method: str, target: str) -> tuple[int, bytes]:
+    def respond_to(self, method: str, target: str) -> StubRoute:
         """Record a request and choose its answer."""
         parts = urlsplit(target)
         seen = StubRoute(method, parts.path, dict(parse_qsl(parts.query)))
         self.requests.append(seen)
         for route in self.routes:
             if route.matches(seen):
-                return route.status, route.body
-        return self.status, self.body
+                return route
+        return replace(seen, status=self.status, body=self.body)
 
 
 class _Handler(BaseHTTPRequestHandler):
@@ -81,14 +84,18 @@ class _Handler(BaseHTTPRequestHandler):
 
     def _respond(self) -> None:
         self.stub.authorizations.append(self.headers.get("Authorization"))
-        status, body = self.stub.respond_to(self.command, self.path)
-        self.send_response(status)
-        for name, content in self.stub.headers.items():
+        answer = self.stub.respond_to(self.command, self.path)
+        self.send_response(answer.status)
+        headers = {
+            "Content-Type": "application/json",
+            "Content-Length": str(len(answer.body)),
+            **self.stub.headers,
+            **answer.headers,
+        }
+        for name, content in headers.items():
             self.send_header(name, content)
-        self.send_header("Content-Type", "application/json")
-        self.send_header("Content-Length", str(len(body)))
         self.end_headers()
-        self.wfile.write(body)
+        self.wfile.write(answer.body)
 
     def log_message(self, format: str, *args: object) -> None:
         """Keep the test output free of access logs."""

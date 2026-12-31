@@ -1,6 +1,6 @@
 """One request the stub server knows, or has seen."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 
 @dataclass(frozen=True)
@@ -12,6 +12,7 @@ class StubRoute:
     query: dict[str, str]
     status: int = 200
     body: bytes = b""
+    headers: dict[str, str] = field(default_factory=dict)
 
     def matches(self, seen: "StubRoute") -> bool:
         """Whether ``seen`` has this method, this path and at least this query."""
