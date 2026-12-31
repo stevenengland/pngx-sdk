@@ -11,7 +11,8 @@ from pngx_sdk._backends._factory import open_backend
 from pngx_sdk._cli._cli_error_code import CliErrorCode
 from pngx_sdk._cli._cli_failure import CliFailure
 from pngx_sdk._cli._command_options import CommandWithOptions
-from pngx_sdk._cli._output._run_report import report_of
+from pngx_sdk._cli._master_data._catalogue import Catalogue
+from pngx_sdk._cli._output._run_report import RunReport, report_of
 from pngx_sdk._cli._search._search_options import SearchOptions
 from pngx_sdk._cli._search._search_result import SearchResult
 from pngx_sdk._cli._settings._load_settings import load_settings
@@ -26,7 +27,7 @@ def search_documents(ctx: typer.Context, options: SearchOptions) -> None:
     settings = load_settings(flags, os.environ, report.warn)
     connection = settings.connection()
     query = DocumentQuery(options.text, options.page, settings.page_size())
-    found = asyncio.run(_search(connection, query))
+    found = asyncio.run(_search(connection, query, report))
     report.show(
         found.as_items(connection.url, with_snippet=options.text is not None),
         found.as_text(),
@@ -36,10 +37,15 @@ def search_documents(ctx: typer.Context, options: SearchOptions) -> None:
     report.print_success()
 
 
-async def _search(connection: Connection, query: DocumentQuery) -> SearchResult:
+async def _search(
+    connection: Connection, query: DocumentQuery, report: RunReport
+) -> SearchResult:
     async with open_backend(connection) as backend:
+        catalogue = Catalogue(backend.master_data, report.warn)
         page = await backend.documents.search(query)
-    return SearchResult(page)
+        referenced = [document.correspondent for document in page.documents]
+        correspondents = await catalogue.correspondents(filter(None, referenced))
+    return SearchResult(page, correspondents)
 
 
 search_command = CommandWithOptions(search_documents, SearchOptions)

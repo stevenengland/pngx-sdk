@@ -3,6 +3,7 @@
 from typing import Any
 
 DOCUMENTS = "/api/documents/"
+CORRESPONDENTS = "/api/correspondents/"
 
 FULL_TEXT = "Dear tenant, this text must stay on the server."
 
@@ -36,3 +37,8 @@ def document(document_id: int = 1423, **changes: Any) -> dict[str, Any]:
 def hit(highlights: str) -> dict[str, Any]:
     """What a search by text adds to a document."""
     return {"score": 2.5, "highlights": highlights, "note_highlights": None, "rank": 1}
+
+
+def correspondent(entry_id: int, name: str) -> dict[str, Any]:
+    """A correspondent."""
+    return {"id": entry_id, "name": name, "slug": "ignored", "document_count": 1}

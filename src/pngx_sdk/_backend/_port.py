@@ -3,6 +3,7 @@
 from typing import Protocol
 
 from pngx_sdk._backend._documents_port import DocumentsPort
+from pngx_sdk._backend._master_data_port import MasterDataPort
 from pngx_sdk._backend._server_info import ServerInfo
 
 
@@ -16,6 +17,11 @@ class Backend(Protocol):
     @property
     def documents(self) -> DocumentsPort:
         """The operations on documents."""
+        ...
+
+    @property
+    def master_data(self) -> MasterDataPort:
+        """The operations on master data."""
         ...
 
     async def server_info(self) -> ServerInfo:
