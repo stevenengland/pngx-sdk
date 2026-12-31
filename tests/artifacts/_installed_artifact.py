@@ -4,6 +4,7 @@ import json
 import os
 import subprocess
 import sys
+from collections.abc import Mapping
 from pathlib import Path
 
 import pytest
@@ -53,14 +54,16 @@ def scrubbed_environment() -> dict[str, str]:
     return environment
 
 
-def _run(command: list[str], cwd: Path) -> subprocess.CompletedProcess[str]:
+def _run(
+    command: list[str], cwd: Path, extra_environment: Mapping[str, str]
+) -> subprocess.CompletedProcess[str]:
     return subprocess.run(
         command,
         capture_output=True,
         text=True,
         encoding="utf-8",
         errors="replace",
-        env=scrubbed_environment(),
+        env={**scrubbed_environment(), **extra_environment},
         cwd=cwd,
         check=False,
     )
@@ -80,9 +83,19 @@ class InstalledArtifact:
         artifact: The built file that was installed.
         venv: The virtual environment it was installed into.
         workdir: An empty directory every command runs from.
+        extra_environment: Variables every command gets on top of the scrubbed
+            environment.
     """
 
-    def __init__(self, *, kind: str, artifact: Path, venv: Path, workdir: Path) -> None:
+    def __init__(
+        self,
+        *,
+        kind: str,
+        artifact: Path,
+        venv: Path,
+        workdir: Path,
+        extra_environment: Mapping[str, str],
+    ) -> None:
         """Wrap an environment that already holds the installed artifact.
 
         Args:
@@ -90,11 +103,13 @@ class InstalledArtifact:
             artifact: The built file that was installed.
             venv: The virtual environment holding the install.
             workdir: An empty directory commands run from.
+            extra_environment: Variables to add to the scrubbed environment.
         """
         self.kind = kind
         self.artifact = artifact
         self.venv = venv
         self.workdir = workdir
+        self.extra_environment = extra_environment
         self._report: dict[str, object] | None = None
 
     @classmethod
@@ -105,6 +120,7 @@ class InstalledArtifact:
         artifact: Path,
         root: Path,
         constraints: Path,
+        extra_environment: Mapping[str, str] | None = None,
     ) -> "InstalledArtifact":
         """Create a fresh venv under ``root`` and install ``artifact`` into it.
 
@@ -113,10 +129,13 @@ class InstalledArtifact:
             artifact: The built file to install.
             root: An empty directory to hold the venv and the working directory.
             constraints: The committed lock every install is constrained by.
+            extra_environment: Variables to add to the scrubbed environment,
+                for the install and for every later command.
 
         Returns:
             The installed artifact.
         """
+        extra = extra_environment or {}
         venv = root / "venv"
         workdir = root / "work"
         workdir.mkdir()
@@ -140,12 +159,18 @@ class InstalledArtifact:
             ],
         )
         for step in steps:
-            completed = _run(step, workdir)
+            completed = _run(step, workdir, extra)
             if completed.returncode != 0:
                 output = (completed.stdout + completed.stderr).splitlines()
                 tail = "\n".join(output[-_PIP_TAIL_LINES:])
                 pytest.fail(f"{kind} setup failed: {step[:4]}\n{tail}")
-        return cls(kind=kind, artifact=artifact, venv=venv, workdir=workdir)
+        return cls(
+            kind=kind,
+            artifact=artifact,
+            venv=venv,
+            workdir=workdir,
+            extra_environment=extra,
+        )
 
     @property
     def version(self) -> str:
@@ -180,7 +205,7 @@ class InstalledArtifact:
         Returns:
             The completed process, with decoded output.
         """
-        return _run(list(command), self.workdir)
+        return _run(list(command), self.workdir, self.extra_environment)
 
     def run_console_script(
         self, name: str, *args: str
