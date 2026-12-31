@@ -9,6 +9,7 @@ from tests.backend._canned_answers import (
     CORRESPONDENTS,
     DOCUMENTS,
     FULL_TEXT,
+    TAGS,
     entry,
     document,
     hit,
@@ -48,21 +49,63 @@ def test_without_a_text_the_newest_come_first(
     assert paperless.queries_for(DOCUMENTS)[0]["ordering"] == "-created,-id"
 
 
-def test_a_blank_text_is_refused(pngx: Pngx, paperless: StubPaperless) -> None:
-    """An empty shell variable must not look like an empty archive."""
-    run = pngx("search", " ", "--json")
+@pytest.mark.parametrize(
+    "arguments", [(" ",), ("heating", ""), ("--query", ""), ("heating", "--query", " ")]
+)
+def test_a_blank_text_is_refused(
+    pngx: Pngx, paperless: StubPaperless, arguments: tuple[str, ...]
+) -> None:
+    """An empty shell variable must neither list the archive nor widen a search."""
+    run = pngx("search", *arguments, "--json")
 
     assert run.exit_code == 2
     assert run.envelope["error"]["code"] == "usage"
     assert paperless.requests == []
 
 
-def test_a_text_the_server_refuses_has_its_own_exit_code(
-    pngx: Pngx, paperless: StubPaperless
+@pytest.mark.parametrize(
+    ("arguments", "text"),
+    [
+        (("heating", "2026"), "heating 2026"),
+        (("heating 2026",), "heating 2026"),
+        (("--tag", "Tax", "heating"), "heating"),
+        (("heating", "--tag", "Tax", "2026"), "heating 2026"),
+        (("--tag", "Tax", "--", "-draft", "--tag"), "-draft --tag"),
+    ],
+    ids=["words", "quoted", "after-an-option", "around-an-option", "dashes"],
+)
+def test_several_words_are_one_text(
+    pngx: Pngx, paperless: StubPaperless, arguments: tuple[str, ...], text: str
 ) -> None:
-    paperless.answer(DOCUMENTS, {"query": ["The search query is too long"]}, status=400)
+    paperless.answer(TAGS, listing(entry(8, "Tax")))
 
-    run = pngx("search", "heating", "--json")
+    run = pngx("search", "--json", *arguments)
+
+    assert run.exit_code == 0
+    assert paperless.queries_for(DOCUMENTS)[0]["text"] == text
+
+
+@pytest.mark.parametrize("words", [(), ("heating", "2026")])
+def test_a_query_goes_out_unchanged_next_to_the_text(
+    pngx: Pngx, paperless: StubPaperless, words: tuple[str, ...]
+) -> None:
+    run = pngx("search", *words, "--query", "-tag:Tax  OR rent*", "--json")
+
+    query = paperless.queries_for(DOCUMENTS)[0]
+    assert run.exit_code == 0
+    assert query["query"] == "-tag:Tax  OR rent*"
+    assert query.get("text") == (" ".join(words) or None)
+    assert "ordering" not in query
+    assert run.item["snippet"] == "heating bill"
+
+
+@pytest.mark.parametrize("arguments", [("heating",), ("--query", "created:nonsense")])
+def test_a_text_the_server_refuses_has_its_own_exit_code(
+    pngx: Pngx, paperless: StubPaperless, arguments: tuple[str, ...]
+) -> None:
+    paperless.answer(DOCUMENTS, {"query": ["Invalid date value"]}, status=400)
+
+    run = pngx("search", *arguments, "--json")
 
     assert run.exit_code == 4
     assert run.envelope["error"]["code"] == "invalid_request"
@@ -86,7 +129,7 @@ def test_the_help_lists_every_option_once(pngx: Pngx) -> None:
 
     assert run.exit_code == 0
     assert "Find documents by text" in run.stdout
-    narrowing = ("--tag", "--correspondent", "--document-type")
+    narrowing = ("--query", "--tag", "--correspondent", "--document-type")
     shown = ("--field", "--page", "--page-size", "--url", "--timeout", "--json")
     for option in (*narrowing, *shown):
         assert len(re.findall(f"{option} ", run.stdout)) == 1

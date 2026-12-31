@@ -33,8 +33,8 @@ class SearchResult:
 
         Args:
             url: Address of the server.
-            with_snippet: Whether the search had a text. Without one there is
-                no match to show.
+            with_snippet: Whether the search had a text or a query. Without
+                them there is no match to show.
 
         Returns:
             One item per document.

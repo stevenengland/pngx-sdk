@@ -139,6 +139,31 @@ async def test_filters_go_out_next_to_the_text_and_the_page(
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize("text", [None, "heating"])
+async def test_an_expression_goes_out_unchanged_and_leaves_the_order_to_the_server(
+    paperless: StubPaperless, text: str | None
+) -> None:
+    words = {"text": text} if text else {}
+    expression = 'tag:Tax OR "final notice" -draft & added:[now-7d TO now]'
+    paperless.answer(DOCUMENTS, listing())
+
+    async with open_backend(Connection(paperless.url, _TOKEN)) as backend:
+        await backend.documents.search(
+            DocumentQuery(text, 1, 20, expression=expression)
+        )
+
+    assert paperless.queries_for(DOCUMENTS) == [
+        {
+            "query": expression,
+            "page": "1",
+            "page_size": "20",
+            "truncate_content": "true",
+            **words,
+        }
+    ]
+
+
+@pytest.mark.asyncio
 async def test_without_a_text_the_newest_document_comes_first(
     paperless: StubPaperless,
 ) -> None:

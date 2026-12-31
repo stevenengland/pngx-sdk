@@ -23,8 +23,10 @@ from pngx_sdk._backends._pypaperless._file_answer import read_file
 from pngx_sdk._backends._pypaperless._full_document_answer import FullDocumentAnswer
 from pngx_sdk._backends._pypaperless._page_answer import PageAnswer
 
-# The server also has "query", ranked by relevance and with a syntax of its own.
+# Finds parts of words and has no syntax. "query" finds whole words, has a syntax,
+# and does not rank when both are given.
 _TEXT_PARAMETER = "text"
+_EXPRESSION_PARAMETER = "query"
 _PAGE = TypeAdapter(PageAnswer[DocumentAnswer])
 _DOCUMENT = TypeAdapter(FullDocumentAnswer)
 _ONLY_THE_ID = TypeAdapter(dict[str, int])
@@ -99,10 +101,12 @@ def _request_for(query: DocumentQuery) -> dict[str, str | int]:
         "truncate_content": "true",
         **_conditions_of(query.filters),
     }
-    if query.text is None:
-        # Without the id, documents of one day may repeat on the next page.
-        return {**wanted, "ordering": "-created,-id"}
-    return {**wanted, _TEXT_PARAMETER: query.text}
+    searches = {_TEXT_PARAMETER: query.text, _EXPRESSION_PARAMETER: query.expression}
+    given = {name: words for name, words in searches.items() if words is not None}
+    if given:
+        return {**wanted, **given}
+    # Without the id, documents of one day may repeat on the next page.
+    return {**wanted, "ordering": "-created,-id"}
 
 
 def _conditions_of(filters: DocumentFilters) -> dict[str, str | int]:

@@ -9,12 +9,14 @@ import typer
 from pngx_sdk._backend._connection import Connection
 from pngx_sdk._backend._document_query import DocumentQuery
 from pngx_sdk._backends._factory import open_backend
-from pngx_sdk._cli._cli_error_code import CliErrorCode
-from pngx_sdk._cli._cli_failure import CliFailure
 from pngx_sdk._cli._command_options import CommandWithOptions
 from pngx_sdk._cli._master_data._catalogue import Catalogue
 from pngx_sdk._cli._output._run_report import RunReport, report_of
-from pngx_sdk._cli._search._filter_lookup import look_up_filters, refuse_repeated
+from pngx_sdk._cli._search._filter_lookup import (
+    joined_words,
+    look_up_filters,
+    refuse_repeated,
+)
 from pngx_sdk._cli._search._search_options import SearchOptions
 from pngx_sdk._cli._search._search_result import SearchResult
 from pngx_sdk._cli._settings._load_settings import load_settings
@@ -22,17 +24,19 @@ from pngx_sdk._cli._settings._load_settings import load_settings
 
 def search_documents(ctx: typer.Context, options: SearchOptions) -> None:
     """Find documents by text, best match first. Without a text, list the newest."""
-    if options.text is not None and not options.text.strip():
-        raise CliFailure(CliErrorCode.USAGE, "TEXT is empty.")
     refuse_repeated(options)
+    text = joined_words("TEXT", options.words)
+    expression = joined_words("--query", options.queries)
     report = report_of(ctx)
     flags = {**options.setting_flags(), "page_size": options.page_size}
     settings = load_settings(flags, os.environ, report.warn)
     connection = settings.connection()
-    query = DocumentQuery(options.text, options.page, settings.page_size())
+    query = DocumentQuery(
+        text, options.page, settings.page_size(), expression=expression
+    )
     found = asyncio.run(_search(connection, query, options, report))
     report.show(
-        found.as_items(connection.url, with_snippet=options.text is not None),
+        found.as_items(connection.url, with_snippet=bool(text or expression)),
         found.as_text(),
         total=found.page.total,
         next_page=found.page.next_page,

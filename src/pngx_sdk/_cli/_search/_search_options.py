@@ -12,12 +12,20 @@ from pngx_sdk._cli._options import PageOption, PageSizeOption, SharedOptions
 class SearchOptions(SharedOptions):
     """What the user asked for."""
 
-    text: Annotated[
-        str | None,
+    words: Annotated[
+        list[str] | None,
         typer.Argument(
-            metavar="TEXT",
+            metavar="[TEXT]...",
             help="Words to find in title or text. All of them have to occur.",
             show_default=False,
+        ),
+    ] = None
+    queries: Annotated[
+        list[str] | None,
+        typer.Option(
+            "--query",
+            metavar="QUERY",
+            help="Search in the query syntax of Paperless-ngx.",
         ),
     ] = None
     tags: Annotated[
