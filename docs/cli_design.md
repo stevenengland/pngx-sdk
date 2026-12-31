@@ -235,7 +235,7 @@ unused.
 | 13 | `forbidden` | The token lacks a permission | no | yes |
 | 14 | `incompatible_server` | The server version does not fit | no | yes |
 | 15 | `unknown_name`, `ambiguous_name` | A name matches no entry, or several | no | yes |
-| 16 | `already_exists` | The exact name or the identical file exists | no | yes |
+| 16 | `already_exists` | The exact name or the identical file exists | no | names only |
 | 17 | `similar_exists` | A similar name exists and was not confirmed | no | yes |
 | 18 | `unconfirmed` | The change was sent, but its result is not known yet | no | yes |
 | 19 | `processing_failed` | The server could not process the file | no | planned |

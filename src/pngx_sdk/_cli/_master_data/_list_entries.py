@@ -8,8 +8,8 @@ from dataclasses import dataclass
 import typer
 
 from pngx_sdk._backend._connection import Connection
-from pngx_sdk._backend._master_data_entry import MasterDataEntry
 from pngx_sdk._backend._entry_kind import EntryKind
+from pngx_sdk._backend._master_data_entry import MasterDataEntry
 from pngx_sdk._backends._factory import open_backend
 from pngx_sdk._cli._master_data._noun import Noun
 from pngx_sdk._cli._options import SharedOptions
