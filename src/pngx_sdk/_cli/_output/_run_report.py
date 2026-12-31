@@ -4,6 +4,7 @@ from collections.abc import Mapping, Sequence
 
 import typer
 
+from pngx_sdk._cli._output._clean_text import clean_text
 from pngx_sdk._cli._output._exit_codes import EXIT_CODES
 from pngx_sdk._cli._output._failure import Failure
 from pngx_sdk._cli._output._printable import printable_json, printable_text
@@ -69,7 +70,7 @@ class RunReport:
         self._print_warnings()
         self._print_data({"ok": False, "error": _error_object(failure)})
         if not self.as_json:
-            typer.echo(_sentence(failure), err=True)
+            typer.echo(clean_text(_sentence(failure)), err=True)
         return EXIT_CODES[failure.code]
 
     def _print_data(self, outcome: Mapping[str, object]) -> None:
@@ -87,7 +88,7 @@ class RunReport:
 
     def _print_warnings(self) -> None:
         for warning in self._warnings:
-            typer.echo(f"Warning: {warning['message']}", err=True)
+            typer.echo(clean_text(f"Warning: {warning['message']}"), err=True)
 
 
 def _error_object(failure: Failure) -> dict[str, object]:

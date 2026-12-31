@@ -8,9 +8,13 @@ import json
 import sys
 from collections.abc import Mapping
 
+from pngx_sdk._cli._output._clean_text import escape_control
+
 
 def printable_json(envelope: Mapping[str, object]) -> str:
     """Write JSON with real characters, or with escapes where stdout lacks one.
+
+    Characters that steer a terminal are always escaped.
 
     Args:
         envelope: The object to write.
@@ -18,7 +22,7 @@ def printable_json(envelope: Mapping[str, object]) -> str:
     Returns:
         The JSON text. Both forms parse to the same object.
     """
-    text = json.dumps(envelope, indent=2, ensure_ascii=False)
+    text = escape_control(json.dumps(envelope, indent=2, ensure_ascii=False))
     if printable_text(text) == text:
         return text
     return json.dumps(envelope, indent=2)
