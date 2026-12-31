@@ -1,0 +1,160 @@
+"""The file of a stored login: how it is written and when it is refused."""
+
+import json
+import os
+import pathlib
+import shlex
+import stat
+import subprocess
+import sys
+from collections.abc import Callable
+
+import pytest
+from mockito import when
+
+from tests.backend._stub_server import StubPaperless
+from tests.cli._finished_run import FinishedRun
+
+Pngx = Callable[..., FinishedRun]
+
+_needs_modes = pytest.mark.skipif(
+    sys.platform == "win32", reason="Windows has no POSIX file modes"
+)
+
+
+def _mode(path: pathlib.Path) -> int:
+    return stat.S_IMODE(path.stat().st_mode)
+
+
+@_needs_modes
+@pytest.mark.parametrize("earlier_mode", [None, 0o755])
+def test_only_the_owner_can_open_the_directory_and_the_file(
+    log_in: Pngx,
+    paperless: StubPaperless,
+    credentials_file: pathlib.Path,
+    earlier_mode: int | None,
+) -> None:
+    if earlier_mode:
+        credentials_file.parent.mkdir()
+        credentials_file.parent.chmod(earlier_mode)
+
+    log_in(paperless.url)
+
+    assert _mode(credentials_file.parent) == 0o700
+    assert _mode(credentials_file) == 0o600
+
+
+def test_a_new_login_moves_a_new_file_into_place(
+    log_in: Pngx,
+    paperless: StubPaperless,
+    credentials_file: pathlib.Path,
+    tmp_path: pathlib.Path,
+) -> None:
+    """A second name of the old file shows whether that file was written to."""
+    log_in(paperless.url, "first-credential")
+    old_file = tmp_path / "old.json"
+    os.link(credentials_file, old_file)
+
+    log_in(paperless.url, "second-credential")
+
+    assert json.loads(old_file.read_text(encoding="utf-8"))["token"] == (
+        "first-credential"
+    )
+    assert json.loads(credentials_file.read_text(encoding="utf-8")) == {
+        "version": 1,
+        "url": paperless.url,
+        "token": "second-credential",
+    }
+    assert os.listdir(credentials_file.parent) == ["credentials.json"]
+
+
+def test_a_file_that_cannot_be_written_leaves_the_earlier_login(
+    log_in: Pngx, paperless: StubPaperless, credentials_file: pathlib.Path
+) -> None:
+    log_in(paperless.url)
+    earlier = credentials_file.read_bytes()
+    when(os).replace(...).thenRaise(PermissionError("refused"))
+
+    run = log_in(paperless.url, "sesame-lantern")
+
+    assert run.exit_code == 21
+    assert "Error (local_file)" in run.stderr
+    assert str(credentials_file) in run.stderr
+    assert "sesame" not in run.stdout + run.stderr
+    assert credentials_file.read_bytes() == earlier
+    assert os.listdir(credentials_file.parent) == ["credentials.json"]
+
+
+@_needs_modes
+@pytest.mark.parametrize("mode", [0o644, 0o640, 0o604])
+def test_a_file_others_can_read_is_refused_with_the_command_that_repairs_it(
+    pngx: Pngx,
+    log_in: Pngx,
+    paperless: StubPaperless,
+    credentials_file: pathlib.Path,
+    mode: int,
+) -> None:
+    log_in(paperless.url)
+    paperless.authorizations.clear()
+    credentials_file.chmod(mode)
+
+    refused = pngx("auth", "status", "--json")
+    requests_before_the_repair = list(paperless.authorizations)
+    message = refused.envelope["error"]["message"]
+    subprocess.run(shlex.split(message.partition(": ")[2]), check=True)
+    repaired = pngx("auth", "status")
+
+    assert refused.exit_code == 2
+    assert refused.envelope["error"]["code"] == "not_configured"
+    assert refused.item["token_source"] == "stored_login"
+    assert requests_before_the_repair == []
+    assert repaired.exit_code == 0
+
+
+def _store(credentials_file: pathlib.Path, content: str) -> None:
+    credentials_file.parent.mkdir()
+    credentials_file.write_text(content, encoding="utf-8")
+    credentials_file.chmod(0o600)
+
+
+@pytest.mark.parametrize(
+    "content",
+    [
+        "",
+        "sesame-lantern",
+        "[]",
+        '{"version": 1, "url": "https://paperless.example.com"}',
+        '{"version": 1, "url": "sesame", "token": "sesame-lantern"}',
+        '{"version": 2, "url": "https://paperless.example.com", "token": "sesame"}',
+    ],
+)
+def test_a_damaged_file_is_refused_until_the_next_login(
+    pngx: Pngx,
+    log_in: Pngx,
+    paperless: StubPaperless,
+    credentials_file: pathlib.Path,
+    content: str,
+) -> None:
+    _store(credentials_file, content)
+
+    refused = pngx("auth", "status")
+    log_in(paperless.url)
+    repaired = pngx("auth", "status")
+
+    assert refused.exit_code == 2
+    assert "pngx auth login" in refused.stderr
+    assert "sesame" not in refused.stdout + refused.stderr
+    assert repaired.exit_code == 0
+
+
+def test_a_damaged_file_does_not_stop_a_run_that_does_not_need_it(
+    pngx: Pngx,
+    paperless: StubPaperless,
+    monkeypatch: pytest.MonkeyPatch,
+    credentials_file: pathlib.Path,
+) -> None:
+    _store(credentials_file, "")
+    monkeypatch.setenv("PNGX_URL", paperless.url)
+    monkeypatch.setenv("PNGX_TOKEN", "stub-credential")
+
+    assert pngx("auth", "status").exit_code == 0

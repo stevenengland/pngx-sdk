@@ -30,8 +30,11 @@ def load_settings(
         The settings. A refused ``config.toml`` shows when the command asks
         for the connection.
     """
-    directory = config_directory(environ, platform.system(), pathlib.Path.home())
-    stored = CredentialsFile(directory / "credentials.json")
+    system = platform.system()
+    directory = config_directory(environ, system, pathlib.Path.home())
+    stored = CredentialsFile(
+        directory / "credentials.json", has_modes=system != "Windows"
+    )
     try:
         entries, refusal = read_config_file(directory / "config.toml", warn), None
     except CliFailure as error:

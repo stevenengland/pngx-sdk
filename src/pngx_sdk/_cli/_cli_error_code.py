@@ -12,4 +12,5 @@ class CliErrorCode(StrEnum):
     INTERNAL_ERROR = "internal_error"
     USAGE = "usage"
     NOT_CONFIGURED = "not_configured"
+    LOCAL_FILE = "local_file"
     INTERRUPTED = "interrupted"
