@@ -97,11 +97,13 @@ async def look_up_filters(
     tags = await catalogue.tags.by_name(options.tags or ())
     senders = await catalogue.correspondents.by_name(options.correspondents or ())
     kinds = await catalogue.document_types.by_name(options.document_types or ())
+    fields = catalogue.custom_fields
     return replace(
         dates,
         tags=[tag.id for tag in tags],
         correspondent=next((sender.id for sender in senders), None),
         document_type=next((kind.id for kind in kinds), None),
+        empty_fields=await fields.by_name(options.empty_fields or ()),
     )
 
 

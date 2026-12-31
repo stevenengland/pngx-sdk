@@ -4,13 +4,16 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import date
 
+from pngx_sdk._backend._custom_field import CustomField
+
 
 @dataclass(frozen=True, slots=True)
 class DocumentFilters:
     """Conditions on the metadata. A document has to meet all of them.
 
-    They hold ids. An id that no entry has matches nothing, so whoever fills
-    them in checks a name before.
+    Entries are named by id, and custom fields by their definition, because a
+    backend needs the type of a field. An id that no entry has matches nothing,
+    so whoever fills them in checks a name before.
 
     Attributes:
         tags: Every one of these tags has to be on the document.
@@ -18,6 +21,8 @@ class DocumentFilters:
         document_type: The document type. ``None`` is no condition.
         created_from: The first date of a document that counts.
         created_to: The last date of a document that counts.
+        empty_fields: Custom fields without a value on the document: not on
+            it, without a value, or with an empty text.
     """
 
     tags: Sequence[int] = ()
@@ -25,3 +30,4 @@ class DocumentFilters:
     document_type: int | None = None
     created_from: date | None = None
     created_to: date | None = None
+    empty_fields: Sequence[CustomField] = ()

@@ -66,6 +66,15 @@ class SearchOptions(SharedOptions):
             help="Only documents of this date or earlier, as YYYY-MM-DD.",
         ),
     ] = None
+    empty_fields: Annotated[
+        list[str] | None,
+        typer.Option(
+            "--empty",
+            metavar="NAME",
+            help="Only documents without a value in this custom field. "
+            "Can be repeated.",
+        ),
+    ] = None
     fields: Annotated[
         list[str] | None,
         typer.Option(

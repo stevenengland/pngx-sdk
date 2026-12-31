@@ -15,6 +15,7 @@ from pngx_sdk._backend._document_page import DocumentPage
 from pngx_sdk._backend._document_query import DocumentQuery
 from pngx_sdk._backend._error_kind import ErrorKind
 from pngx_sdk._backends._pypaperless._answer_reader import fetch, read_answer
+from pngx_sdk._backends._pypaperless._custom_field_query import custom_field_query
 from pngx_sdk._backends._pypaperless._document_answer import DocumentAnswer
 from pngx_sdk._backends._pypaperless._editable_documents import (
     EditableDocuments,
@@ -116,5 +117,6 @@ def _conditions_of(filters: DocumentFilters) -> dict[str, str | int]:
         "document_type__id": filters.document_type,
         "created__gte": filters.created_from and filters.created_from.isoformat(),
         "created__lte": filters.created_to and filters.created_to.isoformat(),
+        "custom_field_query": custom_field_query(filters),
     }
     return {name: wanted for name, wanted in conditions.items() if wanted}
