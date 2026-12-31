@@ -117,7 +117,8 @@ python ./tools/tests.py --short tests/artifacts
 The tier needs network access and a fresh build. Rebuild after any change to
 the code, `pyproject.toml` or `MANIFEST.in`. Otherwise the tests judge stale
 files. It runs only when you name a target inside `tests/artifacts`, so no
-other run creates virtual environments.
+other run creates virtual environments. The installs bypass pip's cache, so
+they never pick up a wheel from an earlier build.
 
 CI builds the package once. Every platform and Python version then tests that
 same build.
