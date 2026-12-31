@@ -6,8 +6,10 @@ import pytest
 
 from tests.backend._canned_answers import (
     CORRESPONDENTS,
+    CUSTOM_FIELDS,
     DOCUMENT_TYPES,
     TAGS,
+    custom_field,
     entry,
     listing,
 )
@@ -194,3 +196,63 @@ def test_without_the_right_to_list_nothing_is_created(
     assert "may not read the tags" in run.envelope["error"]["message"]
     assert run.envelope["applied"] is False
     assert paperless.changes_for(TAGS) == []
+
+
+def test_a_select_field_is_created_with_its_options(
+    pngx: Pngx, paperless: StubPaperless
+) -> None:
+    paperless.answer(CUSTOM_FIELDS, listing())
+    created = custom_field(8, "State", a1="Open", b2="Paid")
+    paperless.answer(CUSTOM_FIELDS, created, method="POST", status=201)
+    flags = ("--type", "select", "--option", "Open", "--option", " Paid ")
+
+    run = pngx("custom-fields", "create", "State", *flags, "--apply", "--json")
+
+    assert run.exit_code == 0
+    assert (run.item["id"], run.item["outcome"]) == (8, "created")
+    assert run.item["changes"] == [
+        {"field": "name", "before": None, "after": "State"},
+        {"field": "type", "before": None, "after": "select"},
+        {"field": "options", "before": None, "after": ["Open", "Paid"]},
+    ]
+    assert paperless.changes_for(CUSTOM_FIELDS)[0]["extra_data"] == {
+        "select_options": [{"label": "Open"}, {"label": "Paid"}]
+    }
+
+
+@pytest.mark.parametrize(
+    "arguments",
+    [
+        ("tags", "create"),
+        ("custom-fields", "create", "Due"),
+        ("custom-fields", "create", "Due", "--type", "colour"),
+    ],
+)
+def test_an_incomplete_call_is_a_usage_error(
+    pngx: Pngx, paperless: StubPaperless, arguments: tuple[str, ...]
+) -> None:
+    run = pngx(*arguments, "--apply", "--json")
+
+    assert run.exit_code == 2
+    assert run.envelope["error"]["code"] == "usage"
+    assert paperless.requests == []
+
+
+@pytest.mark.parametrize(
+    "arguments",
+    [
+        ("--type", "select"),
+        ("--type", "date", "--option", "Open"),
+        ("--type", "select", "--option", " "),
+        ("--type", "select", "--option", "Open", "--option", "Open "),
+    ],
+)
+def test_contradictory_options_of_a_field_are_a_usage_error(
+    pngx: Pngx, paperless: StubPaperless, arguments: tuple[str, ...]
+) -> None:
+    run = pngx("custom-fields", "create", "State", *arguments, "--apply", "--json")
+
+    assert run.exit_code == 2
+    assert run.envelope["error"]["code"] == "usage"
+    assert run.envelope["applied"] is False
+    assert paperless.requests == []

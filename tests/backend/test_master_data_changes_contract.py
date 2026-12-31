@@ -7,16 +7,21 @@ import pytest
 
 from pngx_sdk._backend._backend_error import BackendError
 from pngx_sdk._backend._connection import Connection
+from pngx_sdk._backend._custom_field import CustomField
+from pngx_sdk._backend._custom_field_type import CustomFieldType
 from pngx_sdk._backend._error_kind import ErrorKind
 from pngx_sdk._backend._master_data_entry import MasterDataEntry
 from pngx_sdk._backend._entry_kind import EntryKind
+from pngx_sdk._backend._new_custom_field import NewCustomField
 from pngx_sdk._backend._new_entry import NewEntry
 from pngx_sdk._backend._port import Backend
 from pngx_sdk._backends._factory import open_backend
 from tests.backend._canned_answers import (
     CORRESPONDENTS,
+    CUSTOM_FIELDS,
     DOCUMENT_TYPES,
     TAGS,
+    custom_field,
     entry,
 )
 from tests.backend._stub_server import NO_ANSWER, StubPaperless, serve
@@ -70,6 +75,7 @@ async def test_an_entry_is_sent_without_an_owner(
     assert paperless.changes_for(path) == [{"name": "Stadtwerke", **rule}]
 
 
+_NEW_FIELD = NewCustomField("State", CustomFieldType.SELECT, ("Open", "Paid"))
 _EVERY_CHANGE = pytest.mark.parametrize(
     ("path", "create"),
     [
@@ -79,8 +85,12 @@ _EVERY_CHANGE = pytest.mark.parametrize(
                 EntryKind.TAGS, NewEntry("Tax", automatic=True)
             ),
         ),
+        (
+            CUSTOM_FIELDS,
+            lambda backend: backend.master_data.create_custom_field(_NEW_FIELD),
+        ),
     ],
-    ids=["entry"],
+    ids=["entry", "custom-field"],
 )
 
 
@@ -136,3 +146,24 @@ async def test_a_change_that_was_never_sent_is_worth_a_retry(
     assert caught.value.kind is ErrorKind.UNREACHABLE
     assert caught.value.may_have_written is False
     assert caught.value.retryable is True
+
+
+@pytest.mark.asyncio
+async def test_a_select_field_is_sent_with_its_options(
+    paperless: StubPaperless,
+) -> None:
+    answer = custom_field(8, "State", a1="Open", b2="Paid")
+    paperless.answer(CUSTOM_FIELDS, answer, method="POST", status=201)
+
+    created = await _create(
+        paperless, lambda backend: backend.master_data.create_custom_field(_NEW_FIELD)
+    )
+
+    assert created == CustomField(8, "State", "select", {"a1": "Open", "b2": "Paid"})
+    assert paperless.changes_for(CUSTOM_FIELDS) == [
+        {
+            "name": "State",
+            "data_type": "select",
+            "extra_data": {"select_options": [{"label": "Open"}, {"label": "Paid"}]},
+        }
+    ]

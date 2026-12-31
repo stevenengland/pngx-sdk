@@ -14,6 +14,7 @@ class CustomFieldAnswer:
 
     id: int
     name: str
+    data_type: str
     extra_data: SelectOptionsAnswer | None
 
     def as_custom_field(self) -> CustomField:
@@ -21,5 +22,6 @@ class CustomFieldAnswer:
         return CustomField(
             id=self.id,
             name=self.name,
+            data_type=self.data_type,
             options=self.extra_data.labels() if self.extra_data else {},
         )

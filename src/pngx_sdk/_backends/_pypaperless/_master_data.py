@@ -11,6 +11,7 @@ from pypaperless.transport import PaperlessTransport
 from pngx_sdk._backend._custom_field import CustomField
 from pngx_sdk._backend._entry_kind import EntryKind
 from pngx_sdk._backend._master_data_entry import MasterDataEntry
+from pngx_sdk._backend._new_custom_field import NewCustomField
 from pngx_sdk._backend._new_entry import NewEntry
 from pngx_sdk._backends._pypaperless._change_request import send_change
 from pngx_sdk._backends._pypaperless._custom_field_answer import CustomFieldAnswer
@@ -28,6 +29,7 @@ _PATH_BY_KIND = MappingProxyType(
 _ENTRIES = TypeAdapter(PageAnswer[MasterDataEntry])
 _CUSTOM_FIELDS = TypeAdapter(PageAnswer[CustomFieldAnswer])
 _NEW_ENTRY = TypeAdapter(MasterDataEntry)
+_NEW_CUSTOM_FIELD = TypeAdapter(CustomFieldAnswer)
 
 
 class PypaperlessMasterData:
@@ -52,6 +54,17 @@ class PypaperlessMasterData:
         if new.automatic:
             body["matching_algorithm"] = MatchingAlgorithm.AUTO.value
         return await send_change(self._transport, _PATH_BY_KIND[kind], body, _NEW_ENTRY)
+
+    async def create_custom_field(self, new: NewCustomField) -> CustomField:
+        """Create a custom field and return it."""
+        body: dict[str, object] = {"name": new.name, "data_type": new.data_type}
+        if new.options:
+            choices = [{"label": label} for label in new.options]
+            body["extra_data"] = {"select_options": choices}
+        answer = await send_change(
+            self._transport, EndpointPath.CUSTOM_FIELDS, body, _NEW_CUSTOM_FIELD
+        )
+        return answer.as_custom_field()
 
     async def _all[Entry](
         self, path: str, shape: TypeAdapter[PageAnswer[Entry]]

@@ -40,4 +40,4 @@ def _unnamed(entry_id: int) -> MasterDataEntry:
 
 
 def _unnamed_field(field_id: int) -> CustomField:
-    return CustomField(field_id, "", {})
+    return CustomField(field_id, "", "", {})

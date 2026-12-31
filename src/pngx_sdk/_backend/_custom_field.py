@@ -12,9 +12,12 @@ class CustomField(MasterDataEntry):
     """A custom field as the user defined it.
 
     Attributes:
+        data_type: What its values are, by the name Paperless-ngx uses. A newer
+            server may know more types than ``CustomFieldType``.
         options: The labels of a select field by option id, else empty.
     """
 
+    data_type: str
     options: Mapping[str, str]
 
     def shown(self, stored: FieldValue) -> FieldValue:

@@ -82,12 +82,14 @@ def entry(entry_id: int, name: str) -> dict[str, Any]:
     return {"id": entry_id, "name": name, "slug": "ignored", "document_count": 1}
 
 
-def custom_field(entry_id: int, name: str, **options: str) -> dict[str, Any]:
+def custom_field(
+    entry_id: int, name: str, data_type: str = "string", **options: str
+) -> dict[str, Any]:
     """A custom field, a select field when it has options as ``id=label``."""
     choices = [{"id": each, "label": label} for each, label in options.items()]
     return {
         "id": entry_id,
         "name": name,
-        "data_type": "select" if choices else "string",
+        "data_type": "select" if choices else data_type,
         "extra_data": {"select_options": choices} if choices else None,
     }

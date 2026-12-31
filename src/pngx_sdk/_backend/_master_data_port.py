@@ -6,6 +6,7 @@ from typing import Protocol
 from pngx_sdk._backend._custom_field import CustomField
 from pngx_sdk._backend._entry_kind import EntryKind
 from pngx_sdk._backend._master_data_entry import MasterDataEntry
+from pngx_sdk._backend._new_custom_field import NewCustomField
 from pngx_sdk._backend._new_entry import NewEntry
 
 
@@ -26,4 +27,8 @@ class MasterDataPort(Protocol):
 
     async def create(self, kind: EntryKind, new: NewEntry) -> MasterDataEntry:
         """Create a tag, a correspondent or a document type and return it."""
+        ...
+
+    async def create_custom_field(self, new: NewCustomField) -> CustomField:
+        """Create a custom field and return it."""
         ...

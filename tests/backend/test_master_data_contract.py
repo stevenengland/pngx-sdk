@@ -130,8 +130,8 @@ async def test_returns_the_custom_fields_with_their_options(
     found = await _entries(paperless, lambda each: each.master_data.custom_fields())
 
     assert list(found) == [
-        CustomField(1, "Reference", {}),
-        CustomField(2, "State", {"a1": "Open"}),
+        CustomField(1, "Reference", "string", {}),
+        CustomField(2, "State", "select", {"a1": "Open"}),
     ]
 
 
@@ -157,6 +157,6 @@ async def test_a_leftover_option_does_not_spoil_the_list(
     found = await _entries(paperless, lambda each: each.master_data.custom_fields())
 
     assert list(found) == [
-        CustomField(1, "Reference", {}),
-        CustomField(2, "State", {"a1": "Open"}),
+        CustomField(1, "Reference", "string", {}),
+        CustomField(2, "State", "select", {"a1": "Open"}),
     ]

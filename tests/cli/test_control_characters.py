@@ -92,3 +92,25 @@ def test_umlauts_and_other_scripts_stay(pngx: Pngx, paperless: StubPaperless) ->
     paperless.answer(DOCUMENTS, listing(document(title=title)))
 
     assert pngx("search", "--json").item["title"] == title
+
+
+@pytest.mark.parametrize("group", ["correspondents", "custom-fields"])
+def test_a_list_of_names_keeps_one_line_per_entry(pngx: Pngx, group: str) -> None:
+    run = pngx(group, "list")
+
+    lines = run.stdout.split("\n")
+    assert len(lines) == 4
+    assert _CLEAN in lines[1]
+    assert all(line.isprintable() for line in lines)
+
+
+def test_a_planned_name_and_its_candidates_are_clean_as_well(
+    pngx: Pngx, paperless: StubPaperless
+) -> None:
+    refused = pngx("correspondents", "create", f"{_HOSTILE}!")
+    planned = pngx("correspondents", "create", f"{_HOSTILE}!", "--allow-similar")
+
+    assert refused.exit_code == 17
+    assert refused.stderr.rstrip("\n").isprintable()
+    assert f"{_CLEAN}!" in planned.stdout.splitlines()[1]
+    assert all(line.isprintable() for line in planned.stdout.split("\n"))

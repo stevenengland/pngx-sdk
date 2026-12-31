@@ -14,6 +14,7 @@ from pngx_sdk._backends._factory import open_backend
 from pngx_sdk._cli._changes._change_report import ChangeReport
 from pngx_sdk._cli._changes._changed_item import ChangedItem
 from pngx_sdk._cli._changes._field_change import FieldChange
+from pngx_sdk._cli._master_data._create_field_options import CreateFieldOptions
 from pngx_sdk._cli._master_data._create_options import CreateOptions
 from pngx_sdk._cli._master_data._name_check import refuse_taken_name
 from pngx_sdk._cli._master_data._noun import Noun
@@ -40,7 +41,9 @@ class Creation:
     read: Callable[[MasterDataPort], Awaitable[_Entries]]
     send: Callable[[MasterDataPort], Awaitable[MasterDataEntry]]
 
-    def run(self, changes: ChangeReport, options: CreateOptions) -> None:
+    def run(
+        self, changes: ChangeReport, options: CreateOptions | CreateFieldOptions
+    ) -> None:
         """Check the name, show the entry and create it when asked to.
 
         Args:
@@ -52,7 +55,10 @@ class Creation:
         changes.print_success(dry_run=not options.apply)
 
     async def _run(
-        self, connection: Connection, changes: ChangeReport, options: CreateOptions
+        self,
+        connection: Connection,
+        changes: ChangeReport,
+        options: CreateOptions | CreateFieldOptions,
     ) -> None:
         async with open_backend(connection) as backend:
             refuse_taken_name(
