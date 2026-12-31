@@ -4,12 +4,16 @@ The contract tests talk HTTP to it instead of stubbing the client library, so
 they hold for whichever library the factory picks.
 """
 
+import json
 import threading
 from collections.abc import Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 from http.server import BaseHTTPRequestHandler
 from socketserver import ThreadingTCPServer
+from urllib.parse import parse_qsl, urlsplit
+
+from tests.backend._stub_route import StubRoute
 
 # The default of half a second is what every shutdown would wait.
 _POLL_SECONDS = 0.01
@@ -17,7 +21,10 @@ _POLL_SECONDS = 0.01
 
 @dataclass
 class StubPaperless:
-    """The answer to give, and the credentials seen so far."""
+    """The answers to give, and the requests seen so far.
+
+    ``status`` and ``body`` answer every request that no route matches.
+    """
 
     status: int = 200
     headers: dict[str, str] = field(
@@ -25,23 +32,63 @@ class StubPaperless:
     )
     body: bytes = b"{}"
     authorizations: list[str | None] = field(default_factory=list)
+    routes: list[StubRoute] = field(default_factory=list)
+    requests: list[StubRoute] = field(default_factory=list)
     url: str = ""
+
+    def answer(
+        self,
+        path: str,
+        body: object,
+        *,
+        method: str = "GET",
+        query: dict[str, str] | None = None,
+        status: int = 200,
+    ) -> None:
+        """Answer requests for ``path`` that carry at least ``query``.
+
+        The latest answer that fits wins. ``bytes`` go out as they are,
+        everything else as JSON.
+        """
+        raw = body if isinstance(body, bytes) else json.dumps(body).encode()
+        self.routes.insert(0, StubRoute(method, path, query or {}, status, raw))
+
+    def queries_for(self, path: str) -> list[dict[str, str]]:
+        """The query of each request for ``path``, in order."""
+        return [seen.query for seen in self.requests if seen.path == path]
+
+    def respond_to(self, method: str, target: str) -> tuple[int, bytes]:
+        """Record a request and choose its answer."""
+        parts = urlsplit(target)
+        seen = StubRoute(method, parts.path, dict(parse_qsl(parts.query)))
+        self.requests.append(seen)
+        for route in self.routes:
+            if route.matches(seen):
+                return route.status, route.body
+        return self.status, self.body
 
 
 class _Handler(BaseHTTPRequestHandler):
-    """Answer every GET request with the stub it is bound to."""
+    """Answer every request with the stub it is bound to."""
 
     stub: StubPaperless
 
     def do_GET(self) -> None:
+        self._respond()
+
+    def do_POST(self) -> None:
+        self._respond()
+
+    def _respond(self) -> None:
         self.stub.authorizations.append(self.headers.get("Authorization"))
-        self.send_response(self.stub.status)
+        status, body = self.stub.respond_to(self.command, self.path)
+        self.send_response(status)
         for name, content in self.stub.headers.items():
             self.send_header(name, content)
         self.send_header("Content-Type", "application/json")
-        self.send_header("Content-Length", str(len(self.stub.body)))
+        self.send_header("Content-Length", str(len(body)))
         self.end_headers()
-        self.wfile.write(self.stub.body)
+        self.wfile.write(body)
 
     def log_message(self, format: str, *args: object) -> None:
         """Keep the test output free of access logs."""

@@ -1,0 +1,38 @@
+"""Answers in the form of Paperless-ngx 3.6.3, with invented data."""
+
+from typing import Any
+
+DOCUMENTS = "/api/documents/"
+
+FULL_TEXT = "Dear tenant, this text must stay on the server."
+
+
+def listing(
+    *entries: dict[str, Any], count: int | None = None, next_link: str | None = None
+) -> dict[str, Any]:
+    """One page of a list. ``count`` defaults to what the page holds."""
+    return {
+        "count": len(entries) if count is None else count,
+        "next": next_link,
+        "previous": None,
+        "results": list(entries),
+    }
+
+
+def document(document_id: int = 1423, **changes: Any) -> dict[str, Any]:
+    """A document as a list shows it, full text included."""
+    return {
+        "id": document_id,
+        "title": "Heating advance",
+        "content": FULL_TEXT,
+        "created": "2026-11-03",
+        "correspondent": None,
+        "tags": [],
+        "custom_fields": [],
+        **changes,
+    }
+
+
+def hit(highlights: str) -> dict[str, Any]:
+    """What a search by text adds to a document."""
+    return {"score": 2.5, "highlights": highlights, "note_highlights": None, "rank": 1}

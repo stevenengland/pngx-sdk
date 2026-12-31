@@ -9,6 +9,7 @@ from pypaperless.exceptions import PaperlessError
 from pngx_sdk._backend._connection import Connection
 from pngx_sdk._backend._port import Backend
 from pngx_sdk._backend._server_info import ServerInfo
+from pngx_sdk._backends._pypaperless._documents import PypaperlessDocuments
 from pngx_sdk._backends._pypaperless._error_translation import translate_error
 
 
@@ -18,6 +19,7 @@ class PypaperlessBackend:
     def __init__(self, client: PaperlessClient) -> None:
         """Wrap a client whose lifetime belongs to the caller."""
         self._client = client
+        self.documents = PypaperlessDocuments(client.runtime.transport)
 
     async def server_info(self) -> ServerInfo:
         """Return the versions the client read while it was initialized."""
