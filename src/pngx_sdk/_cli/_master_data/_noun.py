@@ -18,3 +18,7 @@ class Noun:
     def singular(self) -> str:
         """One entry, such as ``document type``."""
         return self.plural.removesuffix("s")
+
+    def counted(self, count: int) -> str:
+        """Return a number with the fitting word."""
+        return f"{count} {self.singular if count == 1 else self.plural}"

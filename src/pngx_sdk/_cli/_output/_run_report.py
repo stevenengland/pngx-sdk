@@ -109,6 +109,8 @@ def _error_object(failure: Failure) -> dict[str, object]:
         error["candidates"] = [
             {"id": entry.id, "name": entry.name} for entry in failure.candidates
         ]
+    if failure.existing is not None:
+        error["existing"] = {"id": failure.existing.id, "name": failure.existing.name}
     return error
 
 

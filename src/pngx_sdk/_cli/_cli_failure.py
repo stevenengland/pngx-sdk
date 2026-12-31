@@ -14,6 +14,7 @@ class CliFailure(Exception):
         code: CliErrorCode,
         message: str,
         candidates: Sequence[MasterDataEntry] | None = None,
+        existing: MasterDataEntry | None = None,
     ) -> None:
         """Store the reason next to a message that is safe to print.
 
@@ -21,7 +22,9 @@ class CliFailure(Exception):
             code: Stable error code.
             message: Plain sentence for a person.
             candidates: What a refused name could have meant, best guess first.
+            existing: The entry that is already there.
         """
         super().__init__(message)
         self.code = code
         self.candidates = candidates
+        self.existing = existing

@@ -576,6 +576,7 @@ the reason instead.
 | 2 | `not_configured` | A setting is missing or refused | no |
 | 3 | `not_found` | The document or its file does not exist, or the token may not see it | no |
 | 4 | `invalid_request` | The server refused a value, or the page does not exist | no |
+| 4 | `invalid_value` | `pngx` refused a value before sending it | no |
 | 5 | `server_error` | The server failed | yes |
 | 8 | `unreachable` | No connection, or no answer in time | yes |
 | 9 | `unexpected_response` | The answer does not look like Paperless-ngx | no |
@@ -584,6 +585,8 @@ the reason instead.
 | 14 | `incompatible_server` | The server version does not fit | no |
 | 15 | `unknown_name` | No entry has this name or id. `candidates` lists the closest ones | no |
 | 15 | `ambiguous_name` | Several entries fit. `candidates` lists them. Use `id:N` | no |
+| 16 | `already_exists` | An entry has exactly this name. `existing` names it | no |
+| 17 | `similar_exists` | A similar name exists. `candidates` lists them | no |
 | 18 | `unconfirmed` | The change was sent and may have been made. Look before you try again | no |
 | 21 | `local_file` | A local file is missing, unreadable or in the way | no |
 | 130 | `interrupted` | Stopped with Ctrl-C | no |

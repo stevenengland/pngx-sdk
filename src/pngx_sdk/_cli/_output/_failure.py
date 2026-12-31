@@ -30,12 +30,14 @@ class Failure:
         retry: Whether the same command may succeed later without a change.
         candidates: What a refused name could have meant, best guess first.
             ``None`` for a failure that is not about a name.
+        existing: The entry that is already there, or ``None``.
     """
 
     code: ErrorKind | CliErrorCode
     message: str
     retry: bool = False
     candidates: Sequence[MasterDataEntry] | None = None
+    existing: MasterDataEntry | None = None
 
 
 def failure_of(error: Exception) -> Failure:
@@ -54,7 +56,12 @@ def failure_of(error: Exception) -> Failure:
         case BackendError():
             return Failure(error.kind, str(error), retry=error.retryable)
         case CliFailure():
-            return Failure(error.code, str(error), candidates=error.candidates)
+            return Failure(
+                error.code,
+                str(error),
+                candidates=error.candidates,
+                existing=error.existing,
+            )
         case typer.TyperException():
             return Failure(CliErrorCode.USAGE, error.format_message())
         case _:

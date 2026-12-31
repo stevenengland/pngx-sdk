@@ -11,6 +11,10 @@ NameArgument = Annotated[
     str,
     typer.Argument(metavar="NAME", help="Name of the new entry.", show_default=False),
 ]
+AllowSimilarOption = Annotated[
+    bool,
+    typer.Option("--allow-similar", help="Create it although a similar name exists."),
+]
 
 
 @dataclass(frozen=True, slots=True)
@@ -19,3 +23,4 @@ class CreateOptions(SharedOptions):
 
     name: NameArgument
     apply: ApplyOption = False
+    allow_similar: AllowSimilarOption = False
