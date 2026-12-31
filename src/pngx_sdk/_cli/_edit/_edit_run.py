@@ -13,7 +13,12 @@ from pngx_sdk._cli._master_data._noun import Noun
 
 
 class EditRun:
-    """The requests of one run."""
+    """The requests of one run.
+
+    A failure stops further requests for exactly the documents it is about: one
+    document, all documents of a bulk call, or every document when no request
+    can succeed any more.
+    """
 
     def __init__(
         self,
@@ -62,11 +67,28 @@ class EditRun:
         return [[edited] for edited in needy]
 
     async def _send(self, step: ChangeStep, group: Sequence[EditedDocument]) -> None:
+        going_on = [edited for edited in group if not edited.refused]
+        if not going_on:
+            return
         # A run that is stopped before the answer must not claim that nothing
         # was sent.
-        for unsent in group:
+        for unsent in going_on:
             unsent.sent.append(step)
-        await step.send(self._documents, [edited.before.id for edited in group])
+        try:
+            await step.send(self._documents, [edited.before.id for edited in going_on])
+        except BackendError as error:
+            self._note_failure(step, going_on, error)
+
+    def _note_failure(
+        self, step: ChangeStep, group: Sequence[EditedDocument], error: BackendError
+    ) -> None:
+        if not error.may_have_written:
+            for refused in group:
+                refused.sent.remove(step)
+                refused.refused = error
+        if error.kind.concerns_every_request:
+            for other in self._edited:
+                other.stop(BackendError(error.kind, str(error)))
 
     async def _is_everything_shown(self) -> bool:
         waiting = [edited for edited in self._edited if not edited.shows_what_was_sent]

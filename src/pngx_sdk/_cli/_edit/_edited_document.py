@@ -52,7 +52,14 @@ class EditedDocument:
             return Outcome.UNCHANGED
         if all(is_settled(step, self.now) for step in self.needed):
             return Outcome.CHANGED
+        if self.refused:
+            return Outcome.FAILED
         return Outcome.UNCONFIRMED if self.sent else Outcome.PLANNED
+
+    def stop(self, reason: BackendError) -> None:
+        """Send nothing more, unless there is nothing left to send."""
+        if len(self.sent) < len(self.needed):
+            self.refused = self.refused or reason
 
     def references(self) -> list[References]:
         """Return the entries that the output may name."""
@@ -60,7 +67,11 @@ class EditedDocument:
         return [step.references(state) for step in self.needed for state in states]
 
     def as_changed(self, names: DocumentNames) -> ChangedItem:
-        """Return what the output shows."""
+        """Return what the output shows.
+
+        A failed document lists only what was really changed on it, because the
+        error already says what was not.
+        """
         outcome = self.outcome
         is_plan = outcome in {Outcome.PLANNED, Outcome.UNCONFIRMED}
         after = self.planned if is_plan else self.now
@@ -85,14 +96,20 @@ class EditedDocument:
         ]
 
     def _error(self, outcome: Outcome, names: DocumentNames) -> Failure | None:
-        if outcome is Outcome.FAILED and self.refused:
-            return failure_of(self.refused)
-        if outcome is not Outcome.UNCONFIRMED:
-            return None
         still_open = self._changes(self.now, self._finished(self.now), names)
         open_fields = ", ".join(change.field for change in still_open)
+        if outcome is Outcome.UNCONFIRMED:
+            return Failure(
+                CliErrorCode.UNCONFIRMED,
+                f"The server does not show the change yet: {open_fields}. "
+                "Look at the document before you try again.",
+            )
+        if outcome is not Outcome.FAILED or self.refused is None:
+            return None
+        if not self.sent:
+            return failure_of(self.refused)
+        doubt = "" if self.shows_what_was_sent else ", or not shown yet"
+        # Something was sent, so a blind repetition is never advised.
         return Failure(
-            CliErrorCode.UNCONFIRMED,
-            f"The server does not show the change yet: {open_fields}. "
-            "Look at the document before you try again.",
+            self.refused.kind, f"{self.refused} Not changed{doubt}: {open_fields}."
         )
