@@ -19,7 +19,7 @@ internal. It may change without notice. No Python API is promised yet.
 | `_cli/_app.py` | Root of the command line. `run_cli` is what the `pngx` script calls, and the one place that turns a failure into output and an exit code. |
 | `_cli/_options.py` | The options that several commands share. |
 | `_cli/_command_options.py` | `CommandWithOptions`, for a command that takes its options as one dataclass. |
-| `_cli/_search/` | The `search` command, its options and its result in both output forms. |
+| `_cli/_search/` | The `search` command, its options, the way from its filter options to ids, and its result in both output forms. |
 | `_cli/_show/` | The `show` command, its options, its output and the excerpt of the recognised text. |
 | `_cli/_download/` | The `download` command, its options, the safe file name and the writing of the file. |
 | `_cli/_master_data/` | `Catalogue` holds one `EntryLookup` for each kind, from ids and from names to entries. `label_of` is an entry as text. |
@@ -36,7 +36,7 @@ internal. It may change without notice. No Python API is promised yet.
 | `_cli/_version.py` | The `--version` report. |
 | `_backend/_port.py` | The `Backend` protocol: `server_info` and the ports `documents` and `master_data`. |
 | `_backend/_documents_port.py`, `_master_data_port.py` | The operations on documents and on master data. |
-| `_backend/_document_query.py`, `_document_page.py`, `_found_document.py`, `_field_value.py` | What a search asks for and what it returns. |
+| `_backend/_document_query.py`, `_document_filters.py`, `_document_page.py`, `_found_document.py`, `_field_value.py` | What a search asks for and what it returns. |
 | `_backend/_document.py`, `_document_file.py` | One document with everything that describes it, and its file. |
 | `_backend/_master_data_entry.py`, `_custom_field.py`, `_entry_kind.py` | An entry of the master data, a custom field with the labels of its options, and the kinds that are a plain name. |
 | `_backend/_new_entry.py`, `_new_custom_field.py`, `_custom_field_type.py` | What a new entry of the master data needs, and the types of a custom field. |
@@ -86,14 +86,19 @@ backend and the output:
 
 ```text
 search_command ──> Catalogue.custom_fields.by_name() ──> backend.master_data
+               ──> look_up_filters() ──> Catalogue ──> backend.master_data
                ──> backend.documents.search()
                ──> Catalogue.correspondents.by_id() ──> backend.master_data
                ──> SearchResult ──> RunReport.show()
 ```
 
 The backend returns ids and the lists of master data. The catalogue turns ids
-into names and the names after `--field` into custom fields. It loads each kind
-once per run.
+into names and names into entries. It loads each kind once per run, and only the
+kinds the run needs.
+
+`DocumentQuery` holds the text, the page and the `DocumentFilters`. The filters
+hold ids only. The server answers an id that nobody has with an empty list, so
+`look_up_filters` checks every name before the search.
 
 The server parameter behind the search text stands in one constant in
 `_documents.py`.

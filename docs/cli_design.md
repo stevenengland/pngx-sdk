@@ -31,11 +31,19 @@ Search by full text, tags, correspondent, document type, date and custom
 fields. Filters can be combined.
 
 `pngx search` exists. It takes a text, shows one page at a time and adds custom
-fields as columns with `--field`. The filters by tag, correspondent, type, date
-and field value are planned.
+fields as columns with `--field`. `--tag`, `--correspondent` and
+`--document-type` narrow it by a name or an id. A document must meet every
+filter and the text. `--tag` can be repeated. The filters by date and field
+value are planned.
 
 The text finds documents whose title or recognised text holds every word. A part
-of a longer word counts. It does not search the name of the correspondent.
+of a longer word counts. It does not search the names of correspondents, types
+and tags.
+
+A name that fits no entry, or several, ends the run before the search. An empty
+list therefore means that no document the token may see matches. A filter by an
+upper tag also finds the documents of the tags below it, because the server gives
+a document the upper tags as well. This was checked against 3.6.3.
 
 ### Read
 

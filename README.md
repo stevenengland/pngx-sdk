@@ -86,10 +86,15 @@ Without a text it lists the newest documents.
 ```bash
 pngx search "heating advance"
 pngx search "heating advance" --json
+pngx search "heating" --tag "Tax 2026" --correspondent Stadtwerke
 ```
 
+`--tag`, `--correspondent` and `--document-type` narrow the search by a name or
+an id. `--tag` can be repeated, and a document must then have all of these tags.
+
 The last line of the table says how many documents match and how to get the next
-page. `search` does not search the name of the correspondent.
+page. The text does not search the name of the correspondent. Use
+`--correspondent` for that.
 
 ## Read and download
 

@@ -39,6 +39,7 @@ labels in the German web interface may differ.
 | **Port** | A group of backend operations, such as `documents` or `master_data`. |
 | **Catalogue** | The master data of one run. It leads from an id to a name and from a name to its entry. |
 | **Candidate** | An entry that a refused name could have meant. |
+| **Filter** | A condition that narrows a search, such as a tag. A document must meet all of them. |
 | **Snippet** | The text around a match of a search. |
 | **Connection** | The address of a server, the API token for it and the time limit of a request. |
 | **Setting** | A value that steers a run, such as the address, the page size or the timeout. |

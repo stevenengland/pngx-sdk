@@ -170,6 +170,9 @@ It finds documents and shows one page of them. It changes nothing.
 | Flag | Meaning | Variable |
 |---|---|---|
 | `TEXT` | Words to find. Optional. | none |
+| `--tag NAME` | Only documents with this tag. Can be repeated, and a document must have all of them. | none |
+| `--correspondent NAME` | Only documents of this correspondent | none |
+| `--document-type NAME` | Only documents of this type | none |
 | `--field NAME` | Show this custom field. Can be repeated. | none |
 | `--page N` | Number of the page, 1 by default | none |
 | `--page-size N` | Documents on a page, 20 by default | `PNGX_PAGE_SIZE` |
@@ -181,16 +184,17 @@ It finds documents and shows one page of them. It changes nothing.
 pngx search "heating advance"
 pngx search "heating" --field Reference --json
 pngx search --page 2 --page-size 50
+pngx search --tag "Tax 2026" --tag Flat
+pngx search "heating" --correspondent Stadtwerke --document-type Invoice --json
 ```
 
 With TEXT it finds the documents whose title or recognised text holds every
 word. A part of a longer word counts. There are no operators, and no character
 has a special meaning.
 
-It does not search the name of the correspondent, the document type or the
+The text does not search the name of the correspondent, the document type or the
 tags. A search for "Stadtwerke" gets the documents that name it in title or
-text. It does not get every document of that correspondent. A filter for the
-correspondent is planned.
+text. `--correspondent Stadtwerke` gets every document of that correspondent.
 
 A hit in the title comes before a hit in the text. Hits of the same kind have no
 meaningful order among themselves. Without TEXT the newest documents come
@@ -244,6 +248,19 @@ The server shows no excerpt for a hit in the title or inside a longer word.
 
 A select field shows its label.
 
+#### Filters
+
+`--tag`, `--correspondent` and `--document-type` take a name or an id. See
+[Names and ids](#names-and-ids). They combine with each other and with TEXT, and
+a document must meet all of them. They do not change the order.
+
+A document has at most one correspondent and one document type. A second
+`--correspondent` or `--document-type` is therefore a usage error.
+
+Tags can be nested in Paperless-ngx. A document with a tag also gets the tags
+above it from the server. `--tag` with an upper tag therefore finds the
+documents of the tags below it too.
+
 #### Pages
 
 `total` counts all matching documents. `next_page` is the number for `--page`,
@@ -258,20 +275,26 @@ When documents change between two calls, one can appear twice and another one
 can be missed. For a complete list, use one page with a larger `--page-size`.
 Otherwise start again when `total` changes or an id appears twice.
 
-A page that does not exist gives `invalid_request`.
+A page that does not exist gives `invalid_request`. Give the same text and the
+same filters for every page.
 
 #### Names and ids
 
-A name after `--field` is found in this order:
+A name after `--field`, `--tag`, `--correspondent` or `--document-type` is found
+in this order:
 
 1. The entry with exactly this name.
 2. The only entry with this name in another case.
 3. Digits also find the entry with this id. `id:12` always means the id.
 
-When several entries fit, the run ends with `ambiguous_name` and lists them. An
-unknown custom field gives `unknown_name`. Nothing is searched in both cases.
-For an unknown name `error.candidates` lists fields with `id` and `name`,
-closest first, at most 10.
+When several entries fit, the run ends with `ambiguous_name` and lists them. A
+name or id that no entry has gives `unknown_name`. Nothing is searched in both
+cases. For an unknown name `error.candidates` lists entries of the same kind
+with `id` and `name`, closest first, at most 10.
+
+An entry that the token may not see counts as unknown, also by its id. A token
+that may not list the kind at all gives `forbidden`, and the message names the
+kind.
 
 ```json
 {
