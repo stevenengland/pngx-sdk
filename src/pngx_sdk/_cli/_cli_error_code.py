@@ -14,5 +14,6 @@ class CliErrorCode(StrEnum):
     NOT_CONFIGURED = "not_configured"
     UNKNOWN_NAME = "unknown_name"
     AMBIGUOUS_NAME = "ambiguous_name"
+    UNCONFIRMED = "unconfirmed"
     LOCAL_FILE = "local_file"
     INTERRUPTED = "interrupted"

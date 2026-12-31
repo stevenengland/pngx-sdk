@@ -8,3 +8,5 @@ class Outcome(StrEnum):
 
     PLANNED = "planned"
     CREATED = "created"
+    FAILED = "failed"
+    UNCONFIRMED = "unconfirmed"

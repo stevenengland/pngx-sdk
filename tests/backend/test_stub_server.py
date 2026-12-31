@@ -1,11 +1,12 @@
 import json
 import socket
+from http.client import RemoteDisconnected
 from urllib.request import Request, urlopen
 
 import pytest
 from mockito import when
 
-from tests.backend._stub_server import StubPaperless, serve
+from tests.backend._stub_server import NO_ANSWER, StubPaperless, serve
 
 
 def test_starting_looks_up_no_host_name() -> None:
@@ -38,3 +39,13 @@ def test_answers_by_method_path_and_query(
             answer = json.load(response)
 
     assert answer == expected
+
+
+def test_a_change_is_recorded_even_when_the_server_hangs_up() -> None:
+    stub = StubPaperless()
+    stub.answer("/api/tags/", b"", method="POST", status=NO_ANSWER)
+
+    with serve(stub), pytest.raises(RemoteDisconnected):
+        urlopen(f"{stub.url}/api/tags/", data=b'{"name": "Tax"}')
+
+    assert stub.changes_for("/api/tags/") == [{"name": "Tax"}]

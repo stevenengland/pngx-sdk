@@ -6,7 +6,7 @@ they hold for whichever library the factory picks.
 
 import json
 import threading
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass, field, replace
 from http.server import BaseHTTPRequestHandler
@@ -18,6 +18,8 @@ from tests.backend._stub_route import StubRoute
 
 # The default of half a second is what every shutdown would wait.
 _POLL_SECONDS = 0.01
+# As a status: read the request, then hang up without a word.
+NO_ANSWER = 0
 
 
 @dataclass
@@ -25,6 +27,7 @@ class StubPaperless:
     """The answers to give, and the requests seen so far.
 
     ``status`` and ``body`` answer every request that no route matches.
+    ``on_change`` is called when a change has arrived, before its answer.
     """
 
     status: int = 200
@@ -36,6 +39,7 @@ class StubPaperless:
     routes: list[StubRoute] = field(default_factory=list)
     requests: list[StubRoute] = field(default_factory=list)
     url: str = ""
+    on_change: Callable[[], None] = lambda: None
 
     def answer(
         self,
@@ -75,6 +79,8 @@ class StubPaperless:
         query = dict(parse_qsl(parts.query))
         seen = StubRoute(method, parts.path, query, sent=sent)
         self.requests.append(seen)
+        if method == "POST":
+            self.on_change()
         for route in self.routes:
             if route.matches(seen):
                 return route
@@ -96,6 +102,8 @@ class _Handler(BaseHTTPRequestHandler):
         self.stub.authorizations.append(self.headers.get("Authorization"))
         sent = self.rfile.read(int(self.headers.get("Content-Length", 0)))
         answer = self.stub.respond_to(self.command, self.path, sent)
+        if answer.status == NO_ANSWER:
+            return
         self.send_response(answer.status)
         headers = {
             "Content-Type": "application/json",

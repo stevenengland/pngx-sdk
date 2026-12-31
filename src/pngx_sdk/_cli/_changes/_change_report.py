@@ -5,6 +5,7 @@ from dataclasses import replace
 
 import typer
 
+from pngx_sdk._backend._backend_error import BackendError
 from pngx_sdk._cli._changes._changed_item import ChangedItem
 from pngx_sdk._cli._changes._outcome import Outcome
 from pngx_sdk._cli._output._run_report import RunReport
@@ -41,7 +42,10 @@ class ChangeReport:
         )
 
     async def create(self, planned: ChangedItem, request: Awaitable[int]) -> None:
-        """Send the request for one new entry and show it with its id.
+        """Send the request for one new entry and show what became of it.
+
+        The entry counts as unconfirmed before the request goes out. A run that
+        is stopped before the answer then never claims that nothing happened.
 
         Args:
             planned: The entry as the dry run shows it.
@@ -50,7 +54,13 @@ class ChangeReport:
         Raises:
             BackendError: When the server did not confirm the entry.
         """
-        entry_id = await request
+        self.show([replace(planned, outcome=Outcome.UNCONFIRMED)], applied=True)
+        try:
+            entry_id = await request
+        except BackendError as error:
+            if not error.may_have_written:
+                self.show([replace(planned, outcome=Outcome.FAILED)], applied=False)
+            raise
         created = replace(planned, id=entry_id, outcome=Outcome.CREATED)
         self.show([created], applied=True)
 

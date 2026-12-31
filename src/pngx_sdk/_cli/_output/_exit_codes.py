@@ -20,6 +20,7 @@ EXIT_CODES = MappingProxyType[ErrorKind | CliErrorCode, int](
         ErrorKind.INCOMPATIBLE_SERVER: 14,
         CliErrorCode.UNKNOWN_NAME: 15,
         CliErrorCode.AMBIGUOUS_NAME: 15,
+        CliErrorCode.UNCONFIRMED: 18,
         CliErrorCode.LOCAL_FILE: 21,
         CliErrorCode.INTERRUPTED: 130,
     }

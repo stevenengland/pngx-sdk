@@ -14,6 +14,9 @@ from pngx_sdk._cli._cli_error_code import CliErrorCode
 from pngx_sdk._cli._cli_failure import CliFailure
 
 _PACKAGE = pathlib.Path(__file__).parents[2]
+_LOOK_FIRST = (
+    "The change was sent and may have been made. Check that before you try again."
+)
 
 
 @dataclass(frozen=True, slots=True)
@@ -46,8 +49,10 @@ def failure_of(error: Exception) -> Failure:
         type and place only, because its message may hold the API token.
     """
     match error:
+        case BackendError() if error.may_have_written:
+            return Failure(CliErrorCode.UNCONFIRMED, f"{error} {_LOOK_FIRST}")
         case BackendError():
-            return Failure(error.kind, str(error), retry=error.kind.retryable)
+            return Failure(error.kind, str(error), retry=error.retryable)
         case CliFailure():
             return Failure(error.code, str(error), candidates=error.candidates)
         case typer.TyperException():

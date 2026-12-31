@@ -19,7 +19,7 @@ from tests.backend._canned_answers import (
     TAGS,
     entry,
 )
-from tests.backend._stub_server import StubPaperless, serve
+from tests.backend._stub_server import NO_ANSWER, StubPaperless, serve
 
 _TOKEN = "stub-credential"
 
@@ -70,31 +70,69 @@ async def test_an_entry_is_sent_without_an_owner(
     assert paperless.changes_for(path) == [{"name": "Stadtwerke", **rule}]
 
 
-@pytest.mark.asyncio
-@pytest.mark.parametrize(
-    ("status", "body", "kind"),
+_EVERY_CHANGE = pytest.mark.parametrize(
+    ("path", "create"),
     [
-        (400, {"error": "unique"}, ErrorKind.INVALID_REQUEST),
-        (401, {"detail": "Invalid token."}, ErrorKind.UNAUTHENTICATED),
-        (403, {"detail": "No permission."}, ErrorKind.FORBIDDEN),
-        (302, {}, ErrorKind.UNEXPECTED_RESPONSE),
-        (500, b"<html>", ErrorKind.SERVER_ERROR),
-        (201, {"id": 1}, ErrorKind.UNEXPECTED_RESPONSE),
-    ],
-)
-async def test_a_failure_has_a_kind_and_shows_no_token(
-    paperless: StubPaperless, status: int, body: object, kind: ErrorKind
-) -> None:
-    paperless.answer(TAGS, body, method="POST", status=status)
-
-    with pytest.raises(BackendError) as caught:
-        await _create(
-            paperless,
+        (
+            TAGS,
             lambda backend: backend.master_data.create(
                 EntryKind.TAGS, NewEntry("Tax", automatic=True)
             ),
-        )
+        ),
+    ],
+    ids=["entry"],
+)
 
-    assert caught.value.kind is kind
-    assert len(paperless.changes_for(TAGS)) == 1
-    assert _TOKEN not in "".join(traceback.format_exception(caught.value))
+
+@pytest.mark.asyncio
+@_EVERY_CHANGE
+@pytest.mark.parametrize(
+    ("status", "body", "kind", "may_have_written"),
+    [
+        (400, {"error": "unique"}, ErrorKind.INVALID_REQUEST, False),
+        (401, {"detail": "Invalid token."}, ErrorKind.UNAUTHENTICATED, False),
+        (403, {"detail": "No permission."}, ErrorKind.FORBIDDEN, False),
+        (302, {}, ErrorKind.UNEXPECTED_RESPONSE, False),
+        (500, b"<html>", ErrorKind.SERVER_ERROR, True),
+        (201, b"<html>", ErrorKind.UNEXPECTED_RESPONSE, True),
+        (201, {"id": 1}, ErrorKind.UNEXPECTED_RESPONSE, True),
+        (NO_ANSWER, b"", ErrorKind.UNREACHABLE, True),
+    ],
+)
+async def test_a_failure_tells_whether_the_change_may_have_been_made(
+    paperless: StubPaperless,
+    path: str,
+    create: Create,
+    status: int,
+    body: object,
+    kind: ErrorKind,
+    may_have_written: bool,
+) -> None:
+    paperless.answer(path, body, method="POST", status=status)
+
+    with pytest.raises(BackendError) as caught:
+        await _create(paperless, create)
+
+    error = caught.value
+    assert (error.kind, error.may_have_written) == (kind, may_have_written)
+    assert not (error.may_have_written and error.retryable)
+    assert len(paperless.changes_for(path)) == 1
+    assert _TOKEN not in "".join(traceback.format_exception(error))
+
+
+@pytest.mark.asyncio
+@_EVERY_CHANGE
+async def test_a_change_that_was_never_sent_is_worth_a_retry(
+    path: str, create: Create
+) -> None:
+    with serve(StubPaperless()) as stub:
+        opening = open_backend(Connection(stub.url, _TOKEN))
+        backend = await opening.__aenter__()
+
+    with pytest.raises(BackendError) as caught:
+        await create(backend)
+    await opening.__aexit__(None, None, None)
+
+    assert caught.value.kind is ErrorKind.UNREACHABLE
+    assert caught.value.may_have_written is False
+    assert caught.value.retryable is True
