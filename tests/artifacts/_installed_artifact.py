@@ -131,6 +131,9 @@ class InstalledArtifact:
                 "install",
                 "--disable-pip-version-check",
                 "--no-input",
+                # pip caches the wheel it builds from an sdist by path, so a
+                # rebuild at the same path would install the earlier build.
+                "--no-cache-dir",
                 "-c",
                 str(constraints),
                 requirement,
