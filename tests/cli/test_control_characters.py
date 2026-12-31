@@ -9,7 +9,7 @@ from tests.backend._canned_answers import (
     CORRESPONDENTS,
     CUSTOM_FIELDS,
     DOCUMENTS,
-    correspondent,
+    entry,
     custom_field,
     document,
     hit,
@@ -30,7 +30,7 @@ _CLEAN = "a      z"
 def archive(paperless: StubPaperless, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("PNGX_URL", paperless.url)
     monkeypatch.setenv("PNGX_TOKEN", "stub-credential")
-    paperless.answer(CORRESPONDENTS, listing(correspondent(12, _HOSTILE)))
+    paperless.answer(CORRESPONDENTS, listing(entry(12, _HOSTILE)))
     paperless.answer(CUSTOM_FIELDS, listing(custom_field(1, _HOSTILE)))
     paperless.answer(
         DOCUMENTS,

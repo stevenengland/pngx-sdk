@@ -4,6 +4,7 @@ from collections.abc import Sequence
 from typing import Protocol
 
 from pngx_sdk._backend._custom_field import CustomField
+from pngx_sdk._backend._entry_kind import EntryKind
 from pngx_sdk._backend._master_data_entry import MasterDataEntry
 
 
@@ -13,8 +14,8 @@ class MasterDataPort(Protocol):
     The server leaves out an entry the token may not read.
     """
 
-    async def correspondents(self) -> Sequence[MasterDataEntry]:
-        """Return the correspondents."""
+    async def entries(self, kind: EntryKind) -> Sequence[MasterDataEntry]:
+        """Return the tags, the correspondents or the document types."""
         ...
 
     async def custom_fields(self) -> Sequence[CustomField]:

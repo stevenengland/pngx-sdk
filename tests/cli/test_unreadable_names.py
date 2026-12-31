@@ -7,7 +7,7 @@ import pytest
 from tests.backend._canned_answers import (
     CORRESPONDENTS,
     DOCUMENTS,
-    correspondent,
+    entry,
     document,
     listing,
 )
@@ -20,7 +20,7 @@ Pngx = Callable[..., FinishedRun]
 @pytest.fixture(
     autouse=True,
     params=[
-        (200, listing(correspondent(7, "Example Ltd"))),
+        (200, listing(entry(7, "Example Ltd"))),
         (403, {"detail": "No permission."}),
     ],
     ids=["entry-of-another-user", "no-permission-for-the-kind"],

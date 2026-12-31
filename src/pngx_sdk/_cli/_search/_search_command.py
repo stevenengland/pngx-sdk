@@ -47,10 +47,10 @@ async def _search(
     async with open_backend(connection) as backend:
         catalogue = Catalogue(backend.master_data, report.warn)
         # An unknown field ends the run before the search.
-        columns = await catalogue.custom_fields(dict.fromkeys(field_names))
+        columns = await catalogue.custom_fields.by_name(dict.fromkeys(field_names))
         page = await backend.documents.search(query)
         referenced = [document.correspondent for document in page.documents]
-        correspondents = await catalogue.correspondents(filter(None, referenced))
+        correspondents = await catalogue.correspondents.by_id(filter(None, referenced))
     return SearchResult(page, columns, correspondents)
 
 

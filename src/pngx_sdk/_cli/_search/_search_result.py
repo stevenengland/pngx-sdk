@@ -1,6 +1,5 @@
 """What ``search`` found."""
 
-import json
 from collections.abc import Mapping, Sequence
 from dataclasses import asdict, dataclass
 
@@ -9,6 +8,8 @@ from pngx_sdk._backend._document_page import DocumentPage
 from pngx_sdk._backend._field_value import FieldValue
 from pngx_sdk._backend._found_document import FoundDocument
 from pngx_sdk._backend._master_data_entry import MasterDataEntry
+from pngx_sdk._cli._master_data._label import label_of
+from pngx_sdk._cli._output._field_cell import field_cell
 from pngx_sdk._cli._output._table import format_table
 
 
@@ -79,13 +80,13 @@ class SearchResult:
             document.created.isoformat(),
             self._correspondent_name(document.correspondent),
             document.title,
-            *map(_cell, self._shown_fields(document).values()),
+            *map(field_cell, self._shown_fields(document).values()),
         )
 
     def _correspondent_name(self, correspondent: int | None) -> str:
         if correspondent is None:
             return ""
-        return self.correspondents[correspondent].name or f"id:{correspondent}"
+        return label_of(self.correspondents[correspondent])
 
     def _position(self) -> str:
         shown = len(self.page.documents)
@@ -95,9 +96,3 @@ class SearchResult:
         if shown < self.page.total:
             return f"{position}, last page"
         return position
-
-
-def _cell(shown: FieldValue) -> str:
-    if shown is None:
-        return ""
-    return shown if isinstance(shown, str) else json.dumps(shown)

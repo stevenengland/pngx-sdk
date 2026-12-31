@@ -8,6 +8,7 @@ import pytest
 from pngx_sdk._backend._backend_error import BackendError
 from pngx_sdk._backend._connection import Connection
 from pngx_sdk._backend._custom_field import CustomField
+from pngx_sdk._backend._entry_kind import EntryKind
 from pngx_sdk._backend._error_kind import ErrorKind
 from pngx_sdk._backend._master_data_entry import MasterDataEntry
 from pngx_sdk._backend._port import Backend
@@ -15,8 +16,10 @@ from pngx_sdk._backends._factory import open_backend
 from tests.backend._canned_answers import (
     CORRESPONDENTS,
     CUSTOM_FIELDS,
-    correspondent,
+    DOCUMENT_TYPES,
+    TAGS,
     custom_field,
+    entry,
     listing,
 )
 from tests.backend._stub_server import StubPaperless, serve
@@ -28,7 +31,15 @@ Read = Callable[[Backend], Awaitable[Sequence[MasterDataEntry]]]
 _EVERY_KIND = pytest.mark.parametrize(
     ("path", "read"),
     [
-        (CORRESPONDENTS, lambda backend: backend.master_data.correspondents()),
+        (TAGS, lambda backend: backend.master_data.entries(EntryKind.TAGS)),
+        (
+            DOCUMENT_TYPES,
+            lambda backend: backend.master_data.entries(EntryKind.DOCUMENT_TYPES),
+        ),
+        (
+            CORRESPONDENTS,
+            lambda backend: backend.master_data.entries(EntryKind.CORRESPONDENTS),
+        ),
         (CUSTOM_FIELDS, lambda backend: backend.master_data.custom_fields()),
     ],
 )
@@ -47,9 +58,11 @@ async def _entries(stub: StubPaperless, read: Read) -> Sequence[MasterDataEntry]
 
 @pytest.mark.asyncio
 async def test_returns_the_correspondents(paperless: StubPaperless) -> None:
-    paperless.answer(CORRESPONDENTS, listing(correspondent(12, "Stadtwerke")))
+    paperless.answer(CORRESPONDENTS, listing(entry(12, "Stadtwerke")))
 
-    found = await _entries(paperless, lambda each: each.master_data.correspondents())
+    found = await _entries(
+        paperless, lambda each: each.master_data.entries(EntryKind.CORRESPONDENTS)
+    )
 
     assert list(found) == [MasterDataEntry(12, "Stadtwerke")]
 

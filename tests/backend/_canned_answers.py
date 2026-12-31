@@ -5,6 +5,8 @@ from typing import Any
 DOCUMENTS = "/api/documents/"
 DOCUMENT = f"{DOCUMENTS}1423/"
 CORRESPONDENTS = "/api/correspondents/"
+DOCUMENT_TYPES = "/api/document_types/"
+TAGS = "/api/tags/"
 CUSTOM_FIELDS = "/api/custom_fields/"
 
 FULL_TEXT = "Dear tenant, this text must stay on the server."
@@ -60,8 +62,8 @@ def hit(highlights: str) -> dict[str, Any]:
     return {"score": 2.5, "highlights": highlights, "note_highlights": None, "rank": 1}
 
 
-def correspondent(entry_id: int, name: str) -> dict[str, Any]:
-    """A correspondent."""
+def entry(entry_id: int, name: str) -> dict[str, Any]:
+    """A tag, a correspondent or a document type."""
     return {"id": entry_id, "name": name, "slug": "ignored", "document_count": 1}
 
 

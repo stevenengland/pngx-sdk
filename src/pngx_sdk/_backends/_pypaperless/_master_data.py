@@ -1,19 +1,28 @@
 """The operations on master data, on top of ``pypaperless``."""
 
 from collections.abc import Sequence
+from types import MappingProxyType
 
 from pydantic import TypeAdapter
 from pypaperless.const import EndpointPath
 from pypaperless.transport import PaperlessTransport
 
 from pngx_sdk._backend._custom_field import CustomField
+from pngx_sdk._backend._entry_kind import EntryKind
 from pngx_sdk._backend._master_data_entry import MasterDataEntry
 from pngx_sdk._backends._pypaperless._custom_field_answer import CustomFieldAnswer
 from pngx_sdk._backends._pypaperless._answer_reader import fetch, read_answer
 from pngx_sdk._backends._pypaperless._page_answer import PageAnswer
 
 _PAGE_SIZE = 1000
-_CORRESPONDENTS = TypeAdapter(PageAnswer[MasterDataEntry])
+_PATH_BY_KIND = MappingProxyType(
+    {
+        EntryKind.TAGS: EndpointPath.TAGS,
+        EntryKind.CORRESPONDENTS: EndpointPath.CORRESPONDENTS,
+        EntryKind.DOCUMENT_TYPES: EndpointPath.DOCUMENT_TYPES,
+    }
+)
+_ENTRIES = TypeAdapter(PageAnswer[MasterDataEntry])
 _CUSTOM_FIELDS = TypeAdapter(PageAnswer[CustomFieldAnswer])
 
 
@@ -24,9 +33,9 @@ class PypaperlessMasterData:
         """Use a connection whose lifetime belongs to the caller."""
         self._transport = transport
 
-    async def correspondents(self) -> Sequence[MasterDataEntry]:
-        """Return the correspondents."""
-        return await self._all(EndpointPath.CORRESPONDENTS, _CORRESPONDENTS)
+    async def entries(self, kind: EntryKind) -> Sequence[MasterDataEntry]:
+        """Return the tags, the correspondents or the document types."""
+        return await self._all(_PATH_BY_KIND[kind], _ENTRIES)
 
     async def custom_fields(self) -> Sequence[CustomField]:
         """Return the definitions of the custom fields."""
