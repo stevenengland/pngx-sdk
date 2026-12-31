@@ -166,3 +166,17 @@ def test_a_tag_above_that_the_token_may_not_read_has_its_id_only(
 
     assert {"id": 2, "name": ""} in run.item["changes"][0]["after"]
     assert run.envelope["warnings"][0]["code"] == "unreadable_name"
+
+
+def test_an_unreadable_name_is_reported_once(
+    pngx: Pngx, paperless: StubPaperless
+) -> None:
+    """The names are looked up before the change and again after it."""
+    paperless.answer(TAGS, listing(entry(3, "Tax 2026", parent=2), entry(4, "Flat")))
+    paperless.on_change = lambda: _store(paperless, {7: [2, 3, 4]})
+
+    run = pngx("edit", "7", "--add-tag", "Tax 2026", "--apply", "--json")
+
+    assert run.exit_code == 0
+    codes = [warning["code"] for warning in run.envelope["warnings"]]
+    assert codes == ["unreadable_name"]
