@@ -169,10 +169,15 @@ It finds documents and shows one page of them. It changes nothing.
 
 | Flag | Meaning | Variable |
 |---|---|---|
-| `TEXT` | Words to find. Optional. | none |
+| `TEXT...` | Words to find. Optional. | none |
+| `--query QUERY` | Search in the query syntax of Paperless-ngx | none |
 | `--tag NAME` | Only documents with this tag. Can be repeated, and a document must have all of them. | none |
 | `--correspondent NAME` | Only documents of this correspondent | none |
 | `--document-type NAME` | Only documents of this type | none |
+| `--from DATE` | Only documents of this date or later, as `YYYY-MM-DD` | none |
+| `--to DATE` | Only documents of this date or earlier, as `YYYY-MM-DD` | none |
+| `--where CONDITION` | Only documents whose custom field fits, such as `"Amount>=100"`. Can be repeated, and all must match. | none |
+| `--empty NAME` | Only documents without a value in this custom field. Can be repeated. | none |
 | `--field NAME` | Show this custom field. Can be repeated. | none |
 | `--page N` | Number of the page, 1 by default | none |
 | `--page-size N` | Documents on a page, 20 by default | `PNGX_PAGE_SIZE` |
@@ -186,19 +191,31 @@ pngx search "heating" --field Reference --json
 pngx search --page 2 --page-size 50
 pngx search --tag "Tax 2026" --tag Flat
 pngx search "heating" --correspondent Stadtwerke --document-type Invoice --json
+pngx search heating 2026 --from 2026-01-01 --to 2026-12-31
+pngx search --where "Reference=R-0815" --where "Amount>=100" --field Amount
+pngx search --empty Reference
+pngx search --query 'invoice AND NOT tag:Paid'
 ```
 
 With TEXT it finds the documents whose title or recognised text holds every
 word. A part of a longer word counts. There are no operators, and no character
-has a special meaning.
+has a special meaning. Several words mean the same with and without quotes. A
+name after an option needs quotes when it has a space: `--tag "Tax 2026"`. Words
+that start with a hyphen come last, after `--`:
+
+```bash
+pngx search --tag Flat -- -20
+```
 
 The text does not search the name of the correspondent, the document type or the
 tags. A search for "Stadtwerke" gets the documents that name it in title or
 text. `--correspondent Stadtwerke` gets every document of that correspondent.
 
 A hit in the title comes before a hit in the text. Hits of the same kind have no
-meaningful order among themselves. Without TEXT the newest documents come
-first, by the date of the document. An empty TEXT is a usage error.
+meaningful order among themselves. With `--query` alone the server ranks by how
+well a document fits the query. Next to TEXT, `--query` only narrows and does not
+change the order. Without both the newest documents come first, by the date of the
+document. An empty TEXT or QUERY is a usage error.
 
 The table looks like this:
 
@@ -241,7 +258,7 @@ The item has these keys:
 | `correspondent` | `id` and `name`, or `null` |
 | `fields` | The requested custom fields by name. A field without a value is `null`. |
 | `url` | The page of the document in the web interface |
-| `snippet` | Plain text around the match, or `null`. Only with TEXT. |
+| `snippet` | Plain text around the match, or `null`. Only with TEXT or `--query`. |
 
 The server shows no excerpt for a hit in the title or inside a longer word.
 `snippet` is then `null`. The full text is never part of the output.
@@ -251,15 +268,112 @@ A select field shows its label.
 #### Filters
 
 `--tag`, `--correspondent` and `--document-type` take a name or an id. See
-[Names and ids](#names-and-ids). They combine with each other and with TEXT, and
-a document must meet all of them. They do not change the order.
+[Names and ids](#names-and-ids). They combine with each other, with the other
+filters and with TEXT, and a document must meet all of them. They do not change
+the order.
 
 A document has at most one correspondent and one document type. A second
-`--correspondent` or `--document-type` is therefore a usage error.
+`--correspondent` or `--document-type` is therefore a usage error. `--query`,
+`--from` and `--to` also count only once.
 
 Tags can be nested in Paperless-ngx. A document with a tag also gets the tags
 above it from the server. `--tag` with an upper tag therefore finds the
 documents of the tags below it too.
+
+#### Dates
+
+`--from` and `--to` are about the date of the document, which `created` shows.
+Both days are included, and one of them is enough. Another form of a date, or a
+`--from` later than `--to`, gives `invalid_value`.
+
+#### Conditions on custom fields
+
+`--where` takes the name or the id of a field, a sign and a value. Put it in
+quotes, because a shell takes `>` and `<` for itself. Spaces around the sign do not
+count.
+
+| Sign | Meaning | Types |
+|---|---|---|
+| `=` | Equal | all |
+| `~` | Contains | `string`, `longtext`, `url` |
+| `>=` | At least, for a date not before | `date`, `integer`, `float`, `monetary` |
+| `<=` | At most, for a date not after | `date`, `integer`, `float`, `monetary` |
+
+A value is written as for `--set-field` of `edit`, see
+[Values of custom fields](#values-of-custom-fields). An amount may stand without a
+currency here:
+
+```bash
+pngx edit 1423 --set-field "Amount=EUR99.90"
+pngx search --where "Amount>=EUR50" --field Amount
+pngx search --where "Amount>=50" --field Amount
+```
+
+`--set-field` needs the currency, because it stores the amount. In a condition,
+`EUR50` finds amounts in euros only. `50` is compared as a number, ignores the
+currency and finds amounts in every currency. A document without an amount never
+fits.
+
+The server misreads a negative amount that is stored without a currency, such as
+`-12.50`, so a condition can miss it. `--set-field` never stores this form.
+
+`=` compares a document link with the whole list, in the same order. `~` ignores
+upper and lower case. For letters such as `Ä` this depends on the database of the
+server, and so does the case of a text after `=`.
+
+The first sign ends the name. A field with a sign in its name is written with its
+id, as in `id:5=VALUE`. For a name that no field has, `error.candidates` shows the
+ids.
+
+A sign that does not fit the field, a wrong value and an unknown option give
+`invalid_value`. A condition without a sign is a usage error. The run asks for the
+custom fields first, and nothing is searched in these cases.
+
+#### Empty fields
+
+`--empty` finds the documents that do not have the field, that have it without a
+value, and that have an empty text in it. For a document link an empty list counts
+too. A `boolean` field that says no has a value.
+
+Paperless-ngx takes at most 20 comparisons in one search. `--where` and `--empty`
+need one each, with these exceptions:
+
+| Condition | Comparisons |
+|---|---|
+| `--empty` for `string`, `longtext` and `documentlink` | 2 |
+| `--empty` for `monetary` | 4 |
+| `--where` with an amount and a currency | 2 |
+| `--where` with an amount without a currency | 4 |
+
+More than 20 give `invalid_request`, and nothing is searched.
+
+#### Queries
+
+`--query` hands its text to the query search of Paperless-ngx unchanged. It finds
+whole words in title and text, and also in the names of the correspondent, the
+type and the tags. `rent*` finds words that start with "rent". `AND`, `OR` and
+`NOT` combine words. These names search in one place:
+
+```bash
+pngx search --query 'tag:Tax OR correspondent:Stadtwerke'
+pngx search --query 'added:[now-7d TO now]'
+pngx search --query 'heating NOT type:Invoice'
+```
+
+The second example lists what came in during the past week. A query of dates only
+gives every document the same rank, so its order means nothing. `pngx` does not
+look into a query and therefore does not sort such a list by date. When the order
+matters, fetch all pages and sort the items by `created`.
+
+What it finds depends on the language of the server, which its operator sets for
+the text recognition. On a German server "Rechnung" also finds "Rechnungen". On an
+English server it finds "Rechnung" only, and "invoice" also finds "invoices". The
+plain TEXT finds parts of words and behaves the same on every server.
+
+The server refuses a query with a wrong date or number, or with more than 4096
+characters. The run then gives `invalid_request`. It does not refuse an unknown
+name before the colon or a missing quote. It answers with an empty or a surprising
+list instead.
 
 #### Pages
 
@@ -280,8 +394,8 @@ same filters for every page.
 
 #### Names and ids
 
-A name after `--field`, `--tag`, `--correspondent` or `--document-type` is found
-in this order:
+A name after `--field`, `--tag`, `--correspondent`, `--document-type` or `--empty`,
+or in front of the sign in `--where`, is found in this order:
 
 1. The entry with exactly this name.
 2. The only entry with this name in another case.

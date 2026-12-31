@@ -82,8 +82,8 @@ Address and token come from the stored login, or from `PNGX_URL` and
 user sets up the token. All flags and settings are in the
 [reference](reference.md).
 
-`search` finds documents whose title or text holds every word. Without a text it
-lists the newest documents.
+`search` finds documents whose title or text holds every word. Several words
+need no quotes. Without a text it lists the newest documents.
 
 ```bash
 pngx search "heating advance" --json
@@ -91,6 +91,11 @@ pngx search "heating advance" --page 2 --json
 pngx search --field Reference --json
 pngx search --tag "Tax 2026" --tag Flat --json
 pngx search "heating" --correspondent Stadtwerke --document-type Invoice --json
+pngx search --where "Reference=R-0815" --json
+pngx search heating --from 2026-01-01 --to 2026-12-31 --where "Amount>=100" --json
+pngx search --empty Reference --field Reference --json
+pngx search --query 'invoice AND NOT tag:Paid' --json
+pngx search --query 'added:[now-7d TO now]' --json
 ```
 
 The second run fetches the next page. Use the number in `next_page`, and stop
@@ -100,6 +105,32 @@ custom field by its name or its id.
 `--tag`, `--correspondent` and `--document-type` narrow the search, each by a
 name or an id. A document must meet all of them and the text. Only `--tag` can
 be repeated. The document then has all of these tags.
+
+`--from` and `--to` take a date as `YYYY-MM-DD`, and both days count. They are
+about the date of the document.
+
+`--where` is about a custom field: its name or id, a sign and a value. `=` means
+equal and fits every field. `~` means contains and fits text, long text and web
+addresses. `>=` and `<=` fit dates, numbers and amounts. Always put the condition
+in quotes, because a shell takes `>` and `<` for itself. `--where` can be
+repeated, and all conditions must match.
+
+An amount with a currency, such as `"Amount>=EUR100"`, finds amounts in this
+currency only. Without one, `"Amount>=100"` ignores the currency and finds euros
+and dollars alike. Name the currency before you add amounts up, or add
+`--field Amount` and check it.
+
+`--empty` finds the documents without a value in a custom field. A yes or no field
+that says "no" has a value.
+
+`--query` uses the query search of the server. It knows `AND`, `OR`, `NOT` and
+names such as `tag:`, `correspondent:`, `type:`, `created:` and `added:`. It
+finds whole words, and other forms of them only in the language the server is
+set to. A German server finds "Rechnungen" for "Rechnung", an English one does
+not. The plain text finds parts of words on every server. Use it unless you need
+an operator. The last example lists what came in during the past week. A query
+of dates only has no meaningful order. The server answers a misspelled name in a
+query with an empty list, so check the query before you report "no documents".
 
 The text does not search the names of correspondents, types and tags. To find
 the documents from a sender, use `--correspondent`.

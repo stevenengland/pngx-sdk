@@ -1,10 +1,9 @@
 # CLI design
 
-> **`upload` and some filters of `search` do not exist yet.** This page is the
-> brief for the first version of the `pngx` commands. It also describes the
-> settings, output and errors that they already use. Planned commands and flags
-> appear without the program name, so that nobody mistakes them for something to
-> run.
+> **`upload` does not exist yet.** This page is the brief for the first version of
+> the `pngx` commands. It also describes the settings, output and errors that they
+> already use. Planned commands and flags appear without the program name, so that
+> nobody mistakes them for something to run.
 
 The command line serves two readers: a person in a terminal and an agent. Both
 work with the same commands and the same data.
@@ -33,8 +32,21 @@ fields. Filters can be combined.
 `pngx search` exists. It takes a text, shows one page at a time and adds custom
 fields as columns with `--field`. `--tag`, `--correspondent` and
 `--document-type` narrow it by a name or an id. A document must meet every
-filter and the text. `--tag` can be repeated. The filters by date and field
-value are planned.
+filter and the text. `--tag` can be repeated.
+
+`--from` and `--to` narrow by the date of the document. `--where` takes a condition
+on a custom field: a name, one of the signs `=`, `~`, `>=` and `<=`, and a value.
+`--empty` finds documents without a value in a field. "Or" and "not" between
+conditions do not exist, because `--query` covers them for text, tags and
+correspondents.
+
+`--query` hands its text to the query search of the server. That search has a
+syntax and finds whole words. It depends on the language of the server: in German
+"Rechnung" also finds "Rechnungen", in English it does not. The plain text finds
+parts of words on every server, so it stays the default. Next to a text, `--query`
+narrows and leaves the order to the text. Alone, it ranks. A query of dates only
+ranks nothing. The server could sort it by date, but `pngx` would have to guess from
+the query whether a word is in it, so it does not.
 
 The text finds documents whose title or recognised text holds every word. A part
 of a longer word counts. It does not search the names of correspondents, types
@@ -44,6 +56,21 @@ A name that fits no entry, or several, ends the run before the search. An empty
 list therefore means that no document the token may see matches. A filter by an
 upper tag also finds the documents of the tags below it, because the server gives
 a document the upper tags as well. This was checked against 3.6.3.
+
+These facts about conditions were checked against 3.6.3 too:
+
+- A comparison of amounts ignores the currency, also `=`. When a condition names a
+  currency, `--where` asks for the currency as well. Without one, amounts in every
+  currency fit.
+- An amount that holds an empty text counts as 0. `--where` leaves such documents
+  out, and `--empty` finds them.
+- "Not assigned", "no value" and "empty text" are three conditions. The server
+  cannot compare a `url` field with an empty text. `--empty` asks for an address
+  without a colon there.
+- The server can look for one document in a list of links, but it misses links that
+  came with an upload. So `~` does not take document links.
+- The server allows 20 comparisons in one search.
+- A wrong name in a query gives an empty list and no error.
 
 ### Read
 
