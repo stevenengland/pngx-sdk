@@ -163,6 +163,134 @@ The item has these keys:
 `stored_login` says that the value comes from the file of the stored login. The
 source is also named when that file is refused.
 
+### `search`
+
+It finds documents and shows one page of them. It changes nothing.
+
+| Flag | Meaning | Variable |
+|---|---|---|
+| `TEXT` | Words to find. Optional. | none |
+| `--field NAME` | Show this custom field. Can be repeated. | none |
+| `--page N` | Number of the page, 1 by default | none |
+| `--page-size N` | Documents on a page, 20 by default | `PNGX_PAGE_SIZE` |
+| `--url ADDRESS` | Address of the server | `PNGX_URL` |
+| `--timeout SECONDS` | Seconds to wait for the server | `PNGX_TIMEOUT` |
+| `--json` | Print one JSON object instead of text | none |
+
+```bash
+pngx search "heating advance"
+pngx search "heating" --field Reference --json
+pngx search --page 2 --page-size 50
+```
+
+With TEXT it finds the documents whose title or recognised text holds every
+word. A part of a longer word counts. There are no operators, and no character
+has a special meaning.
+
+It does not search the name of the correspondent, the document type or the
+tags. A search for "Stadtwerke" gets the documents that name it in title or
+text. It does not get every document of that correspondent. A filter for the
+correspondent is planned.
+
+A hit in the title comes before a hit in the text. Hits of the same kind have no
+meaningful order among themselves. Without TEXT the newest documents come
+first, by the date of the document. An empty TEXT is a usage error.
+
+The table looks like this:
+
+```text
+ID    Date        Correspondent  Title            Reference
+1423  2026-11-03  Stadtwerke     Heating advance  R-0815
+1398  2026-10-12  Example Ltd    Defect notice
+2 of 2 documents
+```
+
+With TEXT and `--json`:
+
+```json
+{
+  "ok": true,
+  "total": 1,
+  "next_page": null,
+  "items": [
+    {
+      "id": 1423,
+      "title": "Heating advance",
+      "created": "2026-11-03",
+      "correspondent": {"id": 12, "name": "Stadtwerke"},
+      "fields": {"Reference": "R-0815"},
+      "url": "https://paperless.example.com/documents/1423",
+      "snippet": "Your new heating advance starts in January."
+    }
+  ],
+  "warnings": []
+}
+```
+
+The item has these keys:
+
+| Key | Value |
+|---|---|
+| `id` | Id of the document |
+| `title` | Its title |
+| `created` | The date of the document, as `YYYY-MM-DD` |
+| `correspondent` | `id` and `name`, or `null` |
+| `fields` | The requested custom fields by name. A field without a value is `null`. |
+| `url` | The page of the document in the web interface |
+| `snippet` | Plain text around the match, or `null`. Only with TEXT. |
+
+The server shows no excerpt for a hit in the title or inside a longer word.
+`snippet` is then `null`. The full text is never part of the output.
+
+The name after `--field` has to match exactly. A select field shows its label.
+
+#### Pages
+
+`total` counts all matching documents. `next_page` is the number for `--page`,
+or `null` on the last page. One run requests one page. The line under the table
+says the same:
+
+```text
+20 of 41 documents, next page: --page 2
+```
+
+When documents change between two calls, one can appear twice and another one
+can be missed. For a complete list, use one page with a larger `--page-size`.
+Otherwise start again when `total` changes or an id appears twice.
+
+A page that does not exist gives `invalid_request`.
+
+#### Unknown names
+
+An unknown custom field gives `unknown_name`, and nothing is searched.
+`error.candidates` lists fields with `id` and `name`, closest first, at most 10.
+
+```json
+{
+  "ok": false,
+  "error": {
+    "code": "unknown_name",
+    "message": "None of the 2 custom fields has the name 'Referenze'.",
+    "retry": false,
+    "candidates": [
+      {"id": 1, "name": "Reference"},
+      {"id": 2, "name": "State"}
+    ]
+  },
+  "total": 0,
+  "next_page": null,
+  "items": [],
+  "warnings": []
+}
+```
+
+The token may not be allowed to read the name of a correspondent. The run then
+gives the warning `unreadable_name`. The item has the id and an empty name, and
+the table shows `id:12`.
+
+Control characters in titles, names and snippets are removed from the table and
+from stderr. JSON keeps them as escapes.
+
 ## Settings
 
 Each setting comes from the first place that has it:
@@ -180,10 +308,10 @@ when no flag, variable or `config.toml` names one. Its token counts when
 |---|---|---|---|
 | `url` | `PNGX_URL` | `--url` | none |
 | `timeout` | `PNGX_TIMEOUT` | `--timeout` | 30 seconds |
-| `page_size` | `PNGX_PAGE_SIZE` | none yet | 20 |
+| `page_size` | `PNGX_PAGE_SIZE` | `--page-size` | 20 |
 
 The timeout counts for each phase of a request: connecting, sending and
-receiving. No command shows a list yet, so `page_size` is only checked.
+receiving. `page_size` is the number of documents on a page of `search`.
 
 The token comes from `PNGX_TOKEN` or from the stored login. It has no flag and
 no place in `config.toml`. A file with a token key is refused.
@@ -233,8 +361,8 @@ With `--json` a run prints one JSON object on stdout.
 |---|---|
 | `ok` | `true` or `false` |
 | `error` | Only when `ok` is `false` |
-| `total` | Number of entries in `items` for `auth status` |
-| `next_page` | `null` for `auth status` |
+| `total` | For `search`, all matching documents. Otherwise the number of entries in `items`. |
+| `next_page` | For `search`, the next page or `null`. Otherwise `null`. |
 | `items` | The data |
 | `warnings` | A list of warnings, often empty |
 
@@ -308,3 +436,4 @@ never changes the exit code.
 | `unconfirmed_token` | The server answered without confirming the token |
 | `token_stays_valid` | The login was removed, but the token still works on the server |
 | `token_variable_set` | `PNGX_TOKEN` is set and wins over a stored login |
+| `unreadable_name` | The token may not read a name. The id stands for it. |

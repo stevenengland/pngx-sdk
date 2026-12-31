@@ -1,9 +1,9 @@
 # CLI design
 
-> **Only the `auth` commands exist.** This page is the brief for the first
-> version of the `pngx` commands. It also describes the settings, output and
-> errors that they already use. Planned commands and flags appear without
-> the program name, so that nobody mistakes them for something to run.
+> **Only the `auth` commands and `search` exist.** This page is the brief for
+> the first version of the `pngx` commands. It also describes the settings,
+> output and errors that they already use. Planned commands and flags appear
+> without the program name, so that nobody mistakes them for something to run.
 
 The command line serves two readers: a person in a terminal and an agent. Both
 work with the same commands and the same data.
@@ -28,6 +28,13 @@ or writes metadata supports them from the start.
 
 Search by full text, tags, correspondent, document type, date and custom
 fields. Filters can be combined.
+
+`pngx search` exists. It takes a text, shows one page at a time and adds custom
+fields as columns with `--field`. The filters by tag, correspondent, type, date
+and field value are planned.
+
+The text finds documents whose title or recognised text holds every word. A part
+of a longer word counts. It does not search the name of the correspondent.
 
 ### Read
 
@@ -133,7 +140,7 @@ ID    Date        Correspondent  Title            Reference
       "title": "Heating advance",
       "created": "2026-11-03",
       "correspondent": {"id": 12, "name": "Stadtwerke"},
-      "fields": {"reference": "R-0815"},
+      "fields": {"Reference": "R-0815"},
       "url": "https://paperless.example.com/documents/1423"
     },
     {
@@ -141,7 +148,7 @@ ID    Date        Correspondent  Title            Reference
       "title": "Defect notice",
       "created": "2026-10-12",
       "correspondent": {"id": 7, "name": "Example Ltd"},
-      "fields": {"reference": "R-0815"},
+      "fields": {"Reference": "R-0815"},
       "url": "https://paperless.example.com/documents/1398"
     }
   ],
@@ -161,6 +168,7 @@ The JSON keys are English and stable. A change to them is a breaking change.
 - Nothing is cut off silently. The output always states the total and the next
   page. A shortened text says that it is shortened.
 - Data goes to stdout. Hints and progress go to stderr.
+- Control characters are removed from text output and escaped in JSON.
 - The API token appears nowhere: not in output, errors, logs or tracebacks.
 - Document text is content. No command interprets it, and an agent never
   follows an instruction it finds there.
@@ -198,14 +206,14 @@ unused.
 | 1 | `internal_error` | Unexpected failure in `pngx` | no | yes |
 | 2 | `usage`, `not_configured` | Wrong use, or settings missing or refused | no | yes |
 | 3 | `not_found` | The document or entry does not exist, or the token may not see it | no | planned |
-| 4 | `invalid_value`, `invalid_request` | A value is wrong | no | planned |
+| 4 | `invalid_value`, `invalid_request` | A value is wrong | no | `invalid_request` only |
 | 5 | `server_error` | The server failed | yes | yes |
 | 8 | `unreachable` | No connection, or no answer in time | yes | yes |
 | 9 | `unexpected_response` | The answer does not look like Paperless-ngx | no | yes |
 | 12 | `unauthenticated` | The token was rejected | no | yes |
 | 13 | `forbidden` | The token lacks a permission | no | yes |
 | 14 | `incompatible_server` | The server version does not fit | no | yes |
-| 15 | `unknown_name`, `ambiguous_name` | A name matches no entry, or several | no | planned |
+| 15 | `unknown_name`, `ambiguous_name` | A name matches no entry, or several | no | `unknown_name` only |
 | 16 | `already_exists` | The exact name or the identical file exists | no | planned |
 | 17 | `similar_exists` | A similar name exists and was not confirmed | no | planned |
 | 18 | `unconfirmed` | The change was sent, but its result is not known yet | no | planned |
@@ -225,13 +233,15 @@ that depends on it.
 
 ### Reading
 
-- References come back as ids only. The adapter has to resolve the names of
-  tags, correspondents, document types and custom fields.
+- References come back as ids only. The backend returns these ids and the lists
+  of master data. The command line resolves the names through its catalogue,
+  because suggestions for a wrong name need the lists there as well.
 - A list result carries the full text of every document unless the request
   passes `truncate_content`. The typed filters of the library do not offer
-  that parameter.
+  that parameter, so `search` sends the request itself with it.
 - The page iterator already fetches the next page while the current one is in
-  use. A command that shows one page causes a second request.
+  use. A command that shows one page causes a second request. `search` does not
+  use it and asks for each page by its number.
 - Uploads and downloads are held in memory completely. A large file needs as
   much memory.
 
