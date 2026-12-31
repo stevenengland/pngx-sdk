@@ -23,6 +23,10 @@ internal. It may change without notice. No Python API is promised yet.
 | `_cli/_show/` | The `show` command, its options, its output and the excerpt of the recognised text. |
 | `_cli/_download/` | The `download` command, its options, the safe file name and the writing of the file. |
 | `_cli/_master_data/` | `Catalogue` holds one `EntryLookup` for each kind, from ids and from names to entries. `label_of` is an entry as text. |
+| `_cli/_master_data/_groups.py`, `_list_*.py`, `_create_*.py`, `_creation.py`, `_noun.py` | The groups `tags`, `correspondents`, `document-types` and `custom-fields` with their `list` and `create` commands. |
+| `_cli/_master_data/_name_lookup.py` | The one way from what a user wrote to an entry. |
+| `_cli/_master_data/_name_check.py`, `_similar_names.py` | Whether a new name may join the existing ones. |
+| `_cli/_changes/` | A changed item, its outcome, and the one renderer for the dry run and the real run. |
 | `_cli/_auth/` | The `auth` group: the `login`, `status` and `logout` commands, what `login` asks, and the one request to the server. |
 | `_cli/_settings/` | Flags, environment and `config.toml`, the settings directory, the stored login, and the binding of a token to its server. |
 | `_cli/_output/` | The run report, the table, the error object, the warning codes, the exit code table and the removal of control characters. |
@@ -35,6 +39,7 @@ internal. It may change without notice. No Python API is promised yet.
 | `_backend/_document_query.py`, `_document_page.py`, `_found_document.py`, `_field_value.py` | What a search asks for and what it returns. |
 | `_backend/_document.py`, `_document_file.py` | One document with everything that describes it, and its file. |
 | `_backend/_master_data_entry.py`, `_custom_field.py`, `_entry_kind.py` | An entry of the master data, a custom field with the labels of its options, and the kinds that are a plain name. |
+| `_backend/_new_entry.py`, `_new_custom_field.py`, `_custom_field_type.py` | What a new entry of the master data needs, and the types of a custom field. |
 | `_backend/_connection.py` | `Connection`: server address, API token and time limit. The token stays out of `repr`. |
 | `_backend/_server_info.py` | `ServerInfo`: the versions a server reports. |
 | `_backend/_backend_error.py` | `BackendError`, the one error a backend raises. |
@@ -44,6 +49,7 @@ internal. It may change without notice. No Python API is promised yet.
 | `_backends/_pypaperless/_adapter.py` | Opens the client and offers the ports. |
 | `_backends/_pypaperless/_documents.py`, `_master_data.py` | The operations of the two ports. |
 | `_backends/_pypaperless/_answer_reader.py`, `*_answer.py` | Send one request and check each answer against a dataclass. |
+| `_backends/_pypaperless/_change_request.py` | `send_change`, the one way to write. It says whether a failed change may have been made. |
 | `_backends/_pypaperless/_file_answer.py` | Takes the name and the bytes of a file out of an answer. |
 | `_backends/_pypaperless/_error_translation.py` | Turns a library error into a `BackendError`. |
 
@@ -97,8 +103,8 @@ ids. `download` asks for the file and writes it. The adapter reads the document
 before it asks for the file.
 
 A command with more than five parameters declares its options as one dataclass
-and registers it with `CommandWithOptions`. `search`, `show` and `download` do
-that.
+and registers it with `CommandWithOptions`. `search`, `show`, `download` and the
+commands of the master data do that.
 
 A command follows these steps:
 
@@ -124,12 +130,29 @@ object next to whatever the report already holds. A failure that no server
 answered is a `CliFailure`. `auth login` also raises `BackendError` with
 `unexpected_response`, because there the reason is an answer of the server.
 
+## Changes
+
+A command that changes the archive builds a `ChangeReport` before it checks
+anything. Every failure from then on says whether something was written. It then
+follows this order:
+
+1. It builds the planned item. A dry run shows it and ends here.
+2. It shows the item as `unconfirmed`.
+3. It sends the change.
+4. It shows the result.
+
+A run that stops between the second and the last step therefore never claims
+that nothing happened. Every write of the adapter goes through `send_change`. It
+marks a `BackendError` with `may_have_written`, and `failure_of` is the one place
+that turns it into `unconfirmed`.
+
 ## How the backend grows
 
 The protocol holds only what a command uses. Today that is `server_info`,
 `documents.search`, `documents.read`, `documents.download`,
-`master_data.entries` and `master_data.custom_fields`. Each new command adds
-one slice, in one change:
+`master_data.entries`, `master_data.custom_fields`, `master_data.create` and
+`master_data.create_custom_field`. Each new command adds one slice, in one
+change:
 
 1. The operation in the `Backend` protocol or in one of its ports, with its own
    input and result types in `_backend`.

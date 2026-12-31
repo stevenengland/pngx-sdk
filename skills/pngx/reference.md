@@ -242,7 +242,7 @@ The item has these keys:
 The server shows no excerpt for a hit in the title or inside a longer word.
 `snippet` is then `null`. The full text is never part of the output.
 
-The name after `--field` has to match exactly. A select field shows its label.
+A select field shows its label.
 
 #### Pages
 
@@ -260,17 +260,25 @@ Otherwise start again when `total` changes or an id appears twice.
 
 A page that does not exist gives `invalid_request`.
 
-#### Unknown names
+#### Names and ids
 
-An unknown custom field gives `unknown_name`, and nothing is searched.
-`error.candidates` lists fields with `id` and `name`, closest first, at most 10.
+A name after `--field` is found in this order:
+
+1. The entry with exactly this name.
+2. The only entry with this name in another case.
+3. Digits also find the entry with this id. `id:12` always means the id.
+
+When several entries fit, the run ends with `ambiguous_name` and lists them. An
+unknown custom field gives `unknown_name`. Nothing is searched in both cases.
+For an unknown name `error.candidates` lists fields with `id` and `name`,
+closest first, at most 10.
 
 ```json
 {
   "ok": false,
   "error": {
     "code": "unknown_name",
-    "message": "None of the 2 custom fields has the name 'Referenze'.",
+    "message": "None of the 2 custom fields has the name or id 'Referenze'.",
     "retry": false,
     "candidates": [
       {"id": 1, "name": "Reference"},
@@ -457,6 +465,125 @@ is in the trash, or when the token may not see it. The server does not tell
 these cases apart. When the token may not read documents at all, the code is
 `forbidden`.
 
+### `tags`, `correspondents`, `document-types`, `custom-fields`
+
+Each group has `list` and `create`. `list` changes nothing.
+
+```bash
+pngx tags list
+pngx correspondents list --json
+pngx custom-fields list
+```
+
+`list` shows every entry the token may read, on one page:
+
+```text
+ID  Name       Type    Options
+1   Reference  string
+2   State      select  Open, Paid
+2 custom fields
+```
+
+The JSON item has `id` and `name`. For a custom field it also has `type` and
+`options`, a list of labels that is empty for every type but `select`.
+
+| Flag of `list` | Meaning | Variable |
+|---|---|---|
+| `--url ADDRESS` | Address of the server | `PNGX_URL` |
+| `--timeout SECONDS` | Seconds to wait for the server | `PNGX_TIMEOUT` |
+| `--json` | Print one JSON object instead of text | none |
+
+`create` shows a new entry. Only `--apply` creates it.
+
+| Flag of `create` | Meaning | Variable |
+|---|---|---|
+| `NAME` | Name of the new entry, at most 128 characters | none |
+| `--type TYPE` | Only for `custom-fields`, and needed there | none |
+| `--option LABEL` | One choice of a `select` field. Can be repeated. | none |
+| `--apply` | Write the change. Without it, only show it. | none |
+| `--allow-similar` | Create it although a similar name exists | none |
+| `--url ADDRESS` | Address of the server | `PNGX_URL` |
+| `--timeout SECONDS` | Seconds to wait for the server | `PNGX_TIMEOUT` |
+| `--json` | Print one JSON object instead of text | none |
+
+TYPE is `string`, `longtext`, `url`, `date`, `boolean`, `integer`, `float`,
+`monetary`, `documentlink` or `select`. A `select` field needs at least one
+`--option`, and no other type takes one.
+
+```bash
+pngx tags create "Tax 2027"
+pngx tags create "Tax 2027" --apply --json
+pngx correspondents create "Stadtwerke GmbH" --allow-similar --apply
+pngx custom-fields create "Payment state" --type select --option Open --option Paid
+```
+
+The dry run and the real run print the same form:
+
+```text
+ID  Outcome  Field     Before  After
+31  created  name              Tax 2027
+31  created  matching          automatic
+```
+
+```json
+{
+  "ok": true,
+  "applied": true,
+  "total": 1,
+  "next_page": null,
+  "items": [
+    {
+      "id": 31,
+      "name": "Tax 2027",
+      "outcome": "created",
+      "changes": [
+        {"field": "name", "before": null, "after": "Tax 2027"},
+        {"field": "matching", "before": null, "after": "automatic"}
+      ]
+    }
+  ],
+  "warnings": []
+}
+```
+
+In a dry run `id` is `null`, `outcome` is `planned` and `applied` is `false`. A
+note on stderr says that nothing was written.
+
+A new tag, correspondent or document type is matched automatically, as in the
+web interface: the server learns from the documents that have the entry and then
+assigns it to new documents by itself. As long as no document has the entry,
+the server assigns it to none. Paperless-ngx starts to learn only once at least
+one entry is matched automatically. The rule can be changed in the web interface. A
+custom field has no such rule.
+
+A new tag, correspondent or document type belongs to the user of the token.
+Spaces around a name are dropped.
+
+#### Equal and similar names
+
+`create` first compares the name with all entries of the same kind. The dry run
+does so too and ends the same way.
+
+An equal name gives `already_exists`. `error.existing` holds `id` and `name`. No
+flag changes that.
+
+A similar name gives `similar_exists`. `error.candidates` lists the similar
+entries with `id` and `name`, closest first, at most 10. `--allow-similar` next
+to `--apply` creates the entry anyway. Two names are similar when one of these
+holds:
+
+- They are equal without regard to case, spaces, punctuation, umlaut spelling
+  such as `ä` and `ae`, and legal forms such as `GmbH`.
+- One holds the other as whole words, such as "Stadtwerke" and "Stadtwerke
+  Musterstadt".
+- They differ by a small typo. A word of 5 to 9 letters may have one wrong,
+  missing, extra or swapped letter, a longer word two. Names with different
+  digits do not count, so "Tax 2027" next to "Tax 2026" is fine.
+
+The comparison sees only what the token may read. An entry of another user can
+have the same name. A token that may not list the kind gets `forbidden`, and
+nothing is created.
+
 ## Settings
 
 Each setting comes from the first place that has it:
@@ -527,6 +654,7 @@ With `--json` a run prints one JSON object on stdout.
 |---|---|
 | `ok` | `true` or `false` |
 | `error` | Only when `ok` is `false` |
+| `applied` | Only for a command that changes the archive. `false` means that the run wrote nothing. `true` means that it wrote something or may have done so. |
 | `total` | For `search`, all matching documents. Otherwise the number of entries in `items`. |
 | `next_page` | For `search`, the next page or `null`. Otherwise `null`. |
 | `items` | The data |
@@ -558,14 +686,31 @@ otherwise.
 }
 ```
 
+### Changes
+
+An item of a command that changes something has `outcome` and `changes`. Each
+change has `field`, `before` and `after`.
+
+| Outcome | Meaning |
+|---|---|
+| `planned` | A dry run. Nothing was written. |
+| `created` | The entry exists now, and `id` names it |
+| `failed` | The server refused it or was not reached. Nothing was written. |
+| `unconfirmed` | The change was sent, and nobody knows what became of it |
+
+`unconfirmed` also stands in the output of a run that was stopped while the
+server was working. A usage error that is found before the command starts has
+no `applied`. Nothing was sent then.
+
 JSON holds real characters, such as umlauts. When stdout cannot show one of
 them, the whole object uses JSON escapes. Both forms parse to the same object.
 The table then shows a backslash escape.
 
 ## Errors and exit codes
 
-An `error` has `code`, `message` and `retry`. Decide by `code`. The message
-may change. Without `--json` the error goes to stderr as
+An `error` has `code`, `message` and `retry`. An error about a name also has
+`candidates` or `existing`, each with `id` and `name`. Decide by `code`. The
+message may change. Without `--json` the error goes to stderr as
 `Error (code): message`. An unknown command or option prints the usage line and
 the reason instead.
 

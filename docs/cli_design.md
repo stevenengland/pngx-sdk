@@ -1,10 +1,10 @@
 # CLI design
 
-> **Only the `auth` commands, `search`, `show` and `download` exist.** This page
-> is the brief for the first version of the `pngx` commands. It also describes
-> the settings, output and errors that they already use. Planned commands and
-> flags appear without the program name, so that nobody mistakes them for
-> something to run.
+> **Only the `auth` commands, `search`, `show`, `download` and the four groups
+> for master data exist.** This page is the brief for the first version of the
+> `pngx` commands. It also describes the settings, output and errors that they
+> already use. Planned commands and flags appear without the program name, so
+> that nobody mistakes them for something to run.
 
 The command line serves two readers: a person in a terminal and an agent. Both
 work with the same commands and the same data.
@@ -70,6 +70,13 @@ Change one document or many in one call. Every change starts as a dry run. See
 List and create tags, correspondents, document types and custom fields. Guard
 against near duplicates: when "Stadtwerke" exists, creating "Stadtwerke GmbH"
 shows the similar entry first and creates nothing without confirmation.
+
+`pngx tags`, `pngx correspondents`, `pngx document-types` and
+`pngx custom-fields` exist, each with `list` and `create`. Names are similar when
+they differ only in spelling, spacing or legal form, when one holds the other as
+whole words, or by a small typo. `--allow-similar` next to `--apply` creates the
+entry anyway. A new tag, correspondent or document type is matched
+automatically, as in the web interface.
 
 ## Settings
 
@@ -169,6 +176,9 @@ The JSON keys are English and stable. A change to them is a breaking change.
 
 - Names and ids appear together. The REST API often returns ids only. The
   command resolves them, which saves a second question and prevents mix-ups.
+- A name the user writes is looked up in one way. The exact name wins. A name in
+  another case counts when only one entry has it. Digits also find the entry
+  with this id, and `id:12` always means the id.
 - Output is short by default. A search never returns the full text, at most a
   snippet. The full text comes only from `show --text`, with an optional limit
   on its length.
@@ -186,8 +196,11 @@ The JSON keys are English and stable. A change to them is a breaking change.
 A command that changes something in the archive shows each planned change with
 the value before and after. It writes only with `--apply`. The dry run and the
 real run print the same format, so a reader can compare them. Its JSON object
-adds `applied`. `auth login` and `auth logout` change this machine only, so
-they have neither.
+adds `applied`. `false` means that the run wrote nothing. `true` means that it
+wrote something or may have done so. Each changed item has an outcome. The ones
+that exist today are `planned`, `created`, `failed` and `unconfirmed`.
+`auth login` and `auth logout` change this machine only, so they have no dry run
+and no `applied`.
 
 ### Errors
 
@@ -214,17 +227,17 @@ unused.
 | 1 | `internal_error` | Unexpected failure in `pngx` | no | yes |
 | 2 | `usage`, `not_configured` | Wrong use, or settings missing or refused | no | yes |
 | 3 | `not_found` | The document or entry does not exist, or the token may not see it | no | yes |
-| 4 | `invalid_value`, `invalid_request` | A value is wrong | no | `invalid_request` only |
+| 4 | `invalid_value`, `invalid_request` | A value is wrong | no | yes |
 | 5 | `server_error` | The server failed | yes | yes |
 | 8 | `unreachable` | No connection, or no answer in time | yes | yes |
 | 9 | `unexpected_response` | The answer does not look like Paperless-ngx | no | yes |
 | 12 | `unauthenticated` | The token was rejected | no | yes |
 | 13 | `forbidden` | The token lacks a permission | no | yes |
 | 14 | `incompatible_server` | The server version does not fit | no | yes |
-| 15 | `unknown_name`, `ambiguous_name` | A name matches no entry, or several | no | `unknown_name` only |
-| 16 | `already_exists` | The exact name or the identical file exists | no | planned |
-| 17 | `similar_exists` | A similar name exists and was not confirmed | no | planned |
-| 18 | `unconfirmed` | The change was sent, but its result is not known yet | no | planned |
+| 15 | `unknown_name`, `ambiguous_name` | A name matches no entry, or several | no | yes |
+| 16 | `already_exists` | The exact name or the identical file exists | no | yes |
+| 17 | `similar_exists` | A similar name exists and was not confirmed | no | yes |
+| 18 | `unconfirmed` | The change was sent, but its result is not known yet | no | yes |
 | 19 | `processing_failed` | The server could not process the file | no | planned |
 | 20 | `partial_failure` | Some documents were changed, others were not | no | planned |
 | 21 | `local_file` | A local file is missing, unreadable or in the way | no | yes |

@@ -26,6 +26,7 @@ labels in the German web interface may differ.
 | **Consumption** | Verarbeitung | What the server does with a new file: recognise, classify, archive. |
 | **Task** | Aufgabe | The server's record of a background job, such as one consumption. |
 | **Duplicate** | Dublette | A file whose content is already in the archive. |
+| **Matching** | Zuordnung | The rule by which the server assigns an entry to new documents. |
 | **API token** | API-Token | The secret that identifies a user to the REST API. |
 
 ## Project terms
@@ -47,3 +48,6 @@ labels in the German web interface may differ.
 | **Error kind** | The stable code that says why a backend operation failed. |
 | **Slice** | One command with everything it needs, from the backend operation to the output. |
 | **Dry run** | A run that shows the planned change and writes nothing. |
+| **Outcome** | What became of a change. |
+| **Unconfirmed** | A change that was sent without a clear answer. |
+| **Similar name** | A name that may mean an existing entry. |

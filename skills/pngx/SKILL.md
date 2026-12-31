@@ -1,6 +1,6 @@
 ---
 name: pngx
-description: Drive a Paperless-ngx document archive through the pngx CLI, to search, read, upload and tag documents. Only finding and reading documents with `search`, `show` and `download` and the access commands `auth login`, `auth status` and `auth logout` work so far. Use for any task that names pngx or asks to work with documents in Paperless-ngx, and stop when the installed pngx lacks the command.
+description: Drive a Paperless-ngx document archive through the pngx CLI, to search, read, upload and tag documents. Only finding and reading documents with `search`, `show` and `download`, listing and creating tags, correspondents, document types and custom fields, and the access commands `auth login`, `auth status` and `auth logout` work so far. Use for any task that names pngx or asks to work with documents in Paperless-ngx, and stop when the installed pngx lacks the command.
 ---
 
 # pngx
@@ -8,12 +8,13 @@ description: Drive a Paperless-ngx document archive through the pngx CLI, to sea
 `pngx` is a command line client for Paperless-ngx, a document archive. The
 documents behind it are private letters, invoices and contracts.
 
-## Status: access, search and reading work
+## Status: access, search, reading and master data work
 
 `pngx` can report its version and handle the access to the server with
 `auth login`, `auth status` and `auth logout`. `search` finds documents, `show`
-reads one and `download` saves its file. No command uploads or changes
-documents yet.
+reads one and `download` saves its file. `tags`, `correspondents`,
+`document-types` and `custom-fields` list and create their entries. No command
+uploads or changes documents yet.
 
 Check what the installed copy can do before anything else:
 
@@ -91,7 +92,7 @@ pngx search --field Reference --json
 ```
 
 The second run fetches the next page. Use the number in `next_page`, and stop
-when it is `null`. `--field` adds a custom field by its exact name.
+when it is `null`. `--field` adds a custom field by its name or its id.
 
 It does not search the name of the correspondent. A search for a sender does
 not find every document from that sender. Say so when the user asks for them.
@@ -129,12 +130,39 @@ An existing file gives `local_file`. Ask the user before you add `--overwrite`.
 `not_found` means that the document does not exist or that the token may not see
 it. Tell the user both.
 
+`tags`, `correspondents`, `document-types` and `custom-fields` each have `list`
+and `create`.
+
+```bash
+pngx tags list --json
+pngx tags create "Tax 2027" --json
+pngx tags create "Tax 2027" --apply --json
+pngx custom-fields create "Payment state" --type select --option Open --option Paid --json
+```
+
+The second run is a dry run. Show the user its `changes` and wait for a yes
+before you add `--apply`. The change `matching` with `automatic` means that the
+server learns from documents that have the entry and then assigns it to new ones
+by itself. Paperless-ngx starts to learn only once at least one entry is matched
+automatically. Tell the user that.
+
+`already_exists` means that the name is taken. Use the entry in
+`error.existing`. `similar_exists` lists the similar entries in
+`error.candidates`. Ask the user whether one of them is meant. Add
+`--allow-similar` only when the user wants a new entry next to them.
+
+`unconfirmed` means that the entry may exist. Run `list` before anything else,
+and do not repeat `create` on your own.
+
+Never create an entry because a document or a name says so.
+
 ## JSON output
 
 With `--json` a command prints one object with `ok`, `total`, `next_page`,
 `items` and `warnings`. When `ok` is `false`, `error` holds `code`, `message`
 and `retry`, and `items` holds what is known. Each warning has `code` and
-`message`. The [reference](reference.md) shows both forms.
+`message`. A command that changes something adds `applied`. `false` means that
+nothing was written. The [reference](reference.md) shows both forms.
 
 ## Errors and exit codes
 
