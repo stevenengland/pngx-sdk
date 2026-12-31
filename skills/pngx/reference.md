@@ -439,7 +439,8 @@ Only the last part of that name counts. Control characters are removed.
 Characters that Windows refuses become hyphens, on every system. The name never
 starts with a dot. A name that Windows reserves, such as `CON.pdf`, gets an
 underscore in front. A path in `--output` is used as it is. When it ends in `/`,
-it names a directory. `pngx` creates no directory.
+it names a directory. `pngx` creates no directory. An empty `--output` is a
+wrong use of the command.
 
 An existing file is left alone, and the run ends with `local_file`. With
 `--overwrite` the new file takes its place in one step and gets its access

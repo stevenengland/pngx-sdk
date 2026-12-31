@@ -9,6 +9,8 @@ import typer
 from pngx_sdk._backend._connection import Connection
 from pngx_sdk._backend._document_file import DocumentFile
 from pngx_sdk._backends._factory import open_backend
+from pngx_sdk._cli._cli_error_code import CliErrorCode
+from pngx_sdk._cli._cli_failure import CliFailure
 from pngx_sdk._cli._command_options import CommandWithOptions
 from pngx_sdk._cli._download._download_options import DownloadOptions
 from pngx_sdk._cli._download._file_name import safe_file_name
@@ -20,6 +22,8 @@ from pngx_sdk._cli._settings._load_settings import load_settings
 
 def download_document(ctx: typer.Context, options: DownloadOptions) -> None:
     """Save the file of a document: the archived version, else the original."""
+    if not options.output:
+        raise CliFailure(CliErrorCode.USAGE, "--output is empty.")
     report = report_of(ctx)
     settings = load_settings(options.setting_flags(), os.environ, report.warn)
     fetched = asyncio.run(_fetch(settings.connection(), options))

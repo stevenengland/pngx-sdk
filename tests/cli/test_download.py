@@ -156,6 +156,17 @@ def test_a_link_to_nothing_is_in_the_way_until_it_is_replaced(
     assert not (tmp_path / "elsewhere").exists()
 
 
+def test_an_empty_output_is_refused_before_any_request(
+    pngx: Pngx, paperless: StubPaperless, folder: pathlib.Path
+) -> None:
+    run = pngx("download", "1423", "--output", "", "--overwrite", "--json")
+
+    assert run.exit_code == 2
+    assert run.envelope["error"]["code"] == "usage"
+    assert paperless.requests == []
+    assert _saved(folder) == {}
+
+
 @pytest.mark.parametrize("output", ["missing/", "missing/advance.pdf", "note/x.pdf"])
 def test_a_target_that_cannot_be_written_exits_21(
     pngx: Pngx, folder: pathlib.Path, output: str
