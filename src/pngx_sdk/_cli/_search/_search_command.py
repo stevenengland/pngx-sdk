@@ -2,6 +2,7 @@
 
 import asyncio
 import os
+from collections.abc import Sequence
 
 import typer
 
@@ -27,7 +28,7 @@ def search_documents(ctx: typer.Context, options: SearchOptions) -> None:
     settings = load_settings(flags, os.environ, report.warn)
     connection = settings.connection()
     query = DocumentQuery(options.text, options.page, settings.page_size())
-    found = asyncio.run(_search(connection, query, report))
+    found = asyncio.run(_search(connection, query, options.fields or (), report))
     report.show(
         found.as_items(connection.url, with_snippet=options.text is not None),
         found.as_text(),
@@ -38,14 +39,19 @@ def search_documents(ctx: typer.Context, options: SearchOptions) -> None:
 
 
 async def _search(
-    connection: Connection, query: DocumentQuery, report: RunReport
+    connection: Connection,
+    query: DocumentQuery,
+    field_names: Sequence[str],
+    report: RunReport,
 ) -> SearchResult:
     async with open_backend(connection) as backend:
         catalogue = Catalogue(backend.master_data, report.warn)
+        # An unknown field ends the run before the search.
+        columns = await catalogue.custom_fields(dict.fromkeys(field_names))
         page = await backend.documents.search(query)
         referenced = [document.correspondent for document in page.documents]
         correspondents = await catalogue.correspondents(filter(None, referenced))
-    return SearchResult(page, correspondents)
+    return SearchResult(page, columns, correspondents)
 
 
 search_command = CommandWithOptions(search_documents, SearchOptions)

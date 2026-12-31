@@ -2,12 +2,14 @@
 
 import pathlib
 import traceback
+from collections.abc import Sequence
 from dataclasses import dataclass
 
 import typer
 
 from pngx_sdk._backend._backend_error import BackendError
 from pngx_sdk._backend._error_kind import ErrorKind
+from pngx_sdk._backend._master_data_entry import MasterDataEntry
 from pngx_sdk._cli._cli_error_code import CliErrorCode
 from pngx_sdk._cli._cli_failure import CliFailure
 
@@ -23,11 +25,14 @@ class Failure:
         message: Plain sentence for a person. It never quotes an exception
             that may hold the API token.
         retry: Whether the same command may succeed later without a change.
+        candidates: What a refused name could have meant, best guess first.
+            ``None`` for a failure that is not about a name.
     """
 
     code: ErrorKind | CliErrorCode
     message: str
     retry: bool = False
+    candidates: Sequence[MasterDataEntry] | None = None
 
 
 def failure_of(error: Exception) -> Failure:
@@ -44,7 +49,7 @@ def failure_of(error: Exception) -> Failure:
         case BackendError():
             return Failure(error.kind, str(error), retry=error.kind.retryable)
         case CliFailure():
-            return Failure(error.code, str(error))
+            return Failure(error.code, str(error), candidates=error.candidates)
         case typer.TyperException():
             return Failure(CliErrorCode.USAGE, error.format_message())
         case _:

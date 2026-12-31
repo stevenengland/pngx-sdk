@@ -7,11 +7,18 @@ import pytest
 
 from pngx_sdk._backend._backend_error import BackendError
 from pngx_sdk._backend._connection import Connection
+from pngx_sdk._backend._custom_field import CustomField
 from pngx_sdk._backend._error_kind import ErrorKind
 from pngx_sdk._backend._master_data_entry import MasterDataEntry
 from pngx_sdk._backend._port import Backend
 from pngx_sdk._backends._factory import open_backend
-from tests.backend._canned_answers import CORRESPONDENTS, correspondent, listing
+from tests.backend._canned_answers import (
+    CORRESPONDENTS,
+    CUSTOM_FIELDS,
+    correspondent,
+    custom_field,
+    listing,
+)
 from tests.backend._stub_server import StubPaperless, serve
 
 _TOKEN = "stub-credential"
@@ -22,6 +29,7 @@ _EVERY_KIND = pytest.mark.parametrize(
     ("path", "read"),
     [
         (CORRESPONDENTS, lambda backend: backend.master_data.correspondents()),
+        (CUSTOM_FIELDS, lambda backend: backend.master_data.custom_fields()),
     ],
 )
 
@@ -53,11 +61,11 @@ async def test_reads_every_page_by_its_number(
 ) -> None:
     with serve(StubPaperless()) as elsewhere:
         first = listing(
-            correspondent(1, "One"), count=2, next_link=f"{elsewhere.url}{path}"
+            custom_field(1, "One"), count=2, next_link=f"{elsewhere.url}{path}"
         )
         paperless.answer(path, first)
         paperless.answer(
-            path, listing(correspondent(2, "Two"), count=2), query={"page": "2"}
+            path, listing(custom_field(2, "Two"), count=2), query={"page": "2"}
         )
 
         found = await _entries(paperless, read)
@@ -95,3 +103,47 @@ async def test_a_failure_has_a_kind_and_shows_no_token(
 
     assert caught.value.kind is kind
     assert _TOKEN not in "".join(traceback.format_exception(caught.value))
+
+
+@pytest.mark.asyncio
+async def test_returns_the_custom_fields_with_their_options(
+    paperless: StubPaperless,
+) -> None:
+    paperless.answer(
+        CUSTOM_FIELDS,
+        listing(custom_field(1, "Reference"), custom_field(2, "State", a1="Open")),
+    )
+
+    found = await _entries(paperless, lambda each: each.master_data.custom_fields())
+
+    assert list(found) == [
+        CustomField(1, "Reference", {}),
+        CustomField(2, "State", {"a1": "Open"}),
+    ]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "leftover",
+    [
+        {"select_options": [None], "default_currency": None},
+        {"select_options": [{"label": None, "id": None}], "default_currency": None},
+        {"select_options": ["Open"]},
+        {"select_options": None},
+        {"default_currency": "EUR"},
+        {},
+    ],
+)
+async def test_a_leftover_option_does_not_spoil_the_list(
+    paperless: StubPaperless, leftover: dict[str, object]
+) -> None:
+    """The web interface leaves such options behind in fields of other kinds."""
+    field = {**custom_field(1, "Reference"), "extra_data": leftover}
+    paperless.answer(CUSTOM_FIELDS, listing(field, custom_field(2, "State", a1="Open")))
+
+    found = await _entries(paperless, lambda each: each.master_data.custom_fields())
+
+    assert list(found) == [
+        CustomField(1, "Reference", {}),
+        CustomField(2, "State", {"a1": "Open"}),
+    ]

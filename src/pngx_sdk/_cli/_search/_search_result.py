@@ -1,9 +1,12 @@
 """What ``search`` found."""
 
-from collections.abc import Mapping
+import json
+from collections.abc import Mapping, Sequence
 from dataclasses import asdict, dataclass
 
+from pngx_sdk._backend._custom_field import CustomField
 from pngx_sdk._backend._document_page import DocumentPage
+from pngx_sdk._backend._field_value import FieldValue
 from pngx_sdk._backend._found_document import FoundDocument
 from pngx_sdk._backend._master_data_entry import MasterDataEntry
 from pngx_sdk._cli._output._table import format_table
@@ -15,11 +18,13 @@ class SearchResult:
 
     Attributes:
         page: The documents as the backend returned them.
+        columns: The custom fields the user asked for.
         correspondents: The correspondents of the documents by id. A name the
             token may not read is empty.
     """
 
     page: DocumentPage
+    columns: Sequence[CustomField]
     correspondents: Mapping[int, MasterDataEntry]
 
     def as_items(self, url: str, *, with_snippet: bool) -> list[dict[str, object]]:
@@ -39,7 +44,10 @@ class SearchResult:
                 "title": document.title,
                 "created": document.created.isoformat(),
                 "correspondent": self._correspondent_item(document),
-                "fields": {},
+                "fields": {
+                    column.name: column.shown(document.fields.get(column.id))
+                    for column in self.columns
+                },
                 "url": f"{url}/documents/{document.id}",
                 **({"snippet": document.snippet} if with_snippet else {}),
             }
@@ -49,7 +57,7 @@ class SearchResult:
     def as_text(self) -> str:
         """Return the table and the line below it."""
         table = format_table(
-            ("ID", "Date", "Correspondent", "Title"),
+            ("ID", "Date", "Correspondent", "Title", *self._column_names()),
             [self._row(document) for document in self.page.documents],
         )
         return f"{table}\n{self._position()}"
@@ -59,12 +67,20 @@ class SearchResult:
             return None
         return asdict(self.correspondents[document.correspondent])
 
+    def _column_names(self) -> list[str]:
+        return [column.name for column in self.columns]
+
     def _row(self, document: FoundDocument) -> tuple[str, ...]:
+        cells = [
+            _cell(column.shown(document.fields.get(column.id)))
+            for column in self.columns
+        ]
         return (
             str(document.id),
             document.created.isoformat(),
             self._correspondent_name(document.correspondent),
             document.title,
+            *cells,
         )
 
     def _correspondent_name(self, correspondent: int | None) -> str:
@@ -80,3 +96,9 @@ class SearchResult:
         if shown < self.page.total:
             return f"{position}, last page"
         return position
+
+
+def _cell(shown: FieldValue) -> str:
+    if shown is None:
+        return ""
+    return shown if isinstance(shown, str) else json.dumps(shown)

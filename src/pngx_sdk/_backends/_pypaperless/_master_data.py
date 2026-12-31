@@ -6,12 +6,15 @@ from pydantic import TypeAdapter
 from pypaperless.const import EndpointPath
 from pypaperless.transport import PaperlessTransport
 
+from pngx_sdk._backend._custom_field import CustomField
 from pngx_sdk._backend._master_data_entry import MasterDataEntry
+from pngx_sdk._backends._pypaperless._custom_field_answer import CustomFieldAnswer
 from pngx_sdk._backends._pypaperless._answer_reader import read_answer, request_page
 from pngx_sdk._backends._pypaperless._page_answer import PageAnswer
 
 _PAGE_SIZE = 1000
 _CORRESPONDENTS = TypeAdapter(PageAnswer[MasterDataEntry])
+_CUSTOM_FIELDS = TypeAdapter(PageAnswer[CustomFieldAnswer])
 
 
 class PypaperlessMasterData:
@@ -24,6 +27,11 @@ class PypaperlessMasterData:
     async def correspondents(self) -> Sequence[MasterDataEntry]:
         """Return the correspondents."""
         return await self._all(EndpointPath.CORRESPONDENTS, _CORRESPONDENTS)
+
+    async def custom_fields(self) -> Sequence[CustomField]:
+        """Return the definitions of the custom fields."""
+        answers = await self._all(EndpointPath.CUSTOM_FIELDS, _CUSTOM_FIELDS)
+        return [answer.as_custom_field() for answer in answers]
 
     async def _all[Entry](
         self, path: str, shape: TypeAdapter[PageAnswer[Entry]]

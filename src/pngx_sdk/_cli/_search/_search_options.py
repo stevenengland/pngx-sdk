@@ -20,5 +20,12 @@ class SearchOptions(SharedOptions):
             show_default=False,
         ),
     ] = None
+    fields: Annotated[
+        list[str] | None,
+        typer.Option(
+            "--field",
+            help="Name of a custom field to show as a column. Can be repeated.",
+        ),
+    ] = None
     page: PageOption = 1
     page_size: PageSizeOption = None

@@ -67,12 +67,7 @@ class RunReport:
             The exit code of the run.
         """
         self._print_warnings()
-        error = {
-            "code": failure.code,
-            "message": failure.message,
-            "retry": failure.retry,
-        }
-        self._print_data({"ok": False, "error": error})
+        self._print_data({"ok": False, "error": _error_object(failure)})
         if not self.as_json:
             typer.echo(_sentence(failure), err=True)
         return EXIT_CODES[failure.code]
@@ -95,8 +90,24 @@ class RunReport:
             typer.echo(f"Warning: {warning['message']}", err=True)
 
 
+def _error_object(failure: Failure) -> dict[str, object]:
+    error: dict[str, object] = {
+        "code": failure.code,
+        "message": failure.message,
+        "retry": failure.retry,
+    }
+    if failure.candidates is not None:
+        error["candidates"] = [
+            {"id": entry.id, "name": entry.name} for entry in failure.candidates
+        ]
+    return error
+
+
 def _sentence(failure: Failure) -> str:
     hint = " Another try may help." if failure.retry else ""
+    if failure.candidates:
+        names = [f"{entry.name} ({entry.id})" for entry in failure.candidates]
+        hint = f" Candidates: {', '.join(names)}."
     return f"Error ({failure.code}): {failure.message}{hint}"
 
 
