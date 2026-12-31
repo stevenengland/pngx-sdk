@@ -104,4 +104,5 @@ def test_a_token_that_may_not_read_custom_fields_is_no_unknown_name(
     run = pngx("search", "--field", "Reference", "--json")
 
     assert run.exit_code == 13
+    assert "may not read the custom fields" in run.envelope["error"]["message"]
     assert "candidates" not in run.envelope["error"]
