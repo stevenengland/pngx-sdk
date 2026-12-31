@@ -7,6 +7,8 @@ class Outcome(StrEnum):
     """Stable names of the results of a change."""
 
     PLANNED = "planned"
+    UNCHANGED = "unchanged"
     CREATED = "created"
+    CHANGED = "changed"
     FAILED = "failed"
     UNCONFIRMED = "unconfirmed"

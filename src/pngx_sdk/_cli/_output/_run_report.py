@@ -11,6 +11,8 @@ from pngx_sdk._cli._output._failure import Failure
 from pngx_sdk._cli._output._printable import printable_json, printable_text
 from pngx_sdk._cli._output._warning_code import WarningCode
 
+_NOTHING_WRITTEN = "Nothing was written."
+
 
 class RunReport:
     """Collects data and warnings of a run and prints them once at its end.
@@ -22,12 +24,15 @@ class RunReport:
         as_json: The form of the whole run.
         applied: Whether the run changed the archive or may have changed it.
             ``None`` for a command that only reads.
+        dry_run: Whether the run only shows a change. It then says that nothing
+            was written, also when it ends with an error.
     """
 
     def __init__(self, *, as_json: bool) -> None:
         """Choose the form for the whole run."""
         self.as_json = as_json
         self.applied: bool | None = None
+        self.dry_run = False
         self._entries: Sequence[Mapping[str, object]] = ()
         self._text = ""
         self._total: int | None = None
@@ -57,13 +62,17 @@ class RunReport:
         self._next_page = next_page
 
     def warn(self, code: WarningCode, message: str) -> None:
-        """Add a warning. It goes to stderr and into the JSON object."""
-        self._warnings.append({"code": code, "message": message})
+        """Add a warning once. It goes to stderr and into the JSON object."""
+        warning = {"code": code, "message": message}
+        if warning not in self._warnings:
+            self._warnings.append(warning)
 
     def print_success(self) -> None:
         """Print the data of a run that succeeded."""
         self._print_warnings()
         self._print_data({"ok": True})
+        if self.dry_run:
+            typer.echo(f"{_NOTHING_WRITTEN} Add --apply to write.", err=True)
 
     def print_failure(self, failure: Failure) -> int:
         """Print the error next to whatever is already known.
@@ -78,6 +87,8 @@ class RunReport:
         self._print_data({"ok": False, "error": failure.as_item()})
         if not self.as_json:
             typer.echo(clean_text(_sentence(failure)), err=True)
+        if self.dry_run:
+            typer.echo(_NOTHING_WRITTEN, err=True)
         return EXIT_CODES[failure.code]
 
     def _print_data(self, outcome: Mapping[str, object]) -> None:

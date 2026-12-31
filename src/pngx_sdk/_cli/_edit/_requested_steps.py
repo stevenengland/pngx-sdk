@@ -1,0 +1,88 @@
+"""From the options of ``edit`` to the steps of the change."""
+
+from collections.abc import Collection, Sequence
+
+from pngx_sdk._backend._document_properties import DocumentProperties
+from pngx_sdk._cli._cli_error_code import CliErrorCode
+from pngx_sdk._cli._cli_failure import CliFailure
+from pngx_sdk._cli._date_input import parse_date
+from pngx_sdk._cli._edit._change_step import ChangeStep
+from pngx_sdk._cli._edit._edit_options import EditOptions
+from pngx_sdk._cli._edit._property_step import PropertyStep
+from pngx_sdk._cli._master_data._catalogue import Catalogue
+from pngx_sdk._cli._text_input import checked_text
+
+
+def properties_without_names(options: EditOptions) -> DocumentProperties:
+    """Check what can be checked before any request.
+
+    Args:
+        options: What the user asked for.
+
+    Returns:
+        The properties that need no lookup.
+
+    Raises:
+        CliFailure: When a value is wrong, options contradict each other or
+            there is nothing to change.
+    """
+    _refuse_contradiction(options)
+    properties = DocumentProperties()
+    if options.title is not None:
+        properties["title"] = checked_text(options.title, "--title")
+    if options.created is not None:
+        properties["created"] = parse_date(options.created, "--created")
+    if options.clear_correspondent:
+        properties["correspondent"] = None
+    if options.clear_document_type:
+        properties["document_type"] = None
+    return properties
+
+
+async def look_up_steps(
+    options: EditOptions, properties: DocumentProperties, catalogue: Catalogue
+) -> Sequence[ChangeStep]:
+    """Find the entries behind the names.
+
+    Args:
+        options: What the user asked for.
+        properties: What ``properties_without_names`` returned.
+        catalogue: Asked only for the kinds that occur.
+
+    Returns:
+        The steps in the order they are sent.
+
+    Raises:
+        CliFailure: When a name is wrong.
+    """
+    named = DocumentProperties(**properties)
+    for sender in await catalogue.correspondents.by_name(_given(options.correspondent)):
+        named["correspondent"] = sender.id
+    for kind in await catalogue.document_types.by_name(_given(options.document_type)):
+        named["document_type"] = kind.id
+    return [PropertyStep(named)] if named else []
+
+
+def _refuse_contradiction(options: EditOptions) -> None:
+    if options.correspondent is not None and options.clear_correspondent:
+        raise _usage("--correspondent and --clear-correspondent exclude each other.")
+    if options.document_type is not None and options.clear_document_type:
+        raise _usage("--document-type and --clear-document-type exclude each other.")
+    asked = (
+        options.title,
+        options.created,
+        options.correspondent,
+        options.document_type,
+        options.clear_correspondent or None,
+        options.clear_document_type or None,
+    )
+    if all(each is None for each in asked):
+        raise _usage("Nothing to change. Name at least one new value.")
+
+
+def _given(name: str | None) -> Collection[str]:
+    return () if name is None else (name,)
+
+
+def _usage(message: str) -> CliFailure:
+    return CliFailure(CliErrorCode.USAGE, message)

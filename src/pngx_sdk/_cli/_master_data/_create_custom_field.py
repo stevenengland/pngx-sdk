@@ -19,7 +19,7 @@ from pngx_sdk._cli._text_input import checked_text
 
 def create_custom_field(ctx: typer.Context, options: CreateFieldOptions) -> None:
     """Show the new custom field, and create it with ``--apply``."""
-    changes = ChangeReport(report_of(ctx))
+    changes = ChangeReport(report_of(ctx), dry_run=not options.apply)
     choices = _checked_choices(options)
     new = NewCustomField(checked_text(options.name, "NAME"), options.data_type, choices)
     details = [FieldChange("type", None, new.data_type)]

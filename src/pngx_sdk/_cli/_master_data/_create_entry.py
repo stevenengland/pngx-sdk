@@ -26,7 +26,7 @@ class CreateEntry:
 
     def run(self, ctx: typer.Context, options: CreateOptions) -> None:
         """Show the new entry, and create it with ``--apply``."""
-        changes = ChangeReport(report_of(ctx))
+        changes = ChangeReport(report_of(ctx), dry_run=not options.apply)
         new = NewEntry(checked_text(options.name, "NAME"), _ASSIGNED_AUTOMATICALLY)
         matching = "automatic" if new.automatic else "none"
         Creation(

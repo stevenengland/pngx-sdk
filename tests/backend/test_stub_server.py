@@ -23,6 +23,8 @@ def test_starting_looks_up_no_host_name() -> None:
         ("GET", "/api/tags/", "all"),
         ("GET", "/api/tags/?page=2&page_size=20", "second page"),
         ("POST", "/api/tags/", "created"),
+        ("PATCH", "/api/tags/", "changed"),
+        ("OPTIONS", "/api/tags/", "described"),
         ("GET", "/api/elsewhere/", {}),
     ],
 )
@@ -33,6 +35,8 @@ def test_answers_by_method_path_and_query(
     stub.answer("/api/tags/", "all")
     stub.answer("/api/tags/", "second page", query={"page": "2"})
     stub.answer("/api/tags/", "created", method="POST")
+    stub.answer("/api/tags/", "changed", method="PATCH")
+    stub.answer("/api/tags/", "described", method="OPTIONS")
 
     with serve(stub):
         with urlopen(Request(f"{stub.url}{target}", method=method)) as response:

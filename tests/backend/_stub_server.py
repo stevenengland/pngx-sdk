@@ -20,6 +20,7 @@ from tests.backend._stub_route import StubRoute
 _POLL_SECONDS = 0.01
 # As a status: read the request, then hang up without a word.
 NO_ANSWER = 0
+_CHANGES = ("POST", "PATCH")
 
 
 @dataclass
@@ -66,11 +67,11 @@ class StubPaperless:
         return [seen.query for seen in self.requests if seen.path == path]
 
     def changes_for(self, path: str) -> list[Any]:
-        """The JSON object of each change posted to ``path``, in order."""
+        """The JSON object of each change sent to ``path``, in order."""
         return [
             json.loads(seen.sent)
             for seen in self.requests
-            if (seen.method, seen.path) == ("POST", path)
+            if seen.method in _CHANGES and seen.path == path
         ]
 
     def respond_to(self, method: str, target: str, sent: bytes) -> StubRoute:
@@ -79,7 +80,7 @@ class StubPaperless:
         query = dict(parse_qsl(parts.query))
         seen = StubRoute(method, parts.path, query, sent=sent)
         self.requests.append(seen)
-        if method == "POST":
+        if method in _CHANGES:
             self.on_change()
         for route in self.routes:
             if route.matches(seen):
@@ -96,6 +97,12 @@ class _Handler(BaseHTTPRequestHandler):
         self._respond()
 
     def do_POST(self) -> None:
+        self._respond()
+
+    def do_PATCH(self) -> None:
+        self._respond()
+
+    def do_OPTIONS(self) -> None:
         self._respond()
 
     def _respond(self) -> None:

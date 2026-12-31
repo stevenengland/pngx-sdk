@@ -6,7 +6,6 @@ from http import HTTPStatus
 
 from pydantic import TypeAdapter
 from pypaperless.const import EndpointPath
-from pypaperless.transport import PaperlessTransport
 
 from pngx_sdk._backend._backend_error import BackendError
 from pngx_sdk._backend._document import Document
@@ -17,6 +16,9 @@ from pngx_sdk._backend._document_query import DocumentQuery
 from pngx_sdk._backend._error_kind import ErrorKind
 from pngx_sdk._backends._pypaperless._answer_reader import fetch, read_answer
 from pngx_sdk._backends._pypaperless._document_answer import DocumentAnswer
+from pngx_sdk._backends._pypaperless._editable_documents import (
+    EditableDocuments,
+)
 from pngx_sdk._backends._pypaperless._file_answer import read_file
 from pngx_sdk._backends._pypaperless._full_document_answer import FullDocumentAnswer
 from pngx_sdk._backends._pypaperless._page_answer import PageAnswer
@@ -32,12 +34,8 @@ _METADATA_KEYS = tuple(
 )
 
 
-class PypaperlessDocuments:
-    """Reads documents through the transport of an open client."""
-
-    def __init__(self, transport: PaperlessTransport) -> None:
-        """Use a connection whose lifetime belongs to the caller."""
-        self._transport = transport
+class PypaperlessDocuments(EditableDocuments):
+    """Finds, reads and changes documents."""
 
     async def search(self, query: DocumentQuery) -> DocumentPage:
         """Return one page of the matching documents."""

@@ -3,8 +3,6 @@
 from collections.abc import Awaitable, Sequence
 from dataclasses import replace
 
-import typer
-
 from pngx_sdk._backend._backend_error import BackendError
 from pngx_sdk._cli._changes._change_table import format_changes
 from pngx_sdk._cli._changes._changed_item import ChangedItem
@@ -18,14 +16,20 @@ class ChangeReport:
     ``applied`` is false as long as it is certain that the run wrote nothing.
     """
 
-    def __init__(self, report: RunReport) -> None:
+    def __init__(self, report: RunReport, *, dry_run: bool) -> None:
         """Start with no change, so that every failure from here on has ``applied``.
 
         A command builds it before it checks anything.
+
+        Args:
+            report: What the run prints.
+            dry_run: Whether the run only shows the change.
         """
         self._report = report
         self.warn = report.warn
+        self.print_success = report.print_success
         report.applied = False
+        report.dry_run = dry_run
 
     def show(self, changed: Sequence[ChangedItem], *, applied: bool) -> None:
         """Replace what the run prints.
@@ -59,9 +63,3 @@ class ChangeReport:
             raise
         created = replace(planned, id=entry_id, outcome=Outcome.CREATED)
         self.show([created], applied=True)
-
-    def print_success(self, *, dry_run: bool) -> None:
-        """Print the result, and say so when it was a dry run."""
-        self._report.print_success()
-        if dry_run:
-            typer.echo("Nothing was written. Add --apply to write.", err=True)

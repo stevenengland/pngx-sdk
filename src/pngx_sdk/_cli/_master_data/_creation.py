@@ -52,7 +52,7 @@ class Creation:
         """
         settings = load_settings(options.setting_flags(), os.environ, changes.warn)
         asyncio.run(self._run(settings.connection(), changes, options))
-        changes.print_success(dry_run=not options.apply)
+        changes.print_success()
 
     async def _run(
         self,

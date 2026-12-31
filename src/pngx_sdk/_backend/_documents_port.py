@@ -1,15 +1,18 @@
 """The operations on documents."""
 
+from collections.abc import Sequence
 from typing import Protocol
 
 from pngx_sdk._backend._document import Document
 from pngx_sdk._backend._document_file import DocumentFile
 from pngx_sdk._backend._document_page import DocumentPage
+from pngx_sdk._backend._document_properties import DocumentProperties
 from pngx_sdk._backend._document_query import DocumentQuery
+from pngx_sdk._backend._document_state import DocumentState
 
 
 class DocumentsPort(Protocol):
-    """Reads documents. References to master data stay ids."""
+    """Reads and changes documents. References to master data stay ids."""
 
     async def search(self, query: DocumentQuery) -> DocumentPage:
         """Return one page of the matching documents.
@@ -35,4 +38,15 @@ class DocumentsPort(Protocol):
         ``original`` it is always the original. A document that ``read`` does
         not find fails here in the same way.
         """
+        ...
+
+    async def states(self, ids: Sequence[int]) -> Sequence[DocumentState]:
+        """Return the changeable metadata of many documents, in any order.
+
+        An id that does not exist, or that the token may not see, is left out.
+        """
+        ...
+
+    async def update(self, document_id: int, properties: DocumentProperties) -> None:
+        """Set properties of one document and leave the others alone."""
         ...

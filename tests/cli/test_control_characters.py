@@ -111,6 +111,8 @@ def test_a_planned_name_and_its_candidates_are_clean_as_well(
     planned = pngx("correspondents", "create", f"{_HOSTILE}!", "--allow-similar")
 
     assert refused.exit_code == 17
-    assert refused.stderr.rstrip("\n").isprintable()
+    reason, note, end = refused.stderr.split("\n")
+    assert reason.isprintable()
+    assert (note, end) == ("Nothing was written.", "")
     assert f"{_CLEAN}!" in planned.stdout.splitlines()[1]
     assert all(line.isprintable() for line in planned.stdout.split("\n"))

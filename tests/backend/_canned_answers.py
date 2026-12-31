@@ -9,6 +9,7 @@ CUSTOM_FIELDS = "/api/custom_fields/"
 DOCUMENT_TYPES = "/api/document_types/"
 TAGS = "/api/tags/"
 DOCUMENT = f"{DOCUMENTS}1423/"
+BULK_EDIT = f"{DOCUMENTS}bulk_edit/"
 DOWNLOAD = f"{DOCUMENT}download/"
 
 FULL_TEXT = "Dear tenant, this text must stay on the server."
@@ -59,6 +60,29 @@ def full_document(**changes: Any) -> dict[str, Any]:
     }
 
 
+def editable(document_id: int, **changes: Any) -> dict[str, Any]:
+    """What a change needs to know of a document, and the right to change it."""
+    return {
+        "id": document_id,
+        "title": f"Letter {document_id}",
+        "created": "2026-11-03",
+        "correspondent": None,
+        "document_type": None,
+        "tags": [],
+        "custom_fields": [],
+        "user_can_change": True,
+        **changes,
+    }
+
+
+def description(*actions: str) -> dict[str, Any]:
+    """How the server describes a document to a token that may do ``actions``."""
+    offered: dict[str, Any] = (
+        {"actions": {action: {} for action in actions}} if actions else {}
+    )
+    return {"name": "Document", "renders": ["application/json"], **offered}
+
+
 def file_headers(name: str) -> dict[str, str]:
     """The headers of a file. Only the second name in them is complete."""
     ascii_name = name.encode("ascii", "ignore").decode("ascii")
@@ -77,9 +101,15 @@ def hit(highlights: str) -> dict[str, Any]:
     return {"score": 2.5, "highlights": highlights, "note_highlights": None, "rank": 1}
 
 
-def entry(entry_id: int, name: str) -> dict[str, Any]:
-    """A tag, a correspondent or a document type."""
-    return {"id": entry_id, "name": name, "slug": "ignored", "document_count": 1}
+def entry(entry_id: int, name: str, **more: Any) -> dict[str, Any]:
+    """A tag, a correspondent or a document type. A tag can have a ``parent``."""
+    return {
+        "id": entry_id,
+        "name": name,
+        "slug": "ignored",
+        "document_count": 1,
+        **more,
+    }
 
 
 def custom_field(
