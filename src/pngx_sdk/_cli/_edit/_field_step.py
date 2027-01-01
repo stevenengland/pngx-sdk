@@ -35,6 +35,20 @@ class FieldStep:
         lists = [stored for stored in self.assign.values() if isinstance(stored, list)]
         return frozenset[int]().union(*lists)
 
+    def unlinked_documents(self, state: DocumentState) -> frozenset[int]:
+        """The documents that lose their link back when a field is removed.
+
+        The server writes them and asks for no right to do so. A link that is
+        replaced or emptied leaves them as they are.
+        """
+        removed = [
+            state.fields.get(field_id)
+            for field_id in self.definitions
+            if field_id not in self.assign
+        ]
+        lists = [stored for stored in removed if isinstance(stored, list)]
+        return frozenset[int]().union(*lists)
+
     def applied_to(self, state: DocumentState) -> DocumentState:
         """Return the document with its new fields.
 

@@ -357,6 +357,8 @@ These facts were checked against Paperless-ngx 3.6.3:
   not the task, so it waits the full time and reports `unconfirmed`.
 - A document link is written on both sides. The linked document gets a link back.
 - When a bulk call replaces a document link, the old target keeps its link back.
+- When a bulk call removes a link field, it takes the link back off each target.
+  It asks for no right on the target, so `edit` does.
 
 ### Uploading
 

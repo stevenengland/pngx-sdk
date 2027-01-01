@@ -735,6 +735,12 @@ linked documents too. A document cannot link to itself. When
 `--set-field` replaces or empties the links, the document that was linked before
 keeps its link back. `--remove-field` removes both sides.
 
+So `--remove-field` on a link field needs the right to change every document that
+the field links to now. Without it, the run ends with exit 13 and changes nothing,
+in the dry run too. This also covers a linked document that the token cannot see,
+such as one in the trash. `--set-field NAME=` needs no such right. It empties the
+field, and `--remove-field` can take it off afterwards.
+
 #### Nested tags
 
 Paperless-ngx adds the tags above an added tag, and it removes the tags below a

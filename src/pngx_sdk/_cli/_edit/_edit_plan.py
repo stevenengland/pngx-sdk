@@ -27,8 +27,8 @@ async def plan_documents(
         is refused already.
 
     Raises:
-        BackendError: When a document is unknown, or one to link to may not be
-            changed.
+        BackendError: When a document is unknown, or one to link to or to take
+            a link from may not be changed.
         CliFailure: When a document to link to is wrong.
     """
     wanted = list(dict.fromkeys(ids))
@@ -41,19 +41,33 @@ async def plan_documents(
             f"These documents do not exist, or the token may not see them: "
             f"{_listed(unknown)}. Nothing was changed.",
         )
-    rights = await documents.may_change(list({*wanted, *linked}))
-    _check_links(linked, wanted, rights)
     edited = [EditedDocument(states[each], steps) for each in wanted]
+    unlinked = {each.before.id: _unlinked_by(each) for each in edited}
+    rights = await documents.may_change(
+        list(set(wanted).union(linked, *unlinked.values()))
+    )
+    _check_links(linked, wanted, rights)
     for each in edited:
         if not rights.get(each.before.id, False):
             each.refused = BackendError(
                 ErrorKind.FORBIDDEN, "The token may not change this document."
             )
+    _check_unlinked(edited, unlinked, rights)
     return edited
 
 
 def _linked_by(step: ChangeStep) -> Collection[int]:
     return step.linked_documents if isinstance(step, FieldStep) else ()
+
+
+def _unlinked_by(edited: EditedDocument) -> frozenset[int]:
+    return frozenset[int]().union(
+        *(
+            step.unlinked_documents(edited.before)
+            for step in edited.needed.values()
+            if isinstance(step, FieldStep)
+        )
+    )
 
 
 def _check_links(
@@ -74,6 +88,28 @@ def _check_links(
         raise BackendError(
             ErrorKind.FORBIDDEN,
             f"The token may not change these documents to link to: {_listed(fixed)}.",
+        )
+
+
+def _check_unlinked(
+    edited: Sequence[EditedDocument],
+    unlinked: Mapping[int, frozenset[int]],
+    rights: Mapping[int, bool],
+) -> None:
+    """Refuse a removal that writes a document the token may not change.
+
+    A document that is refused already takes no link away.
+    """
+    targets = frozenset[int]().union(
+        *(unlinked[each.before.id] for each in edited if not each.refused)
+    )
+    fixed = [each for each in sorted(targets) if not rights.get(each, False)]
+    if fixed:
+        raise BackendError(
+            ErrorKind.FORBIDDEN,
+            "Removing a link field changes the linked documents too. The token may "
+            f"not change these, or does not see them: {_listed(fixed)}. "
+            "--set-field NAME= empties the field and leaves them as they are.",
         )
 
 

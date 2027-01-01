@@ -373,3 +373,59 @@ def test_a_refused_request_stops_only_the_documents_in_it(
         "unconfirmed",
     ]
     assert len(_parameters(paperless)) == 2
+
+
+def _linking(document_id: int, *targets: int, **changes: Any) -> dict[str, Any]:
+    links = [{"field": 9, "value": list(targets)}]
+    return editable(document_id, custom_fields=links, **changes)
+
+
+@pytest.mark.parametrize("flags", [(), ("--apply",)])
+@pytest.mark.parametrize("target", [17, 99])
+def test_a_link_field_is_not_removed_when_a_linked_document_may_not_be_changed(
+    pngx: Pngx, paperless: StubPaperless, target: int, flags: tuple[str, ...]
+) -> None:
+    """The server takes the link off the other side and asks for no right.
+
+    Document 99 is one that the token does not see.
+    """
+    documents = listing(_linking(7, 15, target), editable(15), _FOREIGN)
+    paperless.answer(DOCUMENTS, documents)
+
+    run = pngx("edit", "7", "--remove-field", "Related", *flags, "--json")
+
+    assert run.exit_code == 13
+    assert run.envelope["error"]["code"] == "forbidden"
+    assert f": {target}." in run.envelope["error"]["message"]
+    assert run.envelope["applied"] is False
+    assert paperless.changes_for(BULK_EDIT) == []
+
+
+@pytest.mark.parametrize("given", ["Related=15", "Related="])
+def test_a_link_can_be_replaced_or_emptied_whatever_it_linked_to(
+    pngx: Pngx, paperless: StubPaperless, given: str
+) -> None:
+    """The old target keeps its link back, so nothing of it is written."""
+    paperless.answer(DOCUMENTS, listing(_linking(7, 17), editable(15), _FOREIGN))
+
+    run = pngx("edit", "7", "--set-field", given, "--apply", "--wait", "0", "--json")
+
+    assert run.exit_code == 18
+    assert len(paperless.changes_for(BULK_EDIT)) == 1
+
+
+def test_the_links_of_a_document_that_is_left_alone_do_not_count(
+    pngx: Pngx, paperless: StubPaperless
+) -> None:
+    documents = listing(
+        _linking(7, 15),
+        editable(15),
+        _linking(8, 17, user_can_change=False),
+        _FOREIGN,
+    )
+    paperless.answer(DOCUMENTS, documents)
+
+    run = pngx("edit", "7", "8", "--remove-field", "Related", "--json")
+
+    assert run.exit_code == 20
+    assert [item["outcome"] for item in run.envelope["items"]] == ["planned", "failed"]

@@ -197,3 +197,33 @@ def test_an_unknown_id_changes_nothing(
 
     assert (refused["exit_code"], refused["applied"]) == (3, False)
     assert run_json(paperless, "show", two)["items"][0]["title"] != "No"
+
+
+def test_a_link_to_a_document_that_may_only_be_read_is_not_taken_away(
+    paperless: Connection, custom_fields: None
+) -> None:
+    """The server itself would take the link off the other document."""
+    archive = Archive(paperless)
+    source, target = (
+        archive.upload(f"Linked note {word}\n", title=f"Linked {word}")
+        for word in ("source", "target")
+    )
+    user_id, colleague = archive.colleague(
+        "view_document", "change_document", "view_customfield"
+    )
+    archive.share(source, user_id, may_change=True)
+    archive.share(target, user_id, may_change=False)
+    link = f"Edit documentlink={target}"
+    run_json(paperless, "edit", str(source), "--set-field", link, "--apply")
+    change = ("edit", str(source), "--remove-field", "Edit documentlink")
+    empty = ("edit", str(source), "--set-field", "Edit documentlink=")
+
+    refused = [run_json(colleague, *change), run_json(colleague, *change, "--apply")]
+    emptied = run_json(colleague, *empty, "--apply")
+    removed = run_json(colleague, *change, "--apply")
+
+    assert [run["exit_code"] for run in refused] == [13, 13]
+    assert (emptied["exit_code"], removed["exit_code"]) == (0, 0)
+    assert run_json(paperless, "show", str(source))["items"][0]["fields"] == {}
+    other = run_json(paperless, "show", str(target))["items"][0]
+    assert other["fields"] == {"Edit documentlink": [source]}
