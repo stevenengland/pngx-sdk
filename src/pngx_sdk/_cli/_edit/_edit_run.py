@@ -1,18 +1,39 @@
 """Sending a change and finding out what became of it."""
 
+import time
 from collections.abc import Sequence
+from functools import partial
 
 import typer
 
 from pngx_sdk._backend._backend_error import BackendError
 from pngx_sdk._backend._documents_port import DocumentsPort
+from pngx_sdk._backend._error_kind import ErrorKind
 from pngx_sdk._cli._changes._wait import wait_until
 from pngx_sdk._cli._edit._change_step import ChangeStep
 from pngx_sdk._cli._edit._edited_document import EditedDocument
+from pngx_sdk._cli._edit._field_step import FieldStep
 from pngx_sdk._cli._master_data._noun import Noun
 
 type _Request = tuple[ChangeStep, list[EditedDocument]]
 """What is sent, and for which documents."""
+
+_NOT_SENT = (
+    "Not sent. The server did not show the link change of the request before "
+    "in time."
+)
+
+
+def _writes_links(step: ChangeStep) -> bool:
+    return isinstance(step, FieldStep) and step.changes_links
+
+
+def _give_up(requests: Sequence[_Request]) -> None:
+    """Send no more link changes, because the time is over."""
+    for step, group in requests:
+        if _writes_links(step):
+            for edited in group:
+                edited.stop(BackendError(ErrorKind.SERVER_ERROR, _NOT_SENT))
 
 
 class EditRun:
@@ -22,6 +43,10 @@ class EditRun:
     a step share a bulk call. A failure stops further requests for exactly the
     documents it is about: one document, all documents of a bulk call, or every
     document when no request can succeed any more.
+
+    A server with several workers can lose a link back when two calls write the
+    same document at once. So a call that changes a link field waits for the
+    one before it. All waiting of a run shares one limit.
     """
 
     def __init__(
@@ -40,6 +65,7 @@ class EditRun:
         self._documents = documents
         self._steps = steps
         self._edited = edited
+        self._seconds_left: float = 0
 
     async def run(self, limit_seconds: float) -> None:
         """Send everything, then read until the documents show it.
@@ -47,6 +73,7 @@ class EditRun:
         Args:
             limit_seconds: How long to wait until they do.
         """
+        self._seconds_left = limit_seconds
         requests = [
             request
             for place in range(len(self._steps))
@@ -56,10 +83,9 @@ class EditRun:
             return
         count = len({edited.before.id for _, group in requests for edited in group})
         typer.echo(f"Changing {Noun('documents').counted(count)}.", err=True)
-        while requests:
-            await self._send(*requests.pop(0))
+        await self._send_all(requests)
         typer.echo(f"Waiting for the server, {limit_seconds} s at most.", err=True)
-        await wait_until(self._is_everything_shown, limit_seconds)
+        await self._wait_for(self._edited)
 
     def _requests(self, place: int) -> Sequence[_Request]:
         """Return the requests of the step at this place."""
@@ -74,6 +100,16 @@ class EditRun:
             else:
                 requests.append((part, [edited]))
         return requests
+
+    async def _send_all(self, requests: list[_Request]) -> None:
+        linking: Sequence[EditedDocument] = ()
+        while requests:
+            step, group = requests.pop(0)
+            if _writes_links(step) and not all(edited.refused for edited in group):
+                if not await self._wait_for(linking):
+                    _give_up([(step, group), *requests])
+                linking = group
+            await self._send(step, group)
 
     async def _send(self, step: ChangeStep, group: Sequence[EditedDocument]) -> None:
         going_on = [edited for edited in group if not edited.refused]
@@ -101,8 +137,17 @@ class EditRun:
             for other in self._edited:
                 other.stop(BackendError(error.kind, str(error)))
 
-    async def _is_everything_shown(self) -> bool:
-        waiting = [edited for edited in self._edited if not edited.shows_what_was_sent]
+    async def _wait_for(self, documents: Sequence[EditedDocument]) -> bool:
+        """Read until the documents show what was sent for them, while time is left."""
+        started = time.monotonic()
+        await wait_until(
+            partial(self._are_shown, documents), max(self._seconds_left, 0)
+        )
+        self._seconds_left -= time.monotonic() - started
+        return all(edited.shows_what_was_sent for edited in documents)
+
+    async def _are_shown(self, documents: Sequence[EditedDocument]) -> bool:
+        waiting = [edited for edited in documents if not edited.shows_what_was_sent]
         try:
             states = await self._documents.states(
                 [edited.before.id for edited in waiting]

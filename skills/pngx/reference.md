@@ -766,6 +766,11 @@ follow, with one request for each document. Then `pngx` reads the documents agai
 until they show the change. A few hundred documents take less than a minute on a
 small server.
 
+When more than one of these requests changes a document link field, such a request
+waits until the server shows the one before. The server could otherwise lose a link
+back. This waiting counts towards `--wait`. When the time is over, the remaining
+ones are not sent, and their documents are `failed` with `server_error`.
+
 When the server answers a change with an error of its own, or not at all, the change
 may still have been made. `pngx` reads the document back. The error of a document
 that stays `unconfirmed` then starts with what the server did.

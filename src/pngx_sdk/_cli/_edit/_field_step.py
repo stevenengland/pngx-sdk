@@ -4,6 +4,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, replace
 
 from pngx_sdk._backend._custom_field import CustomField
+from pngx_sdk._backend._custom_field_type import CustomFieldType
 from pngx_sdk._backend._document_state import DocumentState
 from pngx_sdk._backend._documents_port import DocumentsPort
 from pngx_sdk._backend._field_value import FieldValue
@@ -28,6 +29,14 @@ class FieldStep:
     def in_bulk(self) -> bool:
         """One request takes all documents that need the same."""
         return True
+
+    @property
+    def changes_links(self) -> bool:
+        """Whether a link field is among them, which can write other documents."""
+        return any(
+            field.data_type == CustomFieldType.DOCUMENT_LINK
+            for field in self.definitions.values()
+        )
 
     @property
     def linked_documents(self) -> frozenset[int]:

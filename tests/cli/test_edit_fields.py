@@ -1,9 +1,11 @@
 """``edit``: custom fields, one value of each kind."""
 
+import asyncio
 from collections.abc import Callable
 from typing import Any
 
 import pytest
+from mockito import when
 
 from tests.backend._canned_answers import (
     BULK_EDIT,
@@ -429,3 +431,66 @@ def test_the_links_of_a_document_that_is_left_alone_do_not_count(
 
     assert run.exit_code == 20
     assert [item["outcome"] for item in run.envelope["items"]] == ["planned", "failed"]
+
+
+_LINK_AND_YEAR = ("--set-field", "Related=16", "--set-field", "Year=2027")
+_BOTH: list[dict[str, Any]] = [
+    {"field": 9, "value": [16]},
+    {"field": 6, "value": 2027},
+]
+
+
+def _store_apart(paperless: StubPaperless, *shown: int) -> None:
+    """Store 7 without a field, 8 with the year and 9 with the link.
+
+    The documents in ``shown`` have both.
+    """
+    stored = {7: [], 8: [_BOTH[1]], 9: [_BOTH[0]]}
+    documents = [
+        editable(each, custom_fields=_BOTH if each in shown else fields)
+        for each, fields in stored.items()
+    ]
+    paperless.answer(DOCUMENTS, listing(*documents, editable(16)))
+
+
+def test_a_second_call_with_a_link_waits_until_the_first_is_shown(
+    pngx: Pngx, paperless: StubPaperless
+) -> None:
+    """The server writes the link back, and two calls at once can lose one."""
+    _store_apart(paperless)
+    sent_at_each_pause: list[int] = []
+
+    async def show_what_was_sent(seconds: float) -> None:
+        sent_at_each_pause.append(len(paperless.changes_for(BULK_EDIT)))
+        _store_apart(
+            paperless, *((7, 9) if len(sent_at_each_pause) == 1 else (7, 8, 9))
+        )
+
+    when(asyncio).sleep(...).thenAnswer(show_what_was_sent)
+
+    run = pngx("edit", "7", "9", "8", *_LINK_AND_YEAR, "--apply", "--json")
+
+    assert run.exit_code == 0
+    assert [sent[0] for sent in _parameters(paperless)] == [[7], [9], [8]]
+    assert sent_at_each_pause == [2, 3]
+
+
+def test_a_call_with_a_link_is_not_sent_when_the_time_runs_out(
+    pngx: Pngx, paperless: StubPaperless
+) -> None:
+    _store_apart(paperless)
+    for each in (7, 8, 9):
+        paperless.answer(f"{DOCUMENTS}{each}/", {"id": each}, method="PATCH")
+    paperless.answer(f"{DOCUMENTS}7/", description("PUT"), method="OPTIONS")
+    flags = (*_LINK_AND_YEAR, "--title", "New", "--apply", "--wait", "0", "--json")
+
+    run = pngx("edit", "7", "9", "8", *flags)
+
+    assert run.exit_code == 20
+    assert [sent[0] for sent in _parameters(paperless)] == [[7], [9]]
+    assert paperless.changes_for(f"{DOCUMENTS}8/") == []
+    first, other, left = run.envelope["items"]
+    assert (first["outcome"], other["outcome"]) == ("unconfirmed", "unconfirmed")
+    assert (left["id"], left["outcome"], left["changes"]) == (8, "failed", [])
+    assert (left["error"]["code"], left["error"]["retry"]) == ("server_error", True)
+    assert left["error"]["message"].startswith("Not sent.")
