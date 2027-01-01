@@ -51,6 +51,7 @@ async def _upload(
     async with open_backend(connection) as backend:
         catalogue = Catalogue(backend.master_data, changes.warn)
         new = await look_up_document(options, known, catalogue)
+        await backend.uploads.check_rights()
         planned = await _planned(new, catalogue)
         changes.show([planned], applied=False)
         if options.apply:

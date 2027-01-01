@@ -8,6 +8,9 @@ from contextlib import contextmanager
 from dataclasses import dataclass, field
 from typing import BinaryIO
 
+from pngx_sdk._cli._cli_error_code import CliErrorCode
+from pngx_sdk._cli._cli_failure import CliFailure
+
 
 @dataclass(frozen=True, slots=True)
 class LocalFile:
@@ -26,7 +29,7 @@ class LocalFile:
 def copy_of(given: str) -> Iterator[LocalFile]:
     """Read a file once.
 
-    What is sent is then what was read first, even when the file changes in
+    What is sent is then what was checked, even when the file changes in
     between. The copy has no name that others could open, and it takes no memory.
 
     Args:
@@ -34,10 +37,29 @@ def copy_of(given: str) -> Iterator[LocalFile]:
 
     Yields:
         The copy, which is deleted at the end.
+
+    Raises:
+        CliFailure: When the file cannot be read or is empty.
     """
-    path = pathlib.Path(given)
     with tempfile.TemporaryFile() as raw:
-        with path.open("rb") as original:
-            shutil.copyfileobj(original, raw)
+        path = pathlib.Path(given)
+        try:
+            _copy(path, raw)
+        except OSError as error:
+            raise _unreadable(path, f"cannot be read: {error.strerror}") from None
+        if not raw.tell():
+            raise CliFailure(CliErrorCode.INVALID_VALUE, f"{path} is empty.")
         raw.seek(0)
         yield LocalFile(path.name, raw)
+
+
+def _copy(path: pathlib.Path, raw: BinaryIO) -> None:
+    # Opening a named pipe would wait for a writer.
+    if path.exists() and not path.is_file():
+        raise _unreadable(path, "is not a file")
+    with path.open("rb") as original:
+        shutil.copyfileobj(original, raw)
+
+
+def _unreadable(path: pathlib.Path, reason: str) -> CliFailure:
+    return CliFailure(CliErrorCode.LOCAL_FILE, f"{path} {reason}.")

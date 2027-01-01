@@ -22,6 +22,7 @@ from pngx_sdk._backends._pypaperless._change_request import (
 from pngx_sdk._backends._pypaperless._page_answer import PageAnswer
 from pngx_sdk._backends._pypaperless._task_answer import TaskAnswer
 from pngx_sdk._backends._pypaperless._upload_form import UploadForm
+from pngx_sdk._backends._pypaperless._upload_rights import require_upload_rights
 
 _ADDED = TypeAdapter(AddedDocumentAnswer)
 _ADDED_KEYS = ",".join(key.name for key in fields(AddedDocumentAnswer))
@@ -35,6 +36,10 @@ class PypaperlessUploads:
     def __init__(self, transport: PaperlessTransport) -> None:
         """Use a connection whose lifetime belongs to the caller."""
         self._transport = transport
+
+    async def check_rights(self) -> None:
+        """Fail when the token may not add documents or may not read tasks."""
+        await require_upload_rights(self._transport)
 
     async def send(self, new: NewDocument, raw: BinaryIO) -> str:
         """Send a file in small portions and return the id of its task."""

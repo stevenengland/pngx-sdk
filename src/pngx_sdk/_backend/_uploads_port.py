@@ -14,6 +14,13 @@ class UploadsPort(Protocol):
     not a document.
     """
 
+    async def check_rights(self) -> None:
+        """Fail when the token may not add documents or may not read tasks.
+
+        It writes nothing.
+        """
+        ...
+
     async def send(self, new: NewDocument, raw: BinaryIO) -> str:
         """Send a file in small portions and return the id of its task.
 

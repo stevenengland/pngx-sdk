@@ -220,12 +220,48 @@ async def test_a_new_document_comes_with_its_copies_and_without_its_text(
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize(
+    ("path", "method", "words"),
+    [(TASKS, "GET", "read tasks"), (UPLOAD, "POST", "add documents")],
+)
+async def test_a_missing_right_is_named_and_nothing_is_sent(
+    paperless: StubPaperless, path: str, method: str, words: str
+) -> None:
+    paperless.answer(TASKS, listing())
+    paperless.answer(path, {"detail": "No."}, method=method, status=403)
+
+    with pytest.raises(BackendError, match=words) as caught:
+        await _with_backend(paperless, lambda backend: backend.uploads.check_rights())
+
+    assert caught.value.kind is ErrorKind.FORBIDDEN
+    assert paperless.forms_for(UPLOAD) == []
+
+
+@pytest.mark.asyncio
+async def test_the_question_for_the_rights_carries_no_file_and_no_metadata(
+    paperless: StubPaperless,
+) -> None:
+    """A dry run asks it. The server refuses the request, so nothing is stored."""
+    paperless.answer(TASKS, listing())
+    paperless.answer(UPLOAD, {"document": ["No file."]}, method="POST", status=400)
+
+    await _with_backend(paperless, lambda backend: backend.uploads.check_rights())
+
+    asked = [seen for seen in paperless.requests if seen.path in {TASKS, UPLOAD}]
+    assert [(seen.method, seen.path, seen.query, seen.sent) for seen in asked] == [
+        ("GET", TASKS, {}, b""),
+        ("POST", UPLOAD, {}, b""),
+    ]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
     ("path", "ask"),
     [
+        (TASKS, lambda backend: backend.uploads.check_rights()),
         (TASKS, lambda backend: backend.uploads.task("a1b2")),
         (DOCUMENT, lambda backend: backend.uploads.added(1423)),
     ],
-    ids=["task", "added"],
+    ids=["rights", "task", "added"],
 )
 @pytest.mark.parametrize(
     ("status", "body", "kind"),
