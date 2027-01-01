@@ -48,6 +48,7 @@ internal. It may change without notice. No Python API is promised yet.
 | `_backend/_documents_port.py`, `_master_data_port.py`, `_uploads_port.py` | The operations on documents, on master data and for adding a file. |
 | `_backend/_document_query.py`, `_document_filters.py`, `_document_page.py`, `_found_document.py`, `_field_value.py` | What a search asks for and what it returns. |
 | `_backend/_field_condition.py`, `_field_comparison.py` | What the value of a custom field has to be. |
+| `_backend/_amount_currency.py` | Which currency an amount has, for the input and for the adapter. |
 | `_backend/_document.py`, `_document_file.py` | One document with everything that describes it, and its file. |
 | `_backend/_document_state.py`, `_document_properties.py` | What of a document can be changed, and new values for it. |
 | `_backend/_new_document.py`, `_upload_task.py`, `_task_state.py` | What the archive is told about a file, and what its task says. |

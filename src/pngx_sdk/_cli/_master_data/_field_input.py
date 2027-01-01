@@ -6,6 +6,7 @@ from collections.abc import Callable
 from types import MappingProxyType
 from urllib.parse import urlsplit
 
+from pngx_sdk._backend._amount_currency import currency_of
 from pngx_sdk._backend._custom_field import CustomField
 from pngx_sdk._backend._custom_field_type import CustomFieldType
 from pngx_sdk._backend._field_value import FieldValue
@@ -18,7 +19,7 @@ from pngx_sdk._cli._text_input import checked_text
 # Python refuses to read a number of thousands of digits, so both limit them.
 _INTEGER = re.compile("[+-]?[0-9]{1,10}")
 _NUMBER = re.compile(r"[+-]?[0-9]+(\.[0-9]+)?")
-_AMOUNT = re.compile(r"([A-Z]{3})?(-?)([0-9]{1,10})(?:\.([0-9]{1,2}))?")
+_AMOUNT = re.compile(r"(-?)([0-9]{1,10})(?:\.([0-9]{1,2}))?")
 _DOCUMENT_IDS = re.compile("[0-9]{1,10}( *, *[0-9]{1,10})*")
 _LARGEST_INTEGER = 2_147_483_647
 _LONGEST_LINK = 200
@@ -100,10 +101,11 @@ def _number(field: CustomField, text: str) -> float:
 
 def _amount(field: CustomField, text: str) -> str:
     """Read an amount, with or without a currency, as the web interface writes it."""
-    found = _AMOUNT.fullmatch(text)
+    currency = currency_of(text)
+    found = _AMOUNT.fullmatch(text.removeprefix(currency))
     if found is None:
         raise _refusal(field, "takes an amount such as EUR12.50")
-    currency, sign, whole, cents = found.groups(default="")
+    sign, whole, cents = found.groups(default="")
     return f"{currency}{sign}{whole}.{cents:0<2}"
 
 

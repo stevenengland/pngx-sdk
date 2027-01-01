@@ -3,6 +3,7 @@
 from collections.abc import Sequence
 from dataclasses import dataclass
 
+from pngx_sdk._backend._amount_currency import currency_of
 from pngx_sdk._backend._custom_field import CustomField
 from pngx_sdk._backend._custom_field_type import CustomFieldType
 from pngx_sdk._backend._field_value import FieldValue
@@ -56,7 +57,7 @@ def _name_and_text(given: str) -> tuple[str, str]:
 def _assignment(field: CustomField, text: str) -> FieldAssignment:
     stored = parse_field_value(field, text)
     is_amount = stored is not None and field.data_type == CustomFieldType.MONETARY
-    if is_amount and not text.strip()[0].isalpha():
+    if is_amount and not currency_of(str(stored)):
         raise CliFailure(
             CliErrorCode.INVALID_VALUE,
             f"The field {field.name!r} needs a currency, such as EUR{stored}.",
