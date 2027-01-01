@@ -21,7 +21,7 @@ _INTEGER = re.compile("[+-]?[0-9]{1,10}")
 _NUMBER = re.compile(r"[+-]?[0-9]+(\.[0-9]+)?")
 _AMOUNT = re.compile(r"(-?)([0-9]{1,10})(?:\.([0-9]{1,2}))?")
 _DOCUMENT_IDS = re.compile("[0-9]{1,10}( *, *[0-9]{1,10})*")
-_LARGEST_INTEGER = 2_147_483_647
+_SMALLEST_INTEGER, _LARGEST_INTEGER = -2_147_483_648, 2_147_483_647
 _LONGEST_LINK = 200
 _YES_OR_NO = MappingProxyType({"true": True, "yes": True, "false": False, "no": False})
 
@@ -87,8 +87,11 @@ def _boolean(field: CustomField, text: str) -> bool:
 
 def _integer(field: CustomField, text: str) -> int:
     number = int(text) if _INTEGER.fullmatch(text) else None
-    if number is None or not -_LARGEST_INTEGER <= number <= _LARGEST_INTEGER:
-        raise _refusal(field, f"takes a whole number up to {_LARGEST_INTEGER}")
+    if number is None or not _SMALLEST_INTEGER <= number <= _LARGEST_INTEGER:
+        raise _refusal(
+            field,
+            f"takes a whole number from {_SMALLEST_INTEGER} to {_LARGEST_INTEGER}",
+        )
     return number
 
 

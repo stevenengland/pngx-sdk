@@ -6,7 +6,14 @@ from collections.abc import Callable
 
 import pytest
 
-from tests.backend._canned_answers import DOCUMENTS, UPLOAD, added
+from tests.backend._canned_answers import (
+    CUSTOM_FIELDS,
+    DOCUMENTS,
+    UPLOAD,
+    added,
+    custom_field,
+    listing,
+)
 from tests.backend._stub_server import StubPaperless
 from tests.cli._finished_run import FinishedRun
 from tests.cli._upload_archive import NEW_DOCUMENT, take_uploads
@@ -158,6 +165,20 @@ def test_a_link_to_a_document_is_left_to_edit(
     assert refused.exit_code == 4
     assert "edit --set-field" in refused.envelope["error"]["message"]
     assert empty.exit_code == 0
+
+
+@pytest.mark.parametrize(
+    ("number", "exit_code"),
+    [(-2147483649, 4), (-2147483648, 0), (2147483647, 0), (2147483648, 4)],
+)
+def test_an_integer_field_takes_the_full_range_of_the_server(
+    pngx: Pngx, paperless: StubPaperless, bill: str, number: int, exit_code: int
+) -> None:
+    paperless.answer(CUSTOM_FIELDS, listing(custom_field(4, "Year", "integer")))
+
+    run = pngx("upload", bill, "--set-field", f"Year={number}", "--json")
+
+    assert run.exit_code == exit_code
 
 
 @pytest.mark.parametrize(

@@ -717,7 +717,7 @@ are dropped.
 | `url` | A full link, such as `https://example.com/page`, at most 200 characters |
 | `date` | `YYYY-MM-DD` |
 | `boolean` | `true` or `false`, also `yes` or `no` |
-| `integer` | A whole number |
+| `integer` | A whole number from -2147483648 to 2147483647 |
 | `float` | A number with a point, such as `12.5` |
 | `monetary` | A currency and an amount with a point, such as `EUR12.50` |
 | `documentlink` | Ids of documents, such as `12,15`. They replace the present ones. |

@@ -79,6 +79,8 @@ def _changes(field: str, **sides: object) -> list[dict[str, object]]:
         ("Done=true", "Done", 5, True, True),
         ("Done=No", "Done", 5, False, False),
         ("Year=2026", "Year", 6, 2026, 2026),
+        ("Year=-2147483648", "Year", 6, -2147483648, -2147483648),
+        ("Year=2147483647", "Year", 6, 2147483647, 2147483647),
         ("Rate=-1.50", "Rate", 7, -1.5, -1.5),
         ("Sum=EUR12.5", "Sum", 8, "EUR12.50", "EUR12.50"),
         ("Sum=EUR-1200", "Sum", 8, "EUR-1200.00", "EUR-1200.00"),
@@ -125,6 +127,7 @@ def test_a_value_is_shown_as_read_and_sent_as_the_server_stores_it(
         ("Done=maybe", "true or false"),
         ("Year=12.5", "whole number"),
         ("Year=2147483648", "whole number"),
+        ("Year=-2147483649", "whole number"),
         # Python itself refuses to read more than 4300 digits.
         (f"Year={'9' * 5000}", "whole number"),
         ("Rate=1,5", "point"),
