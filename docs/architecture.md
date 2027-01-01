@@ -26,7 +26,7 @@ internal. It may change without notice. No Python API is promised yet.
 | `_cli/_upload/` | The `upload` command. `LocalFile` is the copy that is checked and sent, `UploadRun` sends it or takes up a task, `FollowedTask` asks for the task, and `TaskReport` shows the result. |
 | `_cli/_download/` | The `download` command, its options, the safe file name and the writing of the file. |
 | `_cli/_master_data/` | `Catalogue` holds one `EntryLookup` for each kind, from ids and from names to entries. `label_of` is an entry as text. |
-| `_cli/_master_data/_groups.py`, `_list_*.py`, `_create_*.py`, `_creation.py`, `_noun.py` | The groups `tags`, `correspondents`, `document-types` and `custom-fields` with their `list` and `create` commands. |
+| `_cli/_master_data/_groups.py`, `_listing.py`, `_list_*.py`, `_create_*.py`, `_creation.py`, `_noun.py` | The groups `tags`, `correspondents`, `document-types` and `custom-fields` with their `list` and `create` commands. |
 | `_cli/_master_data/_name_lookup.py` | The one way from what a user wrote to an entry. |
 | `_cli/_master_data/_name_check.py`, `_similar_names.py` | Whether a new name may join the existing ones. |
 | `_cli/_master_data/_field_input.py`, `_field_assignment.py`, `_option_lookup.py` | From what a user wrote to the value of a custom field. |

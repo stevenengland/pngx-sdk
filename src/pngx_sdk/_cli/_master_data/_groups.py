@@ -8,8 +8,8 @@ from pngx_sdk._cli._master_data._create_custom_field import create_custom_field
 from pngx_sdk._cli._master_data._create_entry import CreateEntry
 from pngx_sdk._cli._master_data._create_field_options import CreateFieldOptions
 from pngx_sdk._cli._master_data._create_options import CreateOptions
-from pngx_sdk._cli._master_data._list_custom_fields import list_custom_fields
-from pngx_sdk._cli._master_data._list_entries import ListEntries
+from pngx_sdk._cli._master_data._list_custom_fields import CUSTOM_FIELD_LIST
+from pngx_sdk._cli._master_data._list_entries import list_of_entries
 from pngx_sdk._cli._master_data._noun import Noun
 from pngx_sdk._cli._options import SharedOptions
 
@@ -20,13 +20,13 @@ def add_master_data_groups(app: typer.Typer) -> None:
         _add_group(
             app,
             Noun(kind),
-            CommandWithOptions(ListEntries(kind).run, SharedOptions),
+            CommandWithOptions(list_of_entries(kind).run, SharedOptions),
             CommandWithOptions(CreateEntry(kind).run, CreateOptions),
         )
     _add_group(
         app,
         Noun("custom fields"),
-        CommandWithOptions(list_custom_fields, SharedOptions),
+        CommandWithOptions(CUSTOM_FIELD_LIST.run, SharedOptions),
         CommandWithOptions(create_custom_field, CreateFieldOptions),
     )
 
