@@ -96,12 +96,14 @@ def paperless(broker_network: Network) -> Iterator[Connection]:
 def other_paperless(broker_network: Network) -> Iterator[Connection]:
     """A second server, for what depends on settings.
 
-    Its language is German, and it refuses a file it already has.
+    Its language is German, it reads only the first two pages of a scan, and it
+    refuses a file it already has.
     """
     with _serving(
         broker_network,
         database=1,
         PAPERLESS_OCR_LANGUAGE="deu",
+        PAPERLESS_OCR_PAGES="2",
         PAPERLESS_CONSUMER_DELETE_DUPLICATES="true",
     ) as connection:
         yield connection
