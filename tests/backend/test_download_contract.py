@@ -84,6 +84,52 @@ async def test_a_file_that_breaks_off_is_no_file(paperless: StubPaperless) -> No
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize("status", [201, 202, 203, 204, 206])
+async def test_only_a_plain_200_carries_the_whole_file(
+    paperless: StubPaperless, status: int
+) -> None:
+    part = _FILE[:4]
+    headers = {
+        **file_headers("scan.pdf"),
+        "Content-Range": f"bytes 0-{len(part) - 1}/{len(_FILE)}",
+    }
+    paperless.answer(DOWNLOAD, part, status=status, headers=headers)
+
+    error = await _failure(paperless)
+
+    assert error.kind is ErrorKind.UNEXPECTED_RESPONSE
+
+
+@pytest.mark.asyncio
+async def test_a_file_whose_end_nothing_marks_is_no_file(
+    paperless: StubPaperless,
+) -> None:
+    """Without a length or chunks, a connection that breaks off looks complete."""
+    headers = {**file_headers("scan.pdf"), "Content-Length": ""}
+    paperless.answer(DOWNLOAD, _FILE[:4], headers=headers)
+
+    error = await _failure(paperless)
+
+    assert error.kind is ErrorKind.UNEXPECTED_RESPONSE
+
+
+@pytest.mark.asyncio
+async def test_a_file_in_chunks_is_complete(paperless: StubPaperless) -> None:
+    """A server that compresses the file sends no length."""
+    headers = {
+        **file_headers("scan.pdf"),
+        "Content-Length": "",
+        "Transfer-Encoding": "chunked",
+    }
+    chunks = b"%x\r\n%s\r\n0\r\n\r\n" % (len(_FILE), _FILE)
+    paperless.answer(DOWNLOAD, chunks, headers=headers)
+
+    fetched = await _download(paperless)
+
+    assert fetched == DocumentFile("scan.pdf", _FILE)
+
+
+@pytest.mark.asyncio
 @pytest.mark.parametrize("path", [DOCUMENT, DOWNLOAD])
 @pytest.mark.parametrize(
     ("status", "body", "kind"),

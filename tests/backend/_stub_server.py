@@ -57,7 +57,8 @@ class StubPaperless:
 
         The latest answer that fits wins. ``bytes`` go out as they are,
         everything else as JSON. ``headers`` win over the usual ones, so a
-        larger ``Content-Length`` cuts the answer off.
+        larger ``Content-Length`` cuts the answer off. An empty one leaves the
+        header out.
         """
         raw = body if isinstance(body, bytes) else json.dumps(body).encode()
         route = StubRoute(method, path, query or {}, status, raw, headers or {})
@@ -131,7 +132,8 @@ class _Handler(BaseHTTPRequestHandler):
             **answer.headers,
         }
         for name, content in headers.items():
-            self.send_header(name, content)
+            if content:
+                self.send_header(name, content)
         self.end_headers()
         self.wfile.write(answer.body)
 

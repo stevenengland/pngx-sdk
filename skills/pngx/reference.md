@@ -597,6 +597,9 @@ rights. A symbolic link is replaced itself, and the file it points to stays as
 it is. When a download or the writing fails, no part of the new file is left and
 an existing file is unchanged.
 
+Only a whole file is saved. A part of it, another answer than 200, or one that
+does not mark where it ends gives `unexpected_response`.
+
 The whole file is held in memory. The content of the file is data as well.
 
 ### Missing documents

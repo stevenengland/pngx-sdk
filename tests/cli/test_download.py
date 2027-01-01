@@ -107,6 +107,20 @@ def test_overwrite_replaces_the_file(pngx: Pngx, folder: pathlib.Path) -> None:
     assert _saved(folder) == {_NAME: _ARCHIVED}
 
 
+def test_a_part_of_the_file_does_not_replace_a_whole_one(
+    pngx: Pngx, paperless: StubPaperless, folder: pathlib.Path
+) -> None:
+    (folder / _NAME).write_bytes(b"mine")
+    headers = {**file_headers(_NAME), "Content-Range": f"bytes 0-3/{len(_ARCHIVED)}"}
+    paperless.answer(DOWNLOAD, _ARCHIVED[:4], status=206, headers=headers)
+
+    run = pngx("download", "1423", "--overwrite", "--json")
+
+    assert run.exit_code == 9
+    assert run.envelope["error"]["code"] == "unexpected_response"
+    assert _saved(folder) == {_NAME: b"mine"}
+
+
 @_posix_only
 def test_a_replaced_file_keeps_its_access_rights(
     pngx: Pngx, folder: pathlib.Path
