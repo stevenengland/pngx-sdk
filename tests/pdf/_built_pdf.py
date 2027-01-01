@@ -43,13 +43,27 @@ def pdf_with(*contents: bytes) -> bytes:
     """A PDF with one page for each content, an object such as ``stream`` gives."""
     places = range(4, 4 + 2 * len(contents), 2)
     kids = b" ".join(b"%d 0 R" % place for place in places)
-    pages = [_page(place + 1, fonts=b"/F1 3 0 R") for place in places]
+    pages = [_page(b"%d 0 R" % (place + 1), fonts=b"/F1 3 0 R") for place in places]
     return _written(
         [
             _CATALOG,
             b"<</Type/Pages/Kids[%s]/Count %d>>" % (kids, len(contents)),
             _FONT,
             *chain.from_iterable(zip(pages, contents, strict=True)),
+        ]
+    )
+
+
+def pdf_with_page_in_parts(*parts: bytes) -> bytes:
+    """A PDF with one page whose content is a list of streams."""
+    places = b" ".join(b"%d 0 R" % place for place in range(5, 5 + len(parts)))
+    return _written(
+        [
+            _CATALOG,
+            b"<</Type/Pages/Kids[3 0 R]/Count 1>>",
+            _page(b"[%s]" % places, fonts=b"/F1 4 0 R"),
+            _FONT,
+            *parts,
         ]
     )
 
@@ -67,7 +81,7 @@ def pdf_with_slow_fonts() -> bytes:
         [
             _CATALOG,
             b"<</Type/Pages/Kids[3 0 R]/Count 1>>",
-            _page(4, fonts),
+            _page(b"4 0 R", fonts),
             stream(b""),
             stream(table),
             b"<</Type/Font/Subtype/Type0/BaseFont/A/Encoding/Identity-H"
@@ -76,10 +90,10 @@ def pdf_with_slow_fonts() -> bytes:
     )
 
 
-def _page(content: int, fonts: bytes) -> bytes:
+def _page(contents: bytes, fonts: bytes) -> bytes:
     return (
-        b"<</Type/Page/Parent 2 0 R/MediaBox[0 0 612 792]/Contents %d 0 R"
-        b"/Resources<</Font<<%s>>>>>>" % (content, fonts)
+        b"<</Type/Page/Parent 2 0 R/MediaBox[0 0 612 792]/Contents %s"
+        b"/Resources<</Font<<%s>>>>>>" % (contents, fonts)
     )
 
 
