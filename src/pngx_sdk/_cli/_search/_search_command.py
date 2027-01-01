@@ -21,6 +21,7 @@ from pngx_sdk._cli._search._filter_lookup import (
 from pngx_sdk._cli._search._search_options import SearchOptions
 from pngx_sdk._cli._search._search_result import SearchResult
 from pngx_sdk._cli._settings._load_settings import load_settings
+from pngx_sdk._cli._text_input import refuse_undecodable
 
 
 def search_documents(ctx: typer.Context, options: SearchOptions) -> None:
@@ -28,6 +29,7 @@ def search_documents(ctx: typer.Context, options: SearchOptions) -> None:
     refuse_repeated(options)
     text = joined_words("TEXT", options.words)
     expression = joined_words("--query", options.queries)
+    refuse_undecodable("--where", *(options.conditions or ()))
     dates = date_filters(options)
     report = report_of(ctx)
     flags = {**options.setting_flags(), "page_size": options.page_size}

@@ -14,7 +14,7 @@ from pngx_sdk._cli._master_data._create_field_options import CreateFieldOptions
 from pngx_sdk._cli._master_data._creation import Creation
 from pngx_sdk._cli._master_data._noun import Noun
 from pngx_sdk._cli._output._run_report import report_of
-from pngx_sdk._cli._text_input import checked_text
+from pngx_sdk._cli._text_input import checked_text, refuse_undecodable
 
 
 def create_custom_field(ctx: typer.Context, options: CreateFieldOptions) -> None:
@@ -35,6 +35,7 @@ def create_custom_field(ctx: typer.Context, options: CreateFieldOptions) -> None
 
 
 def _checked_choices(options: CreateFieldOptions) -> Sequence[str]:
+    refuse_undecodable("--option", *(options.choices or ()))
     choices = [choice.strip() for choice in options.choices or ()]
     is_select = options.data_type is CustomFieldType.SELECT
     if is_select != bool(choices):

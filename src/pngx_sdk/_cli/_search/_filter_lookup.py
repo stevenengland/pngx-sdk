@@ -10,6 +10,7 @@ from pngx_sdk._cli._date_input import parse_date
 from pngx_sdk._cli._master_data._catalogue import Catalogue
 from pngx_sdk._cli._search._condition_input import look_up_conditions
 from pngx_sdk._cli._search._search_options import SearchOptions
+from pngx_sdk._cli._text_input import refuse_undecodable
 
 
 def refuse_repeated(options: SearchOptions) -> None:
@@ -51,6 +52,7 @@ def joined_words(name: str, given: Sequence[str] | None) -> str | None:
     """
     if not given:
         return None
+    refuse_undecodable(name, *given)
     if not all(map(str.strip, given)):
         raise _usage(f"{name} is empty.")
     return " ".join(given)

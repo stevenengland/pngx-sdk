@@ -149,6 +149,22 @@ async def test_a_change_that_was_never_sent_is_worth_a_retry(
 
 
 @pytest.mark.asyncio
+async def test_a_change_that_cannot_be_encoded_was_not_made(
+    paperless: StubPaperless,
+) -> None:
+    broken = NewEntry("M\udcfcller", automatic=True)
+
+    with pytest.raises(BackendError) as caught:
+        await _create(
+            paperless,
+            lambda backend: backend.master_data.create(EntryKind.TAGS, broken),
+        )
+
+    assert caught.value.may_have_written is False
+    assert paperless.changes_for(TAGS) == []
+
+
+@pytest.mark.asyncio
 async def test_a_select_field_is_sent_with_its_options(
     paperless: StubPaperless,
 ) -> None:

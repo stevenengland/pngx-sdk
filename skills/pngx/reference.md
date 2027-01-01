@@ -1194,6 +1194,9 @@ the reason instead.
 
 Exit code 0 means success.
 
+A text that `pngx` would send or look for has to be valid UTF-8. A title, a name,
+a value or a search word that is not gives `invalid_value` before any request.
+
 A file that `pngx` reads as a setting gives exit code 2 when it is refused. A
 file that `pngx` has to write or delete gives exit code 21 when that fails.
 

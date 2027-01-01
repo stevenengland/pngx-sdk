@@ -8,6 +8,7 @@ import typer
 from pngx_sdk._cli._cli_error_code import CliErrorCode
 from pngx_sdk._cli._cli_failure import CliFailure
 from pngx_sdk._cli._options import ApplyOption, SharedOptions, WaitOption
+from pngx_sdk._cli._text_input import refuse_undecodable
 
 
 @dataclass(frozen=True, slots=True)
@@ -65,7 +66,8 @@ class UploadOptions(SharedOptions):
         """Refuse a run without a file, and a followed task with one.
 
         Raises:
-            CliFailure: When the options do not fit together.
+            CliFailure: When the options do not fit together, or the task to
+                follow is no UTF-8.
         """
         about_a_file = (
             self.path,
@@ -79,6 +81,7 @@ class UploadOptions(SharedOptions):
         )
         if self.follow is None and not self.path:
             raise CliFailure(CliErrorCode.USAGE, "Name a FILE, or a task to --follow.")
+        refuse_undecodable("--follow", self.follow or "")
         if self.follow is not None and any(each is not None for each in about_a_file):
             raise CliFailure(
                 CliErrorCode.USAGE,

@@ -99,7 +99,8 @@ def _failure_of_change(error: Exception) -> BackendError:
 
 def _wrote_nothing(error: Exception) -> bool:
     match error:
-        case AuthError() | ForbiddenError():
+        # A text that cannot be encoded fails while the request is built.
+        case AuthError() | ForbiddenError() | UnicodeEncodeError():
             return True
         case httpx.HTTPStatusError():
             return error.response.status_code < HTTPStatus.INTERNAL_SERVER_ERROR

@@ -15,7 +15,7 @@ from pngx_sdk._cli._master_data._catalogue import Catalogue
 from pngx_sdk._cli._master_data._field_assignment import look_up_assignments
 from pngx_sdk._cli._master_data._repeated_entry import refuse_repeated_entry
 from pngx_sdk._cli._master_data._tag_tree import TagTree
-from pngx_sdk._cli._text_input import checked_text
+from pngx_sdk._cli._text_input import checked_text, refuse_undecodable
 
 
 def properties_without_names(options: EditOptions) -> DocumentProperties:
@@ -41,6 +41,7 @@ def properties_without_names(options: EditOptions) -> DocumentProperties:
         properties["correspondent"] = None
     if options.clear_document_type:
         properties["document_type"] = None
+    refuse_undecodable("--set-field", *(options.set_fields or ()))
     return properties
 
 
