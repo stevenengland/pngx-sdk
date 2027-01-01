@@ -1,7 +1,7 @@
 """Sending a change and finding out what became of it."""
 
 import time
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from functools import partial
 
 import typer
@@ -10,7 +10,7 @@ from pngx_sdk._backend._backend_error import BackendError
 from pngx_sdk._backend._documents_port import DocumentsPort
 from pngx_sdk._backend._error_kind import ErrorKind
 from pngx_sdk._cli._changes._wait import wait_until
-from pngx_sdk._cli._edit._change_step import ChangeStep
+from pngx_sdk._cli._edit._change_step import ChangeStep, is_settled
 from pngx_sdk._cli._edit._edited_document import EditedDocument
 from pngx_sdk._cli._edit._field_step import FieldStep
 from pngx_sdk._cli._master_data._noun import Noun
@@ -28,12 +28,13 @@ def _writes_links(step: ChangeStep) -> bool:
     return isinstance(step, FieldStep) and step.changes_links
 
 
-def _give_up(requests: Sequence[_Request]) -> None:
-    """Send no more link changes, because the time is over."""
-    for step, group in requests:
-        if _writes_links(step):
-            for edited in group:
-                edited.stop(BackendError(ErrorKind.SERVER_ERROR, _NOT_SENT))
+def _shows_step(step: ChangeStep, edited: EditedDocument) -> bool:
+    """Whether nothing of this one request is still to be seen."""
+    return step not in edited.sent or is_settled(step, edited.now)
+
+
+def _shows_all(edited: EditedDocument) -> bool:
+    return edited.shows_what_was_sent
 
 
 class EditRun:
@@ -45,8 +46,9 @@ class EditRun:
     document when no request can succeed any more.
 
     A server with several workers can lose a link back when two calls write the
-    same document at once. So a call that changes a link field waits for the
-    one before it. All waiting of a run shares one limit.
+    same document at once. So a call that changes a link field waits until its
+    documents show what the one before it changed. All waiting of a run shares
+    one limit.
     """
 
     def __init__(
@@ -85,7 +87,7 @@ class EditRun:
         typer.echo(f"Changing {Noun('documents').counted(count)}.", err=True)
         await self._send_all(requests)
         typer.echo(f"Waiting for the server, {limit_seconds} s at most.", err=True)
-        await self._wait_for(self._edited)
+        await self._wait_for(self._edited, _shows_all)
 
     def _requests(self, place: int) -> Sequence[_Request]:
         """Return the requests of the step at this place."""
@@ -102,14 +104,35 @@ class EditRun:
         return requests
 
     async def _send_all(self, requests: list[_Request]) -> None:
-        linking: Sequence[EditedDocument] = ()
+        linking: _Request | None = None
         while requests:
             step, group = requests.pop(0)
             if _writes_links(step) and not all(edited.refused for edited in group):
-                if not await self._wait_for(linking):
-                    _give_up([(step, group), *requests])
-                linking = group
+                if linking:
+                    await self._hold_back(linking, [(step, group), *requests])
+                linking = (step, group)
             await self._send(step, group)
+
+    async def _hold_back(self, earlier: _Request, requests: Sequence[_Request]) -> None:
+        """Wait until the earlier link change shows, else give up ``requests``.
+
+        Their link changes are not sent. Nothing at all is sent for any document
+        when no request can succeed any more.
+        """
+        step, documents = earlier
+        failure = await self._wait_for(documents, partial(_shows_step, step))
+        if failure is None:
+            return
+        stopped: Sequence[EditedDocument] = [
+            edited
+            for later, group in requests
+            if _writes_links(later)
+            for edited in group
+        ]
+        if failure.kind.concerns_every_request:
+            stopped = self._edited
+        for edited in stopped:
+            edited.stop(BackendError(failure.kind, str(failure)))
 
     async def _send(self, step: ChangeStep, group: Sequence[EditedDocument]) -> None:
         going_on = [edited for edited in group if not edited.refused]
@@ -137,24 +160,51 @@ class EditRun:
             for other in self._edited:
                 other.stop(BackendError(error.kind, str(error)))
 
-    async def _wait_for(self, documents: Sequence[EditedDocument]) -> bool:
-        """Read until the documents show what was sent for them, while time is left."""
+    async def _wait_for(
+        self,
+        documents: Sequence[EditedDocument],
+        shows: Callable[[EditedDocument], bool],
+    ) -> BackendError | None:
+        """Read until the documents show a change, while time is left.
+
+        Args:
+            documents: Those to read.
+            shows: Whether one of them shows it.
+
+        Returns:
+            Why they do not all show it: the error that ended the reading, or
+            that the time is over.
+        """
+        refusals: list[BackendError] = []
         started = time.monotonic()
         await wait_until(
-            partial(self._are_shown, documents), max(self._seconds_left, 0)
+            partial(self._are_shown, documents, shows, refusals),
+            max(self._seconds_left, 0),
         )
         self._seconds_left -= time.monotonic() - started
-        return all(edited.shows_what_was_sent for edited in documents)
+        if all(map(shows, documents)):
+            return None
+        if refusals:
+            return refusals[0]
+        return BackendError(ErrorKind.SERVER_ERROR, _NOT_SENT)
 
-    async def _are_shown(self, documents: Sequence[EditedDocument]) -> bool:
-        waiting = [edited for edited in documents if not edited.shows_what_was_sent]
+    async def _are_shown(
+        self,
+        documents: Sequence[EditedDocument],
+        shows: Callable[[EditedDocument], bool],
+        refusals: list[BackendError],
+    ) -> bool:
+        waiting = [edited for edited in documents if not shows(edited)]
         try:
             states = await self._documents.states(
                 [edited.before.id for edited in waiting]
             )
         except BackendError as error:
-            return not error.kind.retryable
+            if error.kind.retryable:
+                return False
+            refusals.append(error)
+            return True
         found = {state.id: state for state in states}
         for unsettled in waiting:
             unsettled.now = found.get(unsettled.before.id, unsettled.now)
-        return all(edited.shows_what_was_sent for edited in waiting)
+        return all(map(shows, waiting))
