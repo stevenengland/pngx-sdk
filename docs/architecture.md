@@ -202,7 +202,7 @@ FILE ──> copy_of() ──> names, rights, checksum ──> planned item ─�
                                                         │
                         ChangeReport.send(uploads.send()) ──> task id
                                                         │
-   --follow TASK ──> uploads.task() ──────────> UploadRun ──> wait_until(is_settled)
+   --follow TASK ──> unconfirmed item ────────> UploadRun ──> wait_until(is_settled)
                                                         │
                                    TaskReport ──> uploads.added() ──> created
                                               ──> failure_of_task() ──> exit code

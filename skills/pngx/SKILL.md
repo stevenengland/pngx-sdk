@@ -239,7 +239,8 @@ Never send a file twice on your own. Decide by `code`:
 - `processing_failed` means that the server could not process the file. Give the user
   the reason. When `applied` is `true`, the document may be stored all the same. Look
   for it with `search` before you call it a failure.
-- `unconfirmed` with a `task` in the item means that the server is not done. Run
+- `unconfirmed` with a `task` in the item means that the server is not done, or
+  could not be asked. The message says which. Run
   `pngx upload --follow TASK` with that task. It sends nothing. When the message says
   that the server names no new document, look for it with `search`.
 - `unconfirmed` without a `task` means that the connection was lost. Wait a minute and

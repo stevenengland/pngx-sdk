@@ -925,6 +925,11 @@ metadata. `applied` is then about the file of that task. A new document is shown
 `changes` holds only the file, because `pngx` does not keep the plan. An unknown task gives `not_found`. A token sees its own uploads.
 A `TASK` that has not the form of a task id gives `invalid_value`, without a request.
 
+A run that cannot ask for the task ends as `unconfirmed` with `applied` `true`, whether
+the server is down or refuses the token. The message gives the reason. `file` is `null`
+and `changes` is empty when the server never showed the task. A task that the server has
+finished is reported at once, also with `--wait 0`.
+
 A lost connection leaves no task id. Wait a minute and run the command without
 `--apply` and `--allow-duplicate`. `already_exists` names the documents that have the
 file. Only one that was added just now is this upload, and `show` prints when a
