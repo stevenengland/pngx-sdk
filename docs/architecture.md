@@ -33,6 +33,7 @@ internal. It may change without notice. No Python API is promised yet.
 | `_cli/_master_data/_tag_tree.py` | Which tag stands above which. |
 | `_cli/_master_data/_repeated_entry.py` | Refuses an entry that a command names twice. |
 | `_cli/_text_input.py`, `_date_input.py` | A short text and a date that a user gave. |
+| `_cli/_single_value.py` | Refuses a second value for an option that counts once. |
 | `_cli/_changes/` | A changed item, its outcome, and the one renderer for the dry run and the real run. |
 | `_cli/_changes/_document_names.py`, `_custom_field_change.py` | The names behind the ids of documents, and their metadata as a change shows it. `show` uses the first, `edit` and `upload` use both. |
 | `_cli/_changes/_batch_failure.py`, `_wait.py` | How a run about several entries ends, and the waiting for the server. |
