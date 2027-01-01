@@ -37,13 +37,13 @@ def read_by_page(
             lacks a chosen page.
     """
     chosen = wanted or PageRange()
+    hint = f"`pngx download {document_id}` saves the file."
     try:
         found = read_pages(pdf.raw, chosen.first, chosen.last)
     except PdfError as error:
         raise CliFailure(
             CliErrorCode.UNREADABLE_PDF,
-            f"The file of document {document_id} cannot be read by page. {error}"
-            f" `pngx download {document_id}` saves the file.",
+            f"The file of document {document_id} cannot be read by page. {error} {hint}",
         ) from None
     if not found.pages:
         raise CliFailure(
@@ -55,7 +55,6 @@ def read_by_page(
     if empty:
         warn(
             WarningCode.PAGES_WITHOUT_TEXT,
-            f"Pages without text: {', '.join(empty)}. Look at them in the file."
-            f" `pngx download {document_id}` saves the file.",
+            f"Pages without text: {', '.join(empty)}. Look at them in the file. {hint}",
         )
     return found.pages
