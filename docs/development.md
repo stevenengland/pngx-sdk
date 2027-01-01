@@ -111,7 +111,8 @@ Docker Hub, and their versions are pinned. The first run downloads them and
 takes some minutes. The tests create everything they need. They never touch a
 server of yours. A second Paperless-ngx has other settings. Its language is
 German, because the language decides what `--query` finds, and it refuses a file that
-it already has.
+it already has. It reads only the first two pages of a scan, so that a test can show
+missing text.
 
 ### Artifact tier
 
