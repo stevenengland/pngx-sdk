@@ -1,9 +1,10 @@
 """``edit``: tags, with the nested ones the server changes along with them."""
 
-import threading
+import asyncio
 from collections.abc import Callable
 
 import pytest
+from mockito import when
 
 from tests.backend._canned_answers import (
     BULK_EDIT,
@@ -122,8 +123,10 @@ def test_a_tag_that_someone_else_added_survives_and_is_no_failure(
 def test_it_waits_until_the_server_shows_the_change(
     pngx: Pngx, paperless: StubPaperless
 ) -> None:
-    show_it = threading.Timer(0.3, lambda: _store(paperless, {7: [1, 4]}))
-    paperless.on_change = show_it.start
+    async def show_the_change_instead_of_pausing(seconds: float) -> None:
+        _store(paperless, {7: [1, 4]})
+
+    when(asyncio).sleep(...).thenAnswer(show_the_change_instead_of_pausing)
 
     run = pngx("edit", "7", "--add-tag", "Finance", "--apply", "--json")
 

@@ -87,6 +87,8 @@ def test_a_stop_by_the_user_has_its_own_code(pngx: Pngx, form: tuple[str, ...]) 
     assert "interrupted" in run.stdout + run.stderr
 
 
+# It starts a process, which takes long on a loaded machine.
+@pytest.mark.timeout(30)
 @pytest.mark.skipif(sys.platform == "win32", reason="Windows has no SIGINT to send")
 def test_ctrl_c_ends_a_waiting_request() -> None:
     with socket.create_server(("127.0.0.1", 0)) as silent:

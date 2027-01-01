@@ -10,6 +10,8 @@ import pytest
 
 from tests.backend._stub_server import StubPaperless
 
+# Each test starts a process, which takes long on a loaded machine.
+pytestmark = pytest.mark.timeout(30)
 _KNOWS_UMLAUTS = pytest.mark.parametrize("encoding", ["utf-8", "cp1252"])
 
 

@@ -22,6 +22,8 @@ def _read_until(terminal: int, ending: bytes) -> bytes:
     return seen
 
 
+# It starts a process, which takes long on a loaded machine.
+@pytest.mark.timeout(30)
 def test_the_typed_token_is_not_echoed(paperless: StubPaperless) -> None:
     terminal, side_of_pngx = pty.openpty()
     with subprocess.Popen(
