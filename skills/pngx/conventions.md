@@ -89,7 +89,8 @@ With `--json` a run prints one JSON object on stdout.
 | `warnings` | A list of warnings, often empty |
 
 A failed run keeps these keys. `items` holds what is known, and is empty
-otherwise.
+otherwise. A [`download`](reference.md#download) of several documents lists every
+id. A failed item there has an `error` and no `outcome`.
 
 ```json
 {
@@ -170,7 +171,7 @@ the reason instead.
 | 17 | `similar_exists` | A similar name exists. `candidates` lists them | no |
 | 18 | `unconfirmed` | The change was sent and may have been made. Look before you try again | no |
 | 19 | `processing_failed` | The server could not process the file. The message has its reason | no |
-| 20 | `partial_failure` | Some documents were not changed as asked. `items` has the result of each | no |
+| 20 | `partial_failure` | Some documents succeeded, others failed. `items` has the result of each | no |
 | 21 | `local_file` | A local file is missing, unreadable or in the way | no |
 | 130 | `interrupted` | Stopped with Ctrl-C | no |
 
