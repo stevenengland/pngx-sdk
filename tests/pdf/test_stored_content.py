@@ -37,6 +37,9 @@ def _page_that_draws_a_form(*forms: bytes) -> bytes:
             zlib.compress(built.drawing_of("Garten 10"), level=0).replace(b"10", b"70"),
             id="changed",
         ),
+        pytest.param(
+            b"x\x00%s" % zlib.compress(built.drawing_of("Garten"))[2:], id="header"
+        ),
     ],
 )
 def test_a_page_the_library_would_repair_is_refused(packed: bytes) -> None:

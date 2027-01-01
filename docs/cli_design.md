@@ -119,8 +119,9 @@ because it cannot read it or because the page draws more than 5000. Only its log
 In a trial with 1000 damaged variants of one page, this found every variant whose compressed
 content was damaged. On intact files from Paperless-ngx, LibreOffice, Chrome and other programs
 it gave no false alarm. A checksum that is missing at the end is accepted, because the text is
-complete then. The check does not find damage from before the compression, nor damage in content
-that is stored in another way. Such a page can lack a part of its text without a warning.
+complete then. The check does not find damage from before the compression, damage in content
+that is stored in another way, or damage in a compressed part that holds the structure of the
+file. Such a page can lack a part of its text without a warning.
 
 `download` takes one or more ids, saves every file it can and gives a result for
 every id. With several ids, each file has the id of its document in its name, so
