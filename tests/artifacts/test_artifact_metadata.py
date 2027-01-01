@@ -73,6 +73,15 @@ def test_a_clean_install_resolves_the_dependencies_through_the_lock(
     assert resolved == {name: _locked_version(name) for name in resolved}
 
 
+@pytest.mark.parametrize("kind", ARTIFACT_KINDS)
+def test_a_clean_install_can_open_encrypted_pdf_files(artifact_environment, kind):
+    # given
+    installed = artifact_environment(kind).probe()["installed"]
+
+    # when / then
+    assert {"pypdf", "cryptography"} <= installed.keys()
+
+
 def _sdist_pkg_info(sdist: Path) -> Message:
     with tarfile.open(sdist, "r:gz", encoding="utf-8") as archive:
         member = next(
