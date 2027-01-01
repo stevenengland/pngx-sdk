@@ -30,6 +30,7 @@ from tests.backend._with_backend import TOKEN, with_backend
 from tests.backend._stub_server import NO_ANSWER, StubPaperless
 
 _RAW = b"%PDF-1.7\r\n\r\n--invented\r\n"
+_BY_CHECKSUM = {"checksum__iexact": "ab12", "fields": "id,title", "ordering": "id"}
 
 
 class _WatchedFile(io.BytesIO):
@@ -198,7 +199,28 @@ async def test_copies_are_found_by_their_checksum(paperless: StubPaperless) -> N
 
     assert list(copies) == [DocumentCopy(7, "Bill")]
     assert paperless.queries_for(DOCUMENTS) == [
-        {"checksum__iexact": "ab12", "fields": "id,title"}
+        {**_BY_CHECKSUM, "page": "1", "page_size": "1000"}
+    ]
+
+
+@pytest.mark.asyncio
+async def test_copies_on_later_pages_are_found_by_page_number(
+    paperless: StubPaperless,
+) -> None:
+    """The link to the next page is never requested."""
+    elsewhere = "https://elsewhere.example.com/api/documents/?page=2"
+    first = listing({"id": 7, "title": "Bill"}, count=2, next_link=elsewhere)
+    paperless.answer(DOCUMENTS, first, query={"page": "1"})
+    second = listing({"id": 8, "title": "Again"}, count=2)
+    paperless.answer(DOCUMENTS, second, query={"page": "2"})
+
+    copies = await with_backend(
+        paperless, lambda backend: backend.uploads.find_copies("ab12")
+    )
+
+    assert list(copies) == [DocumentCopy(7, "Bill"), DocumentCopy(8, "Again")]
+    assert paperless.queries_for(DOCUMENTS) == [
+        {**_BY_CHECKSUM, "page": page, "page_size": "1000"} for page in ("1", "2")
     ]
 
 

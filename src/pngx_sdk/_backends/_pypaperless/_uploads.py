@@ -37,6 +37,7 @@ _COPIES = TypeAdapter(PageAnswer[DocumentCopyAnswer])
 _ADDED = TypeAdapter(AddedDocumentAnswer)
 _ADDED_KEYS = ",".join(key.name for key in fields(AddedDocumentAnswer))
 _TASKS = TypeAdapter(PageAnswer[TaskAnswer])
+_PAGE_SIZE = 1000
 
 
 class PypaperlessUploads:
@@ -52,9 +53,18 @@ class PypaperlessUploads:
 
     async def find_copies(self, sha256: str) -> Sequence[DocumentCopy]:
         """Return the documents whose original has this checksum."""
-        query = {"checksum__iexact": sha256, "fields": "id,title"}
-        response = await fetch(self._transport, EndpointPath.DOCUMENTS, query)
-        return [answer.as_copy() for answer in read_answer(response, _COPIES).entries]
+        # Without an order, a document could be on two pages and another on none.
+        query: dict[str, str | int] = {"checksum__iexact": sha256, "fields": "id,title"}
+        query["ordering"] = "id"
+        copies: list[DocumentCopy] = []
+        page: int | None = 1
+        while page:
+            paged = {**query, "page": page, "page_size": _PAGE_SIZE}
+            response = await fetch(self._transport, EndpointPath.DOCUMENTS, paged)
+            answer = read_answer(response, _COPIES)
+            copies.extend(entry.as_copy() for entry in answer.entries)
+            page = page + 1 if answer.next_link else None
+        return copies
 
     async def send(self, new: NewDocument, raw: BinaryIO) -> str:
         """Send a file in small portions and return the id of its task."""
