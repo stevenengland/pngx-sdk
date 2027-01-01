@@ -23,6 +23,7 @@ internal. It may change without notice. No Python API is promised yet.
 | `_cli/_search/_condition_input.py` | From `--where` to a condition on a custom field. |
 | `_cli/_show/` | The `show` command, its options, its output and the excerpt of the recognised text. |
 | `_cli/_edit/` | The `edit` command. `EditRun` sends the steps and reads back, `EditedDocument` knows what became of one document, and `TagStep`, `FieldStep` and `PropertyStep` are the parts of a change. |
+| `_cli/_upload/` | The `upload` command. `LocalFile` is the copy that is checked and sent, `UploadRun` sends it or takes up a task, `FollowedTask` asks for the task, and `TaskReport` shows the result. |
 | `_cli/_download/` | The `download` command, its options, the safe file name and the writing of the file. |
 | `_cli/_master_data/` | `Catalogue` holds one `EntryLookup` for each kind, from ids and from names to entries. `label_of` is an entry as text. |
 | `_cli/_master_data/_groups.py`, `_list_*.py`, `_create_*.py`, `_creation.py`, `_noun.py` | The groups `tags`, `correspondents`, `document-types` and `custom-fields` with their `list` and `create` commands. |
@@ -30,8 +31,10 @@ internal. It may change without notice. No Python API is promised yet.
 | `_cli/_master_data/_name_check.py`, `_similar_names.py` | Whether a new name may join the existing ones. |
 | `_cli/_master_data/_field_input.py`, `_field_assignment.py`, `_option_lookup.py` | From what a user wrote to the value of a custom field. |
 | `_cli/_master_data/_tag_tree.py` | Which tag stands above which. |
+| `_cli/_master_data/_repeated_entry.py` | Refuses an entry that a command names twice. |
 | `_cli/_text_input.py`, `_date_input.py` | A short text and a date that a user gave. |
 | `_cli/_changes/` | A changed item, its outcome, and the one renderer for the dry run and the real run. |
+| `_cli/_changes/_document_names.py`, `_custom_field_change.py` | The metadata of a document as a change shows it. `edit` and `upload` share it. |
 | `_cli/_changes/_batch_failure.py`, `_wait.py` | How a run about several entries ends, and the waiting for the server. |
 | `_cli/_auth/` | The `auth` group: the `login`, `status` and `logout` commands, what `login` asks, and the one request to the server. |
 | `_cli/_settings/` | Flags, environment and `config.toml`, the settings directory, the stored login, and the binding of a token to its server. |
@@ -40,12 +43,14 @@ internal. It may change without notice. No Python API is promised yet.
 | `_cli/_cli_failure.py` | `CliFailure`, the error for a failure that no server answered. |
 | `_cli/_cli_error_code.py` | `CliErrorCode`: the reasons of a failure that no server answered. |
 | `_cli/_version.py` | The `--version` report. |
-| `_backend/_port.py` | The `Backend` protocol: `server_info` and the ports `documents` and `master_data`. |
-| `_backend/_documents_port.py`, `_master_data_port.py` | The operations on documents and on master data. |
+| `_backend/_port.py` | The `Backend` protocol: `server_info` and the ports `documents`, `master_data` and `uploads`. |
+| `_backend/_documents_port.py`, `_master_data_port.py`, `_uploads_port.py` | The operations on documents, on master data and for adding a file. |
 | `_backend/_document_query.py`, `_document_filters.py`, `_document_page.py`, `_found_document.py`, `_field_value.py` | What a search asks for and what it returns. |
 | `_backend/_field_condition.py`, `_field_comparison.py` | What the value of a custom field has to be. |
 | `_backend/_document.py`, `_document_file.py` | One document with everything that describes it, and its file. |
 | `_backend/_document_state.py`, `_document_properties.py` | What of a document can be changed, and new values for it. |
+| `_backend/_new_document.py`, `_upload_task.py`, `_task_state.py` | What the archive is told about a file, and what its task says. |
+| `_backend/_added_document.py`, `_document_copy.py` | A document right after its upload, and other documents with the same file. |
 | `_backend/_master_data_entry.py`, `_custom_field.py`, `_entry_kind.py` | An entry of the master data, a custom field with the labels of its options, and the kinds that are a plain name. |
 | `_backend/_new_entry.py`, `_new_custom_field.py`, `_custom_field_type.py` | What a new entry of the master data needs, and the types of a custom field. |
 | `_backend/_connection.py` | `Connection`: server address, API token and time limit. The token stays out of `repr`. |
@@ -55,11 +60,12 @@ internal. It may change without notice. No Python API is promised yet.
 | `_backends/_factory.py` | `open_backend`, the one place that chooses the backend. |
 | `_backends/_pypaperless/` | The adapter for `pypaperless`. |
 | `_backends/_pypaperless/_adapter.py` | Opens the client and offers the ports. |
-| `_backends/_pypaperless/_documents.py`, `_master_data.py` | The operations of the two ports. |
+| `_backends/_pypaperless/_documents.py`, `_master_data.py`, `_uploads.py` | The operations of the three ports. |
 | `_backends/_pypaperless/_editable_documents.py` | The operations that change documents, and what they need to read. |
 | `_backends/_pypaperless/_custom_field_query.py` | Writes the conditions on custom fields in the query language of the server, and knows its limit. |
 | `_backends/_pypaperless/_answer_reader.py`, `*_answer.py` | Send one request and check each answer against a dataclass. |
-| `_backends/_pypaperless/_change_request.py` | `send_change`, the one way to write. It says whether a failed change may have been made. |
+| `_backends/_pypaperless/_change_request.py` | `send_change` and its two halves, the one way to write. It says whether a failed change may have been made. |
+| `_backends/_pypaperless/_upload_form.py`, `_file_refusal.py`, `_upload_rights.py` | The form that is read in portions, why the server does not take a file, and the rights that an upload needs. |
 | `_backends/_pypaperless/_file_answer.py` | Takes the name and the bytes of a file out of an answer. |
 | `_backends/_pypaperless/_error_translation.py` | Turns a library error into a `BackendError`. |
 
@@ -120,7 +126,7 @@ ids. `download` asks for the file and writes it. The adapter reads the document
 before it asks for the file.
 
 A command with more than five parameters declares its options as one dataclass
-and registers it with `CommandWithOptions`. `search`, `show`, `download`, `edit` and the
+and registers it with `CommandWithOptions`. `search`, `show`, `download`, `edit`, `upload` and the
 commands of the master data do that.
 
 A command follows these steps:
@@ -159,8 +165,8 @@ follows this order:
 4. It shows the result.
 
 A run that stops between the second and the last step therefore never claims
-that nothing happened. Every write of the adapter goes through `send_change`. It
-marks a `BackendError` with `may_have_written`, and `failure_of` is the one place
+that nothing happened. Every write of the adapter goes through
+`_change_request.py`. It marks a `BackendError` with `may_have_written`, and `failure_of` is the one place
 that turns it into `unconfirmed`.
 
 `edit` changes many documents, so it shows them once at the end, also when it is
@@ -184,14 +190,36 @@ that someone else makes in between is neither undone nor taken for a failure.
 `wait_until` is the one function that waits. It takes its clock and its pause as
 parameters.
 
+`upload` sends one file and follows its task:
+
+```text
+FILE ──> copy_of() ──> names, rights, checksum ──> planned item ──> dry run ends here
+                                                        │
+                        ChangeReport.send(uploads.send()) ──> task id
+                                                        │
+   --follow TASK ──> uploads.task() ──────────> UploadRun ──> wait_until(is_settled)
+                                                        │
+                                   TaskReport ──> uploads.added() ──> created
+                                              ──> failure_of_task() ──> exit code
+```
+
+The copy is made before anything is checked, so the checksum belongs to the bytes that
+go out. `applied` follows the outcome and not the option. For a document that was
+created and can be read, a run with `--follow` prints the same object as the run that
+sent the file. Otherwise it only knows the file, because nobody keeps the plan.
+
+A failed task counts as "nothing stored" only for the error `ConsumerError`, which the
+server raises itself, and only when the message does not name the post-consume script.
+
 ## How the backend grows
 
 The protocol holds only what a command uses. Today that is `server_info`,
 `documents.search`, `documents.read`, `documents.download`, `documents.states`,
 `documents.may_change`, `documents.modify_tags`, `documents.modify_fields`,
 `documents.update`,
-`master_data.entries`, `master_data.custom_fields`, `master_data.create` and
-`master_data.create_custom_field`. Each new command adds one slice, in one
+`master_data.entries`, `master_data.custom_fields`, `master_data.create`,
+`master_data.create_custom_field`, `uploads.check_rights`, `uploads.find_copies`,
+`uploads.send`, `uploads.task` and `uploads.added`. Each new command adds one slice, in one
 change:
 
 1. The operation in the `Backend` protocol or in one of its ports, with its own

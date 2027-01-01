@@ -1,9 +1,9 @@
 # CLI design
 
-> **`upload` does not exist yet.** This page is the brief for the first version of
-> the `pngx` commands. It also describes the settings, output and errors that they
-> already use. Planned commands and flags appear without the program name, so that
-> nobody mistakes them for something to run.
+> This page is the brief for the first version of the `pngx` commands, and all of
+> them exist. It describes them with their settings, output and errors. What
+> [comes later](#later) appears without a program name, so that nobody mistakes it
+> for something to run.
 
 The command line serves two readers: a person in a terminal and an agent. Both
 work with the same commands and the same data.
@@ -94,6 +94,23 @@ follows that task and reports the real result, which is one of these:
 - the error
 
 "Accepted" is not a result.
+
+`upload` exists. It takes one file and starts with a dry run. Before it sends
+anything, it checks the file, the names, the values and the rights of the token. A
+token that may not read tasks could never learn the result, so nothing is sent then.
+It looks for the checksum of the file in the archive and stops when it finds a
+document. `--allow-duplicate` skips that check.
+
+With `--apply` it prints the task id at once and waits for up to 2 minutes. `--wait`
+changes that time. `--follow` waits again for a task and sends nothing. The result
+lists what the new document really has, because the server adds inbox tags, a date
+from the text and matched entries by itself.
+
+`applied` tells whether the archive has the file or may have it. That holds for
+`--follow` as well, although another run sent the file.
+
+A document link cannot be set with an upload. The server would write it on one side
+only. `edit` writes both sides.
 
 ### Edit metadata
 
@@ -280,10 +297,10 @@ unused.
 | 13 | `forbidden` | The token lacks a permission | no | yes |
 | 14 | `incompatible_server` | The server version does not fit | no | yes |
 | 15 | `unknown_name`, `ambiguous_name` | A name matches no entry, or several | no | yes |
-| 16 | `already_exists` | The exact name or the identical file exists | no | names only |
+| 16 | `already_exists` | The exact name or the identical file exists | no | yes |
 | 17 | `similar_exists` | A similar name exists and was not confirmed | no | yes |
 | 18 | `unconfirmed` | The change was sent, but its result is not known yet | no | yes |
-| 19 | `processing_failed` | The server could not process the file | no | planned |
+| 19 | `processing_failed` | The server could not process the file | no | yes |
 | 20 | `partial_failure` | Some documents were changed, others were not | no | yes |
 | 21 | `local_file` | A local file is missing, unreadable or in the way | no | yes |
 | 130 | `interrupted` | Stopped with Ctrl-C | no | yes |
@@ -308,8 +325,9 @@ that depends on it.
 - The page iterator already fetches the next page while the current one is in
   use. A command that shows one page causes a second request. `search` does not
   use it and asks for each page by its number.
-- Uploads and downloads are held in memory completely. A large file needs as
-  much memory.
+- Uploads and downloads are held in memory completely. A large download needs as
+  much memory. `upload` builds its form without the library and reads the file in
+  portions.
 - The server answers a download with 403 for a hidden document. It still sends
   the file of a deleted one. This was checked against 3.6.3. So `download` reads
   the document first.
@@ -348,6 +366,23 @@ These facts were checked against Paperless-ngx 3.6.3:
   `PAPERLESS_CONSUMER_DELETE_DUPLICATES`. The command has to handle both.
 - `documents.find_duplicate()` compares MD5 checksums. A 3.x server stores
   SHA256, so the call is of no use for finding a duplicate before an upload.
+
+These facts were checked against Paperless-ngx 3.6.3:
+
+- A list of documents can be filtered by the checksum of the original. Documents in
+  the trash and archived versions are not found. The server itself compares both.
+- The server takes the values of custom fields with the file and checks most of them at
+  once. A wrong yes or no, or a wrong number, only fails in the task.
+- A document link that comes with an upload is written on one side only.
+- The server fills in a title as a template and cuts it after 127 characters. `upload`
+  escapes the braces.
+- A task that succeeded can lack a document id, for example after a file was split.
+- A failed script of the operator marks the task as failed, although the document is
+  stored. The same happens when the worker process dies after storing. Only the error
+  type `ConsumerError` without that script means that nothing was stored.
+- An upload that breaks off halfway leaves nothing behind.
+- A `POST` without a file is refused, and the right to add documents is checked before
+  that. The dry run uses it, because no other answer shows this right to every token.
 
 ### Errors in the library
 

@@ -7,16 +7,13 @@
 > *Paperless-ngx from the command line, for people and agents.*
 
 > [!WARNING]
-> **Pre-alpha.** Only `pngx --version` and the commands `auth login`,
-> `auth status`, `auth logout`, `search`, `show`, `download`, `edit`, `tags`,
-> `correspondents`, `document-types` and `custom-fields` work today. No command
-> uploads documents yet. This is an unofficial project. It is not affiliated
-> with [Paperless-ngx](https://docs.paperless-ngx.com/).
+> **Pre-alpha.** The commands of the first version work, but they may still change.
+> This is an unofficial project. It is not affiliated with
+> [Paperless-ngx](https://docs.paperless-ngx.com/).
 
-## What it will do
+## What it does
 
-`pngx` will be a command line client for a Paperless-ngx server. These parts
-are planned for the first version:
+`pngx` is a command line client for a Paperless-ngx server:
 
 - Search documents by full text, tag, correspondent, type, date and custom
   field.
@@ -28,18 +25,16 @@ are planned for the first version:
   first.
 - List and create tags, correspondents, document types and custom fields.
 
-Each command will print a readable table in the terminal and a fixed JSON
-format on request. The
+Each command prints a readable table in the terminal and a fixed JSON format on
+request. The
 [CLI design](https://github.com/stevenengland/pngx-sdk/blob/main/docs/cli_design.md)
-describes the plan. Deleting documents and managing users, permissions, mail
+explains the choices behind it. Deleting documents and managing users, permissions, mail
 accounts or workflows are deliberately not part of it.
 
 ## Requirements
 
 - Python 3.12, 3.13 and 3.14 are supported.
-- Paperless-ngx 3.0 or newer. `auth login`, `auth status`, `search`, `show`,
-  `download`, `edit`, `tags`, `correspondents`, `document-types` and
-  `custom-fields` talk to the server.
+- Paperless-ngx 3.0 or newer.
 
 ## Installation
 
@@ -125,6 +120,19 @@ pngx edit 1423 1398 --add-tag "Tax 2026" --set-field "Reference=R-0815" --apply
 
 The first run shows every value before and after and writes nothing. `--apply`
 writes, and the output then says for each document what became of it.
+
+## Upload
+
+`upload` adds a file to the archive and waits until the server is done with it.
+
+```bash
+pngx upload bill.pdf --title "Heating bill" --tag "Tax 2026"
+pngx upload bill.pdf --title "Heating bill" --tag "Tax 2026" --apply
+```
+
+The first run only shows the plan. `--apply` sends the file and reports the id of
+the new document. A file that is already in the archive stops the command. When the
+server needs more than 2 minutes, `--follow` waits again for the same upload.
 
 ## Tags and other master data
 

@@ -1,6 +1,6 @@
 """Root of the ``pngx`` command line interface.
 
-``docs/cli_design.md`` describes the commands to come.
+``docs/cli_design.md`` describes the commands.
 """
 
 import sys

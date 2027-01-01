@@ -56,4 +56,5 @@ labels in the German web interface may differ.
 | **Step** | The part of a change that the server takes in one kind of request. |
 | **State** | The changeable metadata of a document at one moment. |
 | **Unconfirmed** | A change that was sent without a clear answer. |
+| **Copy** | Another document that holds the same file. |
 | **Similar name** | A name that may mean an existing entry. |

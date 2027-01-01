@@ -1,6 +1,6 @@
 ---
 name: pngx
-description: Drive a Paperless-ngx document archive through the pngx CLI, to search, read, upload and tag documents. Only finding and reading documents with `search`, `show` and `download`, changing their metadata with `edit`, listing and creating tags, correspondents, document types and custom fields, and the access commands `auth login`, `auth status` and `auth logout` work so far. Use for any task that names pngx or asks to work with documents in Paperless-ngx, and stop when the installed pngx lacks the command.
+description: Drive a Paperless-ngx document archive through the pngx CLI, to search, read, upload and tag documents. It finds and reads documents with `search`, `show` and `download`, adds files with `upload`, changes metadata with `edit`, and lists and creates tags, correspondents, document types and custom fields. Use for any task that names pngx or asks to work with documents in Paperless-ngx, and stop when the installed pngx lacks the command.
 ---
 
 # pngx
@@ -8,13 +8,13 @@ description: Drive a Paperless-ngx document archive through the pngx CLI, to sea
 `pngx` is a command line client for Paperless-ngx, a document archive. The
 documents behind it are private letters, invoices and contracts.
 
-## Status: everything but uploading works
+## What it can do
 
 `pngx` can report its version and handle the access to the server with
 `auth login`, `auth status` and `auth logout`. `search` finds documents, `show`
-reads one and `download` saves its file. `edit` changes the metadata of
-documents. `tags`, `correspondents`, `document-types` and `custom-fields` list
-and create their entries. No command uploads documents yet.
+reads one and `download` saves its file. `upload` adds a file and `edit` changes the
+metadata of documents. `tags`, `correspondents`, `document-types` and
+`custom-fields` list and create their entries.
 
 Check what the installed copy can do before anything else:
 
@@ -206,6 +206,44 @@ back. Repeat the change for a document only when `retry` in its own `error` is
 `true`. `unconfirmed` means that the server did not show the change in time. Look
 at the document with `show`, and do not send the change again on your own.
 
+`upload` adds one file and reports what became of it.
+
+```bash
+pngx upload bill.pdf --title "Heating bill" --tag "Tax 2026" --json
+pngx upload bill.pdf --title "Heating bill" --tag "Tax 2026" --apply --json
+pngx upload bill.pdf --correspondent Stadtwerke --set-field "Sum=EUR12.50" --json
+pngx upload --follow 74056d8c-f2b2-472c-91e7-213cb07b8e35 --json
+```
+
+Without `--apply` the file stays here. Show the user the plan and wait for a yes. The
+second run sends the file and waits up to 2 minutes. Give the user the `id` of the new
+document. `changes` lists what the document has, and the server may have added tags,
+a date or a correspondent by itself. Point out what the user did not ask for.
+
+Each run first sends an upload request without a file, the dry run too. It learns from
+the refusal whether the token may add documents. The log of the server shows it as a
+refused upload.
+
+Never send a file twice on your own. Decide by `code`:
+
+- `already_exists` means that the archive has the same file. `error.existing` names
+  the document. Tell the user. Add `--allow-duplicate` only when the user wants a
+  second copy.
+- `processing_failed` means that the server could not process the file. Give the user
+  the reason. When `applied` is `true`, the document may be stored all the same. Look
+  for it with `search` before you call it a failure.
+- `unconfirmed` with a `task` in the item means that the server is not done. Run
+  `pngx upload --follow TASK` with that task. It sends nothing. When the message says
+  that the server names no new document, look for it with `search`.
+- `unconfirmed` without a `task` means that the connection was lost. Wait a minute and
+  run the same command without `--apply` and `--allow-duplicate`. `already_exists` names
+  the documents that have the file. Check `added` of each with `show`. Only one that was
+  added just now is this upload. Without such a document, the file may still be in
+  processing. Check again later, and ask the user before you send anything.
+
+The warning `duplicate_stored` means that the archive now has the file twice. Tell the
+user which documents hold it.
+
 `tags`, `correspondents`, `document-types` and `custom-fields` each have `list`
 and `create`.
 
@@ -245,13 +283,3 @@ nothing was written. The [reference](reference.md) shows both forms.
 Exit code 0 means success. Each error has its own `code`, and most have their
 own exit code. Decide by `code` and not by the message. Try again only when
 `retry` is `true`. The [reference](reference.md) holds the table.
-
-## Placeholders
-
-This section is filled in when the commands exist. Until then it promises
-nothing.
-
-### Missing commands
-
-TODO: one entry for the command that uploads documents, with its flags and an
-example.

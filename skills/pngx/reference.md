@@ -769,6 +769,146 @@ The run ends with one of these:
 | Nothing was written, and all documents failed for one reason | The code of that reason |
 | Any other failure | 20 |
 
+### `upload`
+
+It adds one file to the archive and reports what became of it. Only `--apply`
+sends the file.
+
+| Flag | Meaning | Variable |
+|---|---|---|
+| `FILE` | The file to add. Leave it out with `--follow`. | none |
+| `--title TEXT` | Title, at most 127 characters. Without it, the server takes the file name. | none |
+| `--created DATE` | Date of the document, as `YYYY-MM-DD`. Without it, the server looks for one in the text. | none |
+| `--correspondent NAME` | Correspondent, by name or id | none |
+| `--document-type NAME` | Document type, by name or id | none |
+| `--tag NAME` | Tag, by name or id. Can be repeated. | none |
+| `--set-field NAME=VALUE` | Custom field to set, as in [`edit`](#values-of-custom-fields). Can be repeated. | none |
+| `--allow-duplicate` | Send the file without looking for it in the archive | none |
+| `--apply` | Send the file. Without it, only show the plan. | none |
+| `--wait SECONDS` | How long to wait for the result, 120 by default | none |
+| `--follow TASK` | Wait for the result of an earlier upload. It sends nothing and needs no `--apply`. | none |
+| `--url ADDRESS` | Address of the server | `PNGX_URL` |
+| `--timeout SECONDS` | Seconds to wait for the server in one request | `PNGX_TIMEOUT` |
+| `--json` | Print one JSON object instead of text | none |
+
+```bash
+pngx upload bill.pdf --title "Heating bill" --tag "Tax 2026"
+pngx upload bill.pdf --title "Heating bill" --tag "Tax 2026" --apply --json
+pngx upload bill.pdf --set-field "Reference=R-0815" --set-field "Sum=EUR12.50"
+pngx upload --follow 74056d8c-f2b2-472c-91e7-213cb07b8e35 --json
+```
+
+The dry run shows what was asked for. The real run shows what the document has:
+
+```text
+ID    Outcome  Field    Before   After
+1424  created  file              bill.pdf
+1424  created  title             Heating bill
+1424  created  created           2026-12-01
+1424  created  tags     (empty)  Inbox (5), Tax 2026 (8)
+```
+
+```json
+{
+  "ok": true,
+  "applied": true,
+  "total": 1,
+  "next_page": null,
+  "items": [
+    {
+      "id": 1424,
+      "file": "bill.pdf",
+      "task": "74056d8c-f2b2-472c-91e7-213cb07b8e35",
+      "outcome": "created",
+      "changes": [
+        {"field": "file", "before": null, "after": "bill.pdf"},
+        {"field": "title", "before": null, "after": "Heating bill"}
+      ]
+    }
+  ],
+  "warnings": []
+}
+```
+
+There is one item. `id` is `null` until the document exists, and `task` is `null`
+until the server has the file. The other fields in `changes` are those of
+[`edit`](#edit). A value that the document lacks is left out.
+
+The server adds things by itself: inbox tags, a date from the text, and entries
+that it matches. A workflow of the server can change any value. The dry run cannot
+show that. The real run reads the new document and lists all of it.
+
+A field of the type `documentlink` cannot be set here, because the server would not
+write the link back to the other document. Upload the file first and set the link with
+`edit`.
+
+#### What is checked before the upload
+
+The dry run and the real run check the same things. The file is not sent when one of
+them fails.
+
+- The file exists, can be read and is not empty.
+- Names and values are right, as for `edit`.
+- The token may add documents and may read tasks. Without the second right nobody
+  could learn the result. To learn the first one, `pngx` sends an upload request
+  without a file and without metadata, in the dry run too. The server refuses it and
+  stores nothing, but its log shows a refused upload.
+- The archive does not have the same file yet. `already_exists` names the documents
+  that have it.
+
+`pngx` looks for the checksum of the original file. It does not find a document that
+the token may not see, one in the trash, or an archived version. The server
+compares those itself after the upload. With `--allow-duplicate` nothing is compared
+before sending.
+
+Only the server knows which types of files it takes. The dry run does not foresee
+such a refusal.
+
+`pngx` reads the file once and sends exactly what it checked, even when the file
+changes in between. It needs free space for a temporary copy.
+
+#### What can become of a file
+
+The task id goes to stderr as soon as the server has the file. Then `pngx` asks for
+the result until the time of `--wait` is over.
+
+| Result | Outcome | Code | `applied` | Exit |
+|---|---|---|---|---|
+| A new document | `created` | none | `true` | 0 |
+| A new document next to another one with the same file | `created` | the warning `duplicate_stored` | `true` | 0 |
+| The server refuses a second copy | `failed` | `already_exists` | `false` | 16 |
+| The server does not take the file | `failed` | `invalid_request` | `false` | 4 |
+| The server cannot process the file | `failed` | `processing_failed` | `false`, or `true` when the document may be stored | 19 |
+| The time is over | `unconfirmed` | `unconfirmed` | `true` | 18 |
+| The connection was lost while sending | `unconfirmed` | `unconfirmed` | `true` | 18 |
+
+Whether the server refuses a second copy depends on its setting
+`PAPERLESS_CONSUMER_DELETE_DUPLICATES`. The message also says when a document with this
+file is in the trash. That need not be the one in `existing`. `name` in `existing` is
+empty here, because only the server found the copy.
+
+`processing_failed` has the reason of the server. The document can be stored all the
+same, for example when a script of the operator fails afterwards or a worker process
+dies. `applied` is `false` only when the server says that it undid everything.
+Otherwise it is `true`, and the message says to look for the document.
+
+The server can also take a file and name no document. It does so when it splits a
+file at a barcode page or waits for the second half of a scan. That is `unconfirmed`,
+and the message has the words of the server.
+
+#### Waiting again
+
+When the time is over, the message names the task. `pngx upload --follow TASK`
+waits again and ends with the same results and exit codes. It takes no `FILE` and no
+metadata. `applied` is then about the file of that task. A new document is shown as by the run that sent it. Without one,
+`changes` holds only the file, because `pngx` does not keep the plan. An unknown task gives `not_found`. A token sees its own uploads.
+
+A lost connection leaves no task id. Wait a minute and run the command without
+`--apply` and `--allow-duplicate`. `already_exists` names the documents that have the
+file. Only one that was added just now is this upload, and `show` prints when a
+document was `added`. Older copies prove nothing. Without a new one, the file did not
+arrive or is still being processed.
+
 ### `tags`, `correspondents`, `document-types`, `custom-fields`
 
 Each group has `list` and `create`. `list` changes nothing.
@@ -959,7 +1099,7 @@ With `--json` a run prints one JSON object on stdout.
 |---|---|
 | `ok` | `true` or `false` |
 | `error` | Only when `ok` is `false` |
-| `applied` | Only for a command that changes the archive. `false` means that the run wrote nothing. `true` means that it wrote something or may have done so. |
+| `applied` | Only for a command that changes the archive. `false` means that the run wrote nothing. `true` means that it wrote something or may have done so. For `upload --follow`, it is about the file of that task. |
 | `total` | For `search`, all matching documents. Otherwise the number of entries in `items`. |
 | `next_page` | For `search`, the next page or `null`. Otherwise `null`. |
 | `items` | The data |
@@ -1007,7 +1147,7 @@ error.
 | `unchanged` | The document already is as asked. Nothing was sent for it. |
 | `created` | The entry exists now, and `id` names it |
 | `changed` | The document shows the change |
-| `failed` | The change was not made, or only a part of it. For `edit`, `changes` lists that part. |
+| `failed` | The change was not made, or only a part of it. For `edit`, `changes` lists that part. For `upload`, `applied` says whether the document may be stored. |
 | `unconfirmed` | The change was sent, and nobody knows what became of it. `changes` is the plan. |
 
 `unconfirmed` also stands in the output of a run that was stopped while the
@@ -1021,7 +1161,8 @@ The table then shows a backslash escape.
 ## Errors and exit codes
 
 An `error` has `code`, `message` and `retry`. An error about a name also has
-`candidates` or `existing`, each with `id` and `name`. Decide by `code`. The
+`candidates` or `existing`, each with `id` and `name`. For a document, `name` is its
+title, or empty when it is not known. Decide by `code`. The
 message may change. Without `--json` the error goes to stderr as
 `Error (code): message`. An unknown command or option prints the usage line and
 the reason instead.
@@ -1042,7 +1183,7 @@ the reason instead.
 | 14 | `incompatible_server` | The server version does not fit | no |
 | 15 | `unknown_name` | No entry has this name or id. `candidates` lists the closest ones | no |
 | 15 | `ambiguous_name` | Several entries fit. `candidates` lists them. Use `id:N` | no |
-| 16 | `already_exists` | An entry has exactly this name. `existing` names it | no |
+| 16 | `already_exists` | An entry has exactly this name, or a document has the same file. `existing` names it | no |
 | 17 | `similar_exists` | A similar name exists. `candidates` lists them | no |
 | 18 | `unconfirmed` | The change was sent and may have been made. Look before you try again | no |
 | 19 | `processing_failed` | The server could not process the file. The message has its reason | no |
@@ -1068,5 +1209,5 @@ never changes the exit code.
 | `token_stays_valid` | The login was removed, but the token still works on the server |
 | `token_variable_set` | `PNGX_TOKEN` is set and wins over a stored login |
 | `duplicate_stored` | The server stored the file next to a document that has the same one |
-| `unread_document` | The document was created, but its metadata could not be read. `changes` is the plan. |
+| `unread_document` | The document was created, but its metadata could not be read. `changes` is the plan, or only the file with `--follow`. |
 | `unreadable_name` | The token may not read a name. The id stands for it. |
