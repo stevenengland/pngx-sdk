@@ -83,6 +83,22 @@ def test_a_server_that_cannot_be_used_leaves_the_upload_unconfirmed(
     assert paperless.queries_for(TASKS) == []
 
 
+@pytest.mark.parametrize("variable", ["PNGX_URL", "PNGX_TOKEN"])
+def test_missing_settings_are_named_and_the_upload_stays_unconfirmed(
+    pngx: Pngx,
+    paperless: StubPaperless,
+    monkeypatch: pytest.MonkeyPatch,
+    variable: str,
+) -> None:
+    monkeypatch.delenv(variable)
+
+    run = pngx(*_ASK_ONCE)
+
+    assert (run.exit_code, run.envelope["error"]["code"]) == (2, "not_configured")
+    assert (run.envelope["applied"], run.envelope["items"]) == (True, [_UNREAD])
+    assert paperless.requests == []
+
+
 def test_a_first_question_without_an_answer_is_asked_again(
     pngx: Pngx, paperless: StubPaperless
 ) -> None:

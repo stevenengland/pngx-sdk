@@ -945,9 +945,11 @@ metadata. `applied` is then about the file of that task. A new document is shown
 A `TASK` that has not the form of a task id gives `invalid_value`, without a request.
 
 A run that cannot ask for the task ends as `unconfirmed` with `applied` `true`, whether
-the server is down or refuses the token. The message gives the reason. `file` is `null`
-and `changes` is empty when the server never showed the task. A task that the server has
-finished is reported at once, also with `--wait 0`.
+the server is down or refuses the token. Only settings that are missing or refused give
+their own error, such as `not_configured` with exit 2, while the item stays
+`unconfirmed`. The message gives the reason. `file` is `null` and `changes` is empty
+when the server never showed the task. A task that the server has finished is reported
+at once, also with `--wait 0`.
 
 A lost connection leaves no task id. Wait a minute and run the command without
 `--apply` and `--allow-duplicate`. `already_exists` names the documents that have the
