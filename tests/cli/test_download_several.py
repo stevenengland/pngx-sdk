@@ -122,6 +122,26 @@ def test_several_files_need_a_directory_that_exists(
     assert _saved(folder) == {"note": b"mine"}
 
 
+def test_original_saves_the_uploaded_file_of_every_id(
+    pngx: Pngx, paperless: StubPaperless, folder: pathlib.Path
+) -> None:
+    for each in (7, 8):
+        paperless.answer(
+            _file(each),
+            f"scan of document {each}".encode("ascii"),
+            query={"original": "true"},
+            headers=file_headers("scan.png"),
+        )
+
+    run = pngx("download", "7", "8", "--original")
+
+    assert run.exit_code == 0
+    assert _saved(folder) == {
+        "scan (7).png": b"scan of document 7",
+        "scan (8).png": b"scan of document 8",
+    }
+
+
 def test_overwrite_replaces_only_the_file_of_the_same_name(
     pngx: Pngx, folder: pathlib.Path
 ) -> None:
@@ -281,6 +301,22 @@ def test_a_rejected_token_stops_the_run(
     assert run.exit_code == exit_code
     assert [code for _, code in _codes(run)] == codes
     assert _path(9) not in _asked(paperless)
+
+
+def test_a_stopped_run_keeps_the_reasons_it_already_has(
+    pngx: Pngx, paperless: StubPaperless
+) -> None:
+    _lose(paperless, 7)
+    paperless.answer(_path(8), {"detail": "No."}, status=401)
+
+    run = pngx("download", "7", "8", "9", "--json")
+
+    assert run.exit_code == 20
+    assert _codes(run) == [
+        (7, "not_found"),
+        (8, "unauthenticated"),
+        (9, "unauthenticated"),
+    ]
 
 
 def test_a_file_that_breaks_off_leaves_the_others_saved(
