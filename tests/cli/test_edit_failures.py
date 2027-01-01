@@ -260,3 +260,46 @@ def test_ctrl_c_shows_how_far_the_run_came(
         "unconfirmed",
         "planned",
     ]
+
+
+@pytest.mark.parametrize(
+    ("change", "path", "method"),
+    [(_TAG, BULK_EDIT, "POST"), (_TITLE, f"{DOCUMENTS}7/", "PATCH")],
+    ids=["bulk", "single"],
+)
+@pytest.mark.parametrize(
+    ("status", "reason"),
+    [
+        (502, "The server failed to handle the request."),
+        (NO_ANSWER, "The server did not answer."),
+    ],
+)
+def test_an_unconfirmed_document_says_what_the_server_answered(
+    pngx: Pngx,
+    paperless: StubPaperless,
+    change: tuple[str, str],
+    path: str,
+    method: str,
+    status: int,
+    reason: str,
+) -> None:
+    paperless.answer(path, b"", method=method, status=status)
+
+    run = pngx("edit", "7", *change, *_AT_ONCE)
+
+    assert (run.exit_code, run.item["outcome"]) == (18, "unconfirmed")
+    assert run.item["error"]["message"].startswith(
+        f"{reason} The server does not show the change yet: "
+    )
+
+
+def test_a_change_that_is_seen_after_a_failure_has_no_reason_to_give(
+    pngx: Pngx, paperless: StubPaperless
+) -> None:
+    paperless.on_change = lambda: _store(paperless, {7: _RENAMED})
+    paperless.answer(f"{DOCUMENTS}7/", b"", method="PATCH", status=502)
+
+    run = pngx("edit", "7", *_TITLE, *_AT_ONCE)
+
+    assert (run.exit_code, run.item["outcome"]) == (0, "changed")
+    assert "error" not in run.item

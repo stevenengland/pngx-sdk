@@ -82,10 +82,12 @@ class EditRun:
     def _note_failure(
         self, step: ChangeStep, group: Sequence[EditedDocument], error: BackendError
     ) -> None:
-        if not error.may_have_written:
-            for refused in group:
-                refused.sent.remove(step)
-                refused.refused = error
+        for edited in group:
+            if error.may_have_written:
+                edited.doubt = edited.doubt or error
+            else:
+                edited.sent.remove(step)
+                edited.refused = error
         if error.kind.concerns_every_request:
             for other in self._edited:
                 other.stop(BackendError(error.kind, str(error)))

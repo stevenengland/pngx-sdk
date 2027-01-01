@@ -23,6 +23,7 @@ class EditedDocument:
         needed: The steps that change something on it.
         sent: The steps that the server accepted or may have accepted.
         refused: Why no more steps are sent for this document.
+        doubt: Why it is unknown whether the server made a change.
     """
 
     def __init__(self, before: DocumentState, steps: Sequence[ChangeStep]) -> None:
@@ -32,6 +33,7 @@ class EditedDocument:
         self.needed = [step for step in steps if not is_settled(step, before)]
         self.sent: list[ChangeStep] = []
         self.refused: BackendError | None = None
+        self.doubt: BackendError | None = None
 
     @property
     def planned(self) -> DocumentState:
@@ -99,9 +101,10 @@ class EditedDocument:
         still_open = self._changes(self.now, self._finished(self.now), names)
         open_fields = ", ".join(change.field for change in still_open)
         if outcome is Outcome.UNCONFIRMED:
+            reason = f"{self.doubt} " if self.doubt else ""
             return Failure(
                 CliErrorCode.UNCONFIRMED,
-                f"The server does not show the change yet: {open_fields}. "
+                f"{reason}The server does not show the change yet: {open_fields}. "
                 "Look at the document before you try again.",
             )
         if outcome is not Outcome.FAILED or self.refused is None:

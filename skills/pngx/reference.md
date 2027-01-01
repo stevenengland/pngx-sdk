@@ -744,6 +744,10 @@ date, correspondent and type follow, with one request for each document. Then
 `pngx` reads the documents again until they show the change. A few hundred
 documents take less than a minute on a small server.
 
+When the server answers a change with an error of its own, or not at all, the change
+may still have been made. `pngx` reads the document back. The error of a document
+that stays `unconfirmed` then starts with what the server did.
+
 When the work of the server fails in the background, `pngx` does not learn of it. It
 waits until `--wait` is over and reports `unconfirmed`.
 
