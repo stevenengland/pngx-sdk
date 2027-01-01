@@ -17,13 +17,22 @@ def pdf_of(*texts: str) -> bytes:
 
 def page_with(text: str) -> bytes:
     """The content of a page that shows the lines of a text."""
+    return stream(drawing_of(text))
+
+
+def drawing_of(text: str) -> bytes:
+    """What a page draws to show the lines of a text."""
     lines = [b"(%s) Tj" % line.encode("cp1252") for line in text.split("\n")]
-    return stream(b"BT /F1 12 Tf 14 TL 72 700 Td %s ET" % b" T* ".join(lines))
+    return b"BT /F1 12 Tf 14 TL 72 700 Td %s ET\n" % b" T* ".join(lines)
 
 
 def stream(content: bytes) -> bytes:
     """A compressed stream."""
-    packed = zlib.compress(content)
+    return stored(zlib.compress(content))
+
+
+def stored(packed: bytes) -> bytes:
+    """A stream with bytes that are, or claim to be, compressed already."""
     return b"<</Length %d/Filter/FlateDecode>>stream\n%s\nendstream" % (
         len(packed),
         packed,
@@ -41,6 +50,28 @@ def pdf_with(*contents: bytes) -> bytes:
             b"<</Type/Pages/Kids[%s]/Count %d>>" % (kids, len(contents)),
             _FONT,
             *chain.from_iterable(zip(pages, contents, strict=True)),
+        ]
+    )
+
+
+def pdf_with_slow_fonts() -> bytes:
+    """A small PDF that keeps a reader busy for minutes before the first text.
+
+    Its page is blank and names 2000 fonts, which share one large table.
+    """
+    rows = b"".join(b"<%04X> <0041>\n" % code for code in range(60000))
+    table = b"1 begincodespacerange\n<0000> <FFFF>\nendcodespacerange\n"
+    table += b"60000 beginbfchar\n%sendbfchar\n" % rows
+    fonts = b" ".join(b"/F%d 6 0 R" % number for number in range(2000))
+    return _written(
+        [
+            _CATALOG,
+            b"<</Type/Pages/Kids[3 0 R]/Count 1>>",
+            _page(4, fonts),
+            stream(b""),
+            stream(table),
+            b"<</Type/Font/Subtype/Type0/BaseFont/A/Encoding/Identity-H"
+            b"/ToUnicode 5 0 R>>",
         ]
     )
 

@@ -1,26 +1,55 @@
 """Reading a PDF, from its bytes to the text of its pages."""
 
 import io
+import logging
+from collections.abc import Sequence
+from functools import partial
 from itertools import starmap
 
 from pypdf import PageObject, PdfReader
+from pypdf.errors import FileNotDecryptedError
 
+from pngx_sdk._pdf._pdf_error import PdfError
 from pngx_sdk._pdf._pdf_page import PdfPage
 from pngx_sdk._pdf._pdf_text import PdfText
+from pngx_sdk._pdf._stored_content import is_content_whole
+from pngx_sdk._pdf._time_limit import run_within
+
+# A file may have other bytes before its header, but no more than this.
+_HEADER_RANGE = 1024
+_HEADER = b"%PDF-"
+
+# Without a handler of its own, Python writes the warnings of the library to
+# stderr. They quote the file.
+logging.getLogger("pypdf").addHandler(logging.NullHandler())
 
 
-def read_pages(raw: bytes, first: int = 1, last: int | None = None) -> PdfText:
+def read_pages(
+    raw: bytes, first: int = 1, last: int | None = None, *, seconds: float = 60
+) -> PdfText:
     """Read the text of a PDF, or of some of its pages.
 
     Args:
         raw: The complete file.
         first: The first page to read, from 1.
         last: The last page to read. ``None`` means the last one of the file.
+        seconds: How long the whole read may take.
 
     Returns:
         The chosen pages, none when the file does not have all of them.
+
+    Raises:
+        PdfError: When the file or a chosen page cannot be read in time. No
+            other exception leaves this function.
     """
-    pages = list(PdfReader(io.BytesIO(raw)).pages)
+    try:
+        return run_within(seconds, partial(_read, raw, first, last))
+    except TimeoutError:
+        raise PdfError(f"Reading it takes longer than {seconds} seconds.") from None
+
+
+def _read(raw: bytes, first: int, last: int | None) -> PdfText:
+    pages = _pages_of(raw)
     count = len(pages)
     end = count if last is None else last
     if first < 1 or end < first or count < end:
@@ -29,6 +58,30 @@ def read_pages(raw: bytes, first: int = 1, last: int | None = None) -> PdfText:
     return PdfText(count, list(starmap(_read_page, chosen)))
 
 
+def _pages_of(raw: bytes) -> Sequence[PageObject]:
+    """Return every page of a file, none of them read yet."""
+    try:
+        pages = list(PdfReader(io.BytesIO(raw)).pages)
+    except FileNotDecryptedError:
+        raise PdfError("It needs a password.") from None
+    except Exception:
+        pages = []
+    if pages:
+        return pages
+    is_pdf = _HEADER in raw[:_HEADER_RANGE]
+    raise PdfError("It is damaged." if is_pdf else "It is no PDF.")
+
+
 def _read_page(number: int, page: PageObject) -> PdfPage:
-    text = page.extract_text()
+    try:
+        text = _whole_text(page)
+    except Exception:
+        raise PdfError(f"Its page {number} cannot be read.") from None
     return PdfPage(number, text if text.strip() else "")
+
+
+def _whole_text(page: PageObject) -> str:
+    text = page.extract_text()
+    if is_content_whole(page):
+        return text
+    raise ValueError("The library has repaired a damaged page.")
