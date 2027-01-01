@@ -14,6 +14,9 @@ DOWNLOAD = f"{DOCUMENT}download/"
 UPLOAD = f"{DOCUMENTS}post_document/"
 TASKS = "/api/tasks/"
 
+# What the server says to an upload request without a file.
+NO_FILE = {"document": ["No file was submitted."]}
+
 FULL_TEXT = "Dear tenant, this text must stay on the server."
 
 

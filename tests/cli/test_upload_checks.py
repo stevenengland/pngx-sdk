@@ -106,6 +106,27 @@ def test_a_missing_right_stops_both_runs(
     assert paperless.forms_for(UPLOAD) == []
 
 
+@_EITHER_RUN
+@pytest.mark.parametrize(
+    ("status", "code"), [(404, "unexpected_response"), (503, "server_error")]
+)
+def test_an_answer_that_shows_no_right_stops_both_runs(
+    pngx: Pngx,
+    paperless: StubPaperless,
+    bill: pathlib.Path,
+    mode: tuple[str, ...],
+    status: int,
+    code: str,
+) -> None:
+    paperless.answer(UPLOAD, b"<html>", method="POST", status=status)
+
+    run = pngx("upload", str(bill), *mode, "--json")
+
+    assert (run.envelope["ok"], run.envelope["error"]["code"]) == (False, code)
+    assert run.envelope["applied"] is False
+    assert paperless.forms_for(UPLOAD) == []
+
+
 @pytest.mark.parametrize(
     ("name", "exit_code", "words"),
     [

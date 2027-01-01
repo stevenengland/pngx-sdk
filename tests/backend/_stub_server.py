@@ -52,16 +52,19 @@ class StubPaperless:
         query: dict[str, str] | None = None,
         status: int = 200,
         headers: dict[str, str] | None = None,
+        bare: bool = False,
     ) -> None:
         """Answer requests for ``path`` that carry at least ``query``.
 
         The latest answer that fits wins. ``bytes`` go out as they are,
         everything else as JSON. ``headers`` win over the usual ones, so a
         larger ``Content-Length`` cuts the answer off. An empty one leaves the
-        header out.
+        header out. A ``bare`` answer is only for a request without a body.
         """
         raw = body if isinstance(body, bytes) else json.dumps(body).encode()
-        route = StubRoute(method, path, query or {}, status, raw, headers or {})
+        route = StubRoute(
+            method, path, query or {}, status, raw, headers or {}, bare=bare
+        )
         self.routes.insert(0, route)
 
     def queries_for(self, path: str) -> list[dict[str, str]]:

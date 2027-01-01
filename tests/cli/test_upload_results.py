@@ -10,6 +10,7 @@ from typing import Any
 import pytest
 
 from tests.backend._canned_answers import (
+    NO_FILE,
     TASKS,
     UPLOAD,
     added,
@@ -190,6 +191,7 @@ def test_a_task_id_that_steers_the_terminal_is_not_printed(
     send: Callable[[], FinishedRun], paperless: StubPaperless
 ) -> None:
     paperless.answer(UPLOAD, "a1b2\r\x1b[2Jdone", method="POST")
+    paperless.answer(UPLOAD, NO_FILE, method="POST", status=400, bare=True)
 
     run = send()
 

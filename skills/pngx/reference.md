@@ -872,6 +872,7 @@ them fails.
   could learn the result. To learn the first one, `pngx` sends an upload request
   without a file and without metadata, in the dry run too. The server refuses it and
   stores nothing, but its log shows a refused upload.
+  Any other answer than this refusal ends the run with an error, and the file is not sent.
 - The archive does not have the same file yet. `already_exists` names the documents
   that have it.
 

@@ -14,6 +14,9 @@ def take_uploads(paperless: StubPaperless) -> None:
     paperless.answer(canned.TASKS, canned.listing())
     paperless.answer(canned.UPLOAD, "a1b2", method="POST")
     paperless.answer(
+        canned.UPLOAD, canned.NO_FILE, method="POST", status=400, bare=True
+    )
+    paperless.answer(
         canned.TASKS,
         canned.listing(canned.task("success", {"document_id": 31})),
         query={"task_id": "a1b2"},
