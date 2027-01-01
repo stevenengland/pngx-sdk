@@ -1,5 +1,6 @@
 """``upload``: what is checked about the file and the token before sending."""
 
+import hashlib
 import os
 import pathlib
 import sys
@@ -7,13 +8,14 @@ from collections.abc import Callable
 
 import pytest
 
-from tests.backend._canned_answers import TASKS, UPLOAD
+from tests.backend._canned_answers import DOCUMENTS, TASKS, UPLOAD, listing
 from tests.backend._stub_server import StubPaperless
 from tests.cli._finished_run import FinishedRun
 from tests.cli._upload_archive import take_uploads
 
 Pngx = Callable[..., FinishedRun]
 _RAW = b"%PDF-1.7 invented"
+_BY_CHECKSUM = {"checksum__iexact": hashlib.sha256(_RAW).hexdigest()}
 _EITHER_RUN = pytest.mark.parametrize("mode", [(), ("--apply",)], ids=["dry", "real"])
 
 
@@ -32,11 +34,55 @@ def bill(tmp_path: pathlib.Path) -> pathlib.Path:
 
 
 @_EITHER_RUN
+def test_a_known_file_stops_and_names_the_document(
+    pngx: Pngx, paperless: StubPaperless, bill: pathlib.Path, mode: tuple[str, ...]
+) -> None:
+    copies = listing({"id": 7, "title": "Old bill"}, {"id": 5, "title": "Older"})
+    paperless.answer(DOCUMENTS, copies, query=_BY_CHECKSUM)
+
+    run = pngx("upload", str(bill), *mode, "--json")
+
+    error = run.envelope["error"]
+    assert run.exit_code == 16
+    assert (error["code"], error["existing"]) == (
+        "already_exists",
+        {"id": 7, "name": "Old bill"},
+    )
+    assert "document 5 'Older'" in error["message"]
+    assert run.envelope["applied"] is False
+    assert paperless.forms_for(UPLOAD) == []
+
+
+def test_a_known_file_is_sent_when_that_is_wanted(
+    pngx: Pngx, paperless: StubPaperless, bill: pathlib.Path
+) -> None:
+    paperless.answer(DOCUMENTS, listing({"id": 7, "title": "Old"}), query=_BY_CHECKSUM)
+
+    run = pngx("upload", str(bill), "--allow-duplicate", "--apply", "--json")
+
+    assert (run.exit_code, run.item["id"]) == (0, 31)
+    assert len(paperless.forms_for(UPLOAD)) == 1
+
+
+def test_the_file_that_was_checked_is_the_one_that_is_sent(
+    pngx: Pngx, paperless: StubPaperless, bill: pathlib.Path
+) -> None:
+    """The file may change, or go, while the run is under way."""
+    paperless.on_change = lambda: bill.unlink(missing_ok=True)
+
+    pngx("upload", str(bill), "--apply")
+
+    assert paperless.queries_for(DOCUMENTS)[0].items() >= _BY_CHECKSUM.items()
+    assert paperless.forms_for(UPLOAD)[0].raw == _RAW
+
+
+@_EITHER_RUN
 @pytest.mark.parametrize(
     ("path", "method", "words"),
     [
         (TASKS, "GET", "may not read tasks"),
         (UPLOAD, "POST", "may not add documents"),
+        (DOCUMENTS, "GET", "--allow-duplicate sends it without a check"),
     ],
 )
 def test_a_missing_right_stops_both_runs(

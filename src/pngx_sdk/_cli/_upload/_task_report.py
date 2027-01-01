@@ -11,10 +11,10 @@ from pngx_sdk._cli._changes._change_report import ChangeReport
 from pngx_sdk._cli._changes._changed_item import ChangedItem
 from pngx_sdk._cli._changes._field_change import FieldChange
 from pngx_sdk._cli._changes._outcome import Outcome
-from pngx_sdk._cli._cli_error_code import CliErrorCode
-from pngx_sdk._cli._cli_failure import CliFailure
 from pngx_sdk._cli._master_data._catalogue import Catalogue
 from pngx_sdk._cli._output._warning_code import WarningCode
+from pngx_sdk._cli._upload._copies import list_copies
+from pngx_sdk._cli._upload._task_failure import failure_of_task
 from pngx_sdk._cli._upload._upload_view import metadata_changes
 
 
@@ -46,7 +46,10 @@ class TaskReport:
         if task.state is TaskState.STORED and task.document_id:
             await self._show_created(sent, task.document_id)
             return
-        raise CliFailure(CliErrorCode.UNCONFIRMED, "The server names no new document.")
+        if task.state is not TaskState.WITHOUT_DOCUMENT:
+            failed = replace(sent, outcome=Outcome.FAILED)
+            self._changes.show([failed], applied=task.may_have_stored)
+        raise failure_of_task(task)
 
     async def _show_created(self, sent: ChangedItem, document_id: int) -> None:
         created = replace(sent, id=document_id, outcome=Outcome.CREATED)
@@ -66,4 +69,9 @@ class TaskReport:
 
     async def _stored_metadata(self, document_id: int) -> Sequence[FieldChange]:
         added = await self._uploads.added(document_id)
+        if added.copies:
+            self._changes.warn(
+                WarningCode.DUPLICATE_STORED,
+                f"The same file is also stored as {list_copies(added.copies)}.",
+            )
         return await metadata_changes(added.state, self._catalogue)

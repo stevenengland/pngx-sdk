@@ -16,6 +16,7 @@ from pngx_sdk._cli._master_data._catalogue import Catalogue
 from pngx_sdk._cli._master_data._tag_tree import TagTree
 from pngx_sdk._cli._output._run_report import report_of
 from pngx_sdk._cli._settings._load_settings import load_settings
+from pngx_sdk._cli._upload._copies import refuse_known_file
 from pngx_sdk._cli._upload._local_file import LocalFile, copy_of
 from pngx_sdk._cli._upload._requested_document import (
     document_without_names,
@@ -52,6 +53,8 @@ async def _upload(
         catalogue = Catalogue(backend.master_data, changes.warn)
         new = await look_up_document(options, known, catalogue)
         await backend.uploads.check_rights()
+        if not options.allow_duplicate:
+            await refuse_known_file(backend.uploads, local.sha256)
         planned = await _planned(new, catalogue)
         changes.show([planned], applied=False)
         if options.apply:

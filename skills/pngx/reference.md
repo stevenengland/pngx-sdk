@@ -1045,6 +1045,7 @@ the reason instead.
 | 16 | `already_exists` | An entry has exactly this name. `existing` names it | no |
 | 17 | `similar_exists` | A similar name exists. `candidates` lists them | no |
 | 18 | `unconfirmed` | The change was sent and may have been made. Look before you try again | no |
+| 19 | `processing_failed` | The server could not process the file. The message has its reason | no |
 | 20 | `partial_failure` | Some documents were not changed as asked. `items` has the result of each | no |
 | 21 | `local_file` | A local file is missing, unreadable or in the way | no |
 | 130 | `interrupted` | Stopped with Ctrl-C | no |
@@ -1066,5 +1067,6 @@ never changes the exit code.
 | `unconfirmed_token` | The server answered without confirming the token |
 | `token_stays_valid` | The login was removed, but the token still works on the server |
 | `token_variable_set` | `PNGX_TOKEN` is set and wins over a stored login |
+| `duplicate_stored` | The server stored the file next to a document that has the same one |
 | `unread_document` | The document was created, but its metadata could not be read. `changes` is the plan. |
 | `unreadable_name` | The token may not read a name. The id stands for it. |

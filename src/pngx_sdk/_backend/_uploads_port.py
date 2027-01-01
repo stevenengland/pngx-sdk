@@ -1,8 +1,10 @@
 """The operations that add a file to the archive."""
 
+from collections.abc import Sequence
 from typing import BinaryIO, Protocol
 
 from pngx_sdk._backend._added_document import AddedDocument
+from pngx_sdk._backend._document_copy import DocumentCopy
 from pngx_sdk._backend._new_document import NewDocument
 from pngx_sdk._backend._upload_task import UploadTask
 
@@ -18,6 +20,13 @@ class UploadsPort(Protocol):
         """Fail when the token may not add documents or may not read tasks.
 
         It writes nothing.
+        """
+        ...
+
+    async def find_copies(self, sha256: str) -> Sequence[DocumentCopy]:
+        """Return the documents whose original has this checksum.
+
+        Documents in the trash and those that the token may not see are missing.
         """
         ...
 

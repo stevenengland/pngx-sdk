@@ -20,9 +20,11 @@ from pngx_sdk._backend._upload_task import UploadTask
 from pngx_sdk._backends._factory import open_backend
 from tests.backend._canned_answers import (
     DOCUMENT,
+    DOCUMENTS,
     TASKS,
     UPLOAD,
     added,
+    failed_task,
     listing,
     task,
 )
@@ -140,6 +142,7 @@ async def test_a_large_file_is_read_in_portions(paperless: StubPaperless) -> Non
         (401, {"detail": "Invalid token."}, ErrorKind.UNAUTHENTICATED, False),
         (403, b"Insufficient permissions", ErrorKind.FORBIDDEN, False),
         (302, {}, ErrorKind.UNEXPECTED_RESPONSE, False),
+        (413, b"<html>", ErrorKind.INVALID_REQUEST, False),
         (500, b"<html>", ErrorKind.SERVER_ERROR, True),
         (200, b"<html>", ErrorKind.UNEXPECTED_RESPONSE, True),
         (NO_ANSWER, b"", ErrorKind.UNREACHABLE, True),
@@ -165,6 +168,42 @@ async def test_a_failure_tells_whether_the_file_may_have_arrived(
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize(
+    ("status", "body", "words"),
+    [
+        (400, {"document": ["File type a/b not supported"]}, "File type a/b"),
+        (413, b"<html>", "of this size"),
+    ],
+)
+async def test_a_refused_file_has_the_reason_of_the_server(
+    paperless: StubPaperless, status: int, body: object, words: str
+) -> None:
+    paperless.answer(UPLOAD, body, method="POST", status=status)
+
+    with pytest.raises(BackendError, match=words):
+        await _send(paperless, NewDocument("bill.pdf"))
+
+
+@pytest.mark.asyncio
+async def test_copies_are_found_by_their_checksum(paperless: StubPaperless) -> None:
+    paperless.answer(DOCUMENTS, listing({"id": 7, "title": "Bill"}))
+
+    copies = await _with_backend(
+        paperless, lambda backend: backend.uploads.find_copies("ab12")
+    )
+
+    assert list(copies) == [DocumentCopy(7, "Bill")]
+    assert paperless.queries_for(DOCUMENTS) == [
+        {"checksum__iexact": "ab12", "fields": "id,title"}
+    ]
+
+
+_TRACED = failed_task("bill.pdf: InputFileError: ")
+_SCRIPT = failed_task("Error while executing post-consume script: no")
+_WORKER = failed_task("Worker exited prematurely.", "WorkerLostError")
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
     ("answer", "expected"),
     [
         (task("pending"), {"state": TaskState.RUNNING}),
@@ -172,6 +211,50 @@ async def test_a_failure_tells_whether_the_file_may_have_arrived(
         (
             task("success", {"document_id": 7}),
             {"state": TaskState.STORED, "document_id": 7},
+        ),
+        (
+            task("failure", {"duplicate_of": 7, "duplicate_in_trash": False}),
+            {"state": TaskState.DUPLICATE, "document_id": 7},
+        ),
+        (
+            task("failure", {"duplicate_of": 7, "duplicate_in_trash": True}),
+            {"state": TaskState.DUPLICATE, "document_id": 7, "in_trash": True},
+        ),
+        (
+            _TRACED,
+            {"state": TaskState.FAILED, "reason": "bill.pdf: InputFileError:"},
+        ),
+        (
+            _SCRIPT,
+            {
+                "state": TaskState.FAILED,
+                "reason": "Error while executing post-consume script: no",
+                "may_have_stored": True,
+            },
+        ),
+        (
+            _WORKER,
+            {
+                "state": TaskState.FAILED,
+                "reason": "Worker exited prematurely.",
+                "may_have_stored": True,
+            },
+        ),
+        (
+            task("revoked", {"reason": "Task terminated during execution."}),
+            {
+                "state": TaskState.FAILED,
+                "reason": "Task terminated during execution.",
+                "may_have_stored": True,
+            },
+        ),
+        (task("failure"), {"state": TaskState.FAILED, "may_have_stored": True}),
+        (
+            task("success", {"reason": "Barcode splitting complete!"}),
+            {
+                "state": TaskState.WITHOUT_DOCUMENT,
+                "reason": "Barcode splitting complete!",
+            },
         ),
     ],
 )
@@ -259,9 +342,10 @@ async def test_the_question_for_the_rights_carries_no_file_and_no_metadata(
     [
         (TASKS, lambda backend: backend.uploads.check_rights()),
         (TASKS, lambda backend: backend.uploads.task("a1b2")),
+        (DOCUMENTS, lambda backend: backend.uploads.find_copies("ab12")),
         (DOCUMENT, lambda backend: backend.uploads.added(1423)),
     ],
-    ids=["rights", "task", "added"],
+    ids=["rights", "task", "copies", "added"],
 )
 @pytest.mark.parametrize(
     ("status", "body", "kind"),

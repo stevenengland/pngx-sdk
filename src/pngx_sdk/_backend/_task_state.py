@@ -8,4 +8,6 @@ class TaskState(Enum):
 
     RUNNING = auto()
     STORED = auto()
+    DUPLICATE = auto()
     FAILED = auto()
+    WITHOUT_DOCUMENT = auto()

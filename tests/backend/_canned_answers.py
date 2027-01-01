@@ -98,6 +98,16 @@ def task(status: str, result: dict[str, Any] | None = None) -> dict[str, Any]:
     }
 
 
+def failed_task(message: str, error_type: str = "ConsumerError") -> dict[str, Any]:
+    """A task whose file the server could not process."""
+    result = {
+        "error_type": error_type,
+        "error_message": message,
+        "traceback": 'File "/usr/src/paperless/src/documents/consumer.py", line 252',
+    }
+    return task("failure", result)
+
+
 def added(document_id: int, **changes: Any) -> dict[str, Any]:
     """A document as it is read after its upload."""
     return {**editable(document_id), "duplicate_documents": [], **changes}

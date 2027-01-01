@@ -1,5 +1,6 @@
 """The file to send."""
 
+import hashlib
 import pathlib
 import shutil
 import tempfile
@@ -18,10 +19,12 @@ class LocalFile:
 
     Attributes:
         name: The name of the file without its directory.
+        sha256: The checksum of ``raw``.
         raw: The copy, open at its beginning.
     """
 
     name: str
+    sha256: str
     raw: BinaryIO = field(repr=False)
 
 
@@ -50,7 +53,9 @@ def copy_of(given: str) -> Iterator[LocalFile]:
         if not raw.tell():
             raise CliFailure(CliErrorCode.INVALID_VALUE, f"{path} is empty.")
         raw.seek(0)
-        yield LocalFile(path.name, raw)
+        sha256 = hashlib.file_digest(raw, "sha256").hexdigest()
+        raw.seek(0)
+        yield LocalFile(path.name, sha256, raw)
 
 
 def _copy(path: pathlib.Path, raw: BinaryIO) -> None:

@@ -44,6 +44,12 @@ class UploadOptions(SharedOptions):
             help="Custom field to set. Can be repeated.",
         ),
     ] = None
+    allow_duplicate: Annotated[
+        bool,
+        typer.Option(
+            "--allow-duplicate", help="Send the file even if the archive has it."
+        ),
+    ] = False
     apply: ApplyOption = False
     wait: WaitOption = 120
 
