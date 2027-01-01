@@ -5,9 +5,11 @@ import logging
 from collections.abc import Sequence
 from functools import partial
 from itertools import starmap
+from typing import cast
 
 from pypdf import PageObject, PdfReader
 from pypdf.errors import FileNotDecryptedError
+from pypdf.generic import DictionaryObject
 
 from pngx_sdk._pdf._dropped_forms import DroppedForms
 from pngx_sdk._pdf._pdf_error import PdfError
@@ -62,15 +64,27 @@ def _read(raw: bytes, first: int, last: int | None) -> PdfText:
 def _pages_of(raw: bytes) -> Sequence[PageObject]:
     """Return every page of a file, none of them read yet."""
     try:
-        pages = list(PdfReader(io.BytesIO(raw)).pages)
+        pages = _listed_pages(raw)
     except FileNotDecryptedError:
         raise PdfError("It needs a password.") from None
     except Exception:
-        pages = []
+        pages = ()
     if pages:
         return pages
     is_pdf = _HEADER in raw[:_HEADER_RANGE]
     raise PdfError("It is damaged." if is_pdf else "It is no PDF.")
+
+
+def _listed_pages(raw: bytes) -> Sequence[PageObject]:
+    """Return the pages that the library finds, or none when some are lost.
+
+    The library passes over a page that it cannot find, and the pages after
+    it would move up. The page tree says how many there are.
+    """
+    reader = PdfReader(io.BytesIO(raw))
+    pages = list(reader.pages)
+    tree = cast(DictionaryObject, reader.root_object["/Pages"])
+    return pages if len(pages) >= cast(int, tree["/Count"]) else ()
 
 
 def _read_page(number: int, page: PageObject) -> PdfPage:

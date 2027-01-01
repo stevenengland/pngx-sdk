@@ -122,6 +122,21 @@ def test_a_file_that_cannot_be_read_says_why(raw: bytes, reason: str) -> None:
     assert str(refused.value) == reason
 
 
+@pytest.mark.parametrize(
+    ("stored", "damaged"),
+    [
+        pytest.param(b" 6 0 R", b" 0 0 R", id="a-page-is-lost"),
+        pytest.param(b"/Count 3", b"/Cxunt 3", id="no-count"),
+    ],
+)
+def test_a_file_that_lost_a_page_is_damaged(stored: bytes, damaged: bytes) -> None:
+    """The library reads the other pages, and the later ones get wrong numbers."""
+    raw = pdf_of("Garten", "Fenster", "Keller").replace(stored, damaged, 1)
+
+    with pytest.raises(PdfError, match="It is damaged."):
+        read_pages(raw)
+
+
 def test_an_encrypted_file_needs_its_password_only_when_it_has_one() -> None:
     opens = (_ASSETS / "encrypted_opens_without_password.pdf").read_bytes()
     closed = (_ASSETS / "encrypted_needs_password.pdf").read_bytes()

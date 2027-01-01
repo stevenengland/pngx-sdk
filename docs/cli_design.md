@@ -105,6 +105,9 @@ Reading a PDF ends after 60 seconds, because a small crafted file can keep the l
 for much longer. The limit covers the whole read, also the loading of the fonts. One code,
 `unreadable_pdf`, stands for every file that cannot be read by page.
 
+`pypdf` also passes over a page that it cannot find, and the pages after it would get numbers
+that are too low. A file with fewer pages than its page tree counts is therefore damaged.
+
 `pypdf` repairs a damaged page as far as it can and says nothing, so a part of the text can be
 gone. `pngx` therefore compares the compressed streams behind the text of each page with their
 checksums: the content, the form objects, which can hold a whole text layer, and the tables and
