@@ -1,18 +1,16 @@
 """What every backend must do to change documents."""
 
 import traceback
-from collections.abc import Awaitable, Callable, Iterator
+from collections.abc import Awaitable, Callable
 from datetime import date
 from typing import Any
 
 import pytest
 
 from pngx_sdk._backend._backend_error import BackendError
-from pngx_sdk._backend._connection import Connection
 from pngx_sdk._backend._document_state import DocumentState
 from pngx_sdk._backend._error_kind import ErrorKind
 from pngx_sdk._backend._port import Backend
-from pngx_sdk._backends._factory import open_backend
 from tests.backend._canned_answers import (
     BULK_EDIT,
     DOCUMENT,
@@ -20,24 +18,10 @@ from tests.backend._canned_answers import (
     editable,
     listing,
 )
-from tests.backend._stub_server import NO_ANSWER, StubPaperless, serve
-
-_TOKEN = "stub-credential"
+from tests.backend._with_backend import TOKEN, with_backend
+from tests.backend._stub_server import NO_ANSWER, StubPaperless
 
 Change = Callable[[Backend], Awaitable[None]]
-
-
-@pytest.fixture
-def paperless() -> Iterator[StubPaperless]:
-    with serve(StubPaperless()) as stub:
-        yield stub
-
-
-async def _with_backend[Answer](
-    stub: StubPaperless, ask: Callable[[Backend], Awaitable[Answer]]
-) -> Answer:
-    async with open_backend(Connection(stub.url, _TOKEN)) as backend:
-        return await ask(backend)
 
 
 @pytest.mark.asyncio
@@ -53,7 +37,7 @@ async def test_the_states_of_many_documents_come_without_their_text(
     )
     paperless.answer(DOCUMENTS, listing(found))
 
-    states = await _with_backend(
+    states = await with_backend(
         paperless, lambda backend: backend.documents.states([7, 99])
     )
 
@@ -79,7 +63,7 @@ async def test_a_few_hundred_ids_are_read_in_portions(paperless: StubPaperless) 
     hostile = "https://elsewhere.example.com/?page=2"
     paperless.answer(DOCUMENTS, listing(editable(1), next_link=hostile))
 
-    await _with_backend(
+    await with_backend(
         paperless, lambda backend: backend.documents.states(range(1, 251))
     )
 
@@ -109,10 +93,10 @@ async def test_a_failed_reading_has_a_kind_and_shows_no_token(
     paperless.answer(DOCUMENTS, body, status=status)
 
     with pytest.raises(BackendError) as caught:
-        await _with_backend(paperless, lambda backend: backend.documents.states([7]))
+        await with_backend(paperless, lambda backend: backend.documents.states([7]))
 
     assert caught.value.kind is kind
-    assert _TOKEN not in "".join(traceback.format_exception(caught.value))
+    assert TOKEN not in "".join(traceback.format_exception(caught.value))
 
 
 @pytest.mark.asyncio
@@ -120,7 +104,7 @@ async def test_only_the_named_properties_are_sent(paperless: StubPaperless) -> N
     """The server ignores a property that ``fields`` leaves out, without an error."""
     paperless.answer(DOCUMENT, {"id": 1423}, method="PATCH")
 
-    await _with_backend(
+    await with_backend(
         paperless,
         lambda backend: backend.documents.update(
             1423, {"created": date(2026, 12, 31), "correspondent": None}
@@ -140,20 +124,20 @@ async def test_a_document_that_is_gone_is_not_found(paperless: StubPaperless) ->
     paperless.answer(DOCUMENT, {"detail": "Not found."}, method="PATCH", status=404)
 
     with pytest.raises(BackendError) as caught:
-        await _with_backend(
+        await with_backend(
             paperless, lambda backend: backend.documents.update(1423, {"title": "New"})
         )
 
     error = caught.value
     assert (error.kind, error.may_have_written) == (ErrorKind.NOT_FOUND, False)
-    assert _TOKEN not in "".join(traceback.format_exception(error))
+    assert TOKEN not in "".join(traceback.format_exception(error))
 
 
 @pytest.mark.asyncio
 async def test_tags_are_added_and_removed_in_one_call(paperless: StubPaperless) -> None:
     paperless.answer(BULK_EDIT, {"result": "OK", "task_id": "a1"}, method="POST")
 
-    await _with_backend(
+    await with_backend(
         paperless,
         lambda backend: backend.documents.modify_tags([7, 9], add={3}, remove={8}),
     )
@@ -171,7 +155,7 @@ async def test_tags_are_added_and_removed_in_one_call(paperless: StubPaperless) 
 async def test_fields_are_set_and_removed_in_one_call(paperless: StubPaperless) -> None:
     paperless.answer(BULK_EDIT, {"result": "OK", "task_id": "a1"}, method="POST")
 
-    await _with_backend(
+    await with_backend(
         paperless,
         lambda backend: backend.documents.modify_fields(
             [7, 9], assign={1: "R-1", 2: True, 3: [15], 4: None}, remove=[5]
@@ -242,12 +226,12 @@ async def test_a_failure_tells_whether_the_change_may_have_been_made(
     paperless.answer(path, body, method=method, status=status)
 
     with pytest.raises(BackendError) as caught:
-        await _with_backend(paperless, change)
+        await with_backend(paperless, change)
 
     error = caught.value
     assert (error.kind, error.may_have_written) == (kind, may_have_written)
     assert len(paperless.changes_for(path)) == 1
-    assert _TOKEN not in "".join(traceback.format_exception(error))
+    assert TOKEN not in "".join(traceback.format_exception(error))
 
 
 @pytest.mark.asyncio
@@ -274,7 +258,7 @@ async def test_a_bulk_edit_that_the_server_could_not_carry_out_is_its_failure(
     )
 
     with pytest.raises(BackendError) as caught:
-        await _with_backend(paperless, change)
+        await with_backend(paperless, change)
 
     error = caught.value
     assert (error.kind, error.may_have_written) == (ErrorKind.SERVER_ERROR, True)

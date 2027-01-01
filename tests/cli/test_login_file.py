@@ -32,9 +32,8 @@ def test_the_directory_is_the_usual_one_of_the_system(
     system: str,
     variables: dict[str, str],
     expected: str,
+    logged_in: None,
 ) -> None:
-    monkeypatch.setenv("PNGX_URL", paperless.url)
-    monkeypatch.setenv("PNGX_TOKEN", "stub-credential")
     for name in ("PNGX_CONFIG_DIR", "XDG_CONFIG_HOME", "APPDATA"):
         monkeypatch.delenv(name, raising=False)
     for name, folder in variables.items():

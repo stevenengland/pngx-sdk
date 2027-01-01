@@ -37,13 +37,11 @@ Pngx = Callable[..., FinishedRun]
 def test_the_file_stays_in_the_directory_under_a_safe_name(
     pngx: Pngx,
     paperless: StubPaperless,
-    monkeypatch: pytest.MonkeyPatch,
     tmp_path: pathlib.Path,
     proposed: str,
     expected: str,
+    logged_in: None,
 ) -> None:
-    monkeypatch.setenv("PNGX_URL", paperless.url)
-    monkeypatch.setenv("PNGX_TOKEN", "stub-credential")
     paperless.answer(DOCUMENT, {"id": 1423})
     paperless.answer(DOWNLOAD, b"%PDF", headers=file_headers(proposed))
     folder = tmp_path / "current"

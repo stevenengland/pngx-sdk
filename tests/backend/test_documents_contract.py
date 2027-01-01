@@ -1,7 +1,6 @@
 """What every backend must do to search documents."""
 
 import traceback
-from collections.abc import Iterator
 from datetime import date
 from typing import Any
 
@@ -19,12 +18,6 @@ from tests.backend._canned_answers import DOCUMENTS, FULL_TEXT, document, hit, l
 from tests.backend._stub_server import StubPaperless, serve
 
 _TOKEN = "stub-credential"
-
-
-@pytest.fixture
-def paperless() -> Iterator[StubPaperless]:
-    with serve(StubPaperless()) as stub:
-        yield stub
 
 
 async def _search(

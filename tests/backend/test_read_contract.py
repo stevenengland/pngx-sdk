@@ -1,7 +1,6 @@
 """What every backend must do to read one document."""
 
 import traceback
-from collections.abc import Iterator
 from datetime import UTC, date, datetime
 
 import pytest
@@ -12,15 +11,9 @@ from pngx_sdk._backend._document import Document
 from pngx_sdk._backend._error_kind import ErrorKind
 from pngx_sdk._backends._factory import open_backend
 from tests.backend._canned_answers import DOCUMENT, FULL_TEXT, full_document
-from tests.backend._stub_server import StubPaperless, serve
+from tests.backend._stub_server import StubPaperless
 
 _TOKEN = "stub-credential"
-
-
-@pytest.fixture
-def paperless() -> Iterator[StubPaperless]:
-    with serve(StubPaperless()) as stub:
-        yield stub
 
 
 async def _read(stub: StubPaperless, *, with_text: bool = False) -> Document:

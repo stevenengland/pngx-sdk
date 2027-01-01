@@ -1,7 +1,6 @@
 """What every backend must do to download the file of a document."""
 
 import traceback
-from collections.abc import Iterator
 
 import pytest
 
@@ -18,10 +17,9 @@ _FILE = b"%PDF-1.7 \x00\xff invented"
 
 
 @pytest.fixture
-def paperless() -> Iterator[StubPaperless]:
-    with serve(StubPaperless()) as stub:
-        stub.answer(DOCUMENT, {"id": 1423})
-        yield stub
+def paperless(paperless: StubPaperless) -> StubPaperless:
+    paperless.answer(DOCUMENT, {"id": 1423})
+    return paperless
 
 
 async def _download(stub: StubPaperless, *, original: bool = False) -> DocumentFile:

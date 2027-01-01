@@ -22,9 +22,7 @@ _KINDS = (
 
 
 @pytest.fixture(autouse=True)
-def archive(paperless: StubPaperless, monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv("PNGX_URL", paperless.url)
-    monkeypatch.setenv("PNGX_TOKEN", "stub-credential")
+def archive(paperless: StubPaperless, logged_in: None) -> None:
     for path in (canned.CORRESPONDENTS, canned.DOCUMENT_TYPES, canned.TAGS):
         paperless.answer(path, canned.listing(canned.entry(12, _HOSTILE)))
     paperless.answer(

@@ -9,12 +9,7 @@ from tests.backend._stub_server import StubPaperless
 from tests.cli._finished_run import FinishedRun
 
 Pngx = Callable[..., FinishedRun]
-
-
-@pytest.fixture(autouse=True)
-def login(paperless: StubPaperless, monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv("PNGX_URL", paperless.url)
-    monkeypatch.setenv("PNGX_TOKEN", "stub-credential")
+pytestmark = pytest.mark.usefixtures("logged_in")
 
 
 _SIMILAR = [

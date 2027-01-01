@@ -22,10 +22,8 @@ _FOREIGN = editable(17, user_can_change=False)
 
 
 @pytest.fixture(autouse=True)
-def archive(paperless: StubPaperless, monkeypatch: pytest.MonkeyPatch) -> None:
+def archive(paperless: StubPaperless, logged_in: None) -> None:
     """Document 7 without a field, 15 and 16 to link to, and 17 of somebody else."""
-    monkeypatch.setenv("PNGX_URL", paperless.url)
-    monkeypatch.setenv("PNGX_TOKEN", "stub-credential")
     paperless.answer(
         CUSTOM_FIELDS,
         listing(

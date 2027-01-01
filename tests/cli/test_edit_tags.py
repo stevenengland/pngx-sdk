@@ -21,10 +21,8 @@ Pngx = Callable[..., FinishedRun]
 
 
 @pytest.fixture(autouse=True)
-def archive(paperless: StubPaperless, monkeypatch: pytest.MonkeyPatch) -> None:
+def archive(paperless: StubPaperless, logged_in: None) -> None:
     """Finance (1) > Tax (2) > Tax 2026 (3), and Flat (4)."""
-    monkeypatch.setenv("PNGX_URL", paperless.url)
-    monkeypatch.setenv("PNGX_TOKEN", "stub-credential")
     paperless.answer(
         TAGS,
         listing(

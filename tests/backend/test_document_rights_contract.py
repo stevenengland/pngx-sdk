@@ -1,7 +1,7 @@
 """How every backend finds out which documents a token may change."""
 
 import traceback
-from collections.abc import Iterator, Mapping, Sequence
+from collections.abc import Mapping, Sequence
 
 import pytest
 
@@ -15,16 +15,17 @@ from tests.backend._canned_answers import (
     editable,
     listing,
 )
-from tests.backend._stub_server import NO_ANSWER, StubPaperless, serve
+from tests.backend._stub_server import NO_ANSWER, StubPaperless
 
 _TOKEN = "stub-credential"
 
 
 @pytest.fixture
-def paperless() -> Iterator[StubPaperless]:
-    with serve(StubPaperless()) as stub:
-        stub.answer(DOCUMENTS, listing(editable(7, user_can_change=False), editable(9)))
-        yield stub
+def paperless(paperless: StubPaperless) -> StubPaperless:
+    paperless.answer(
+        DOCUMENTS, listing(editable(7, user_can_change=False), editable(9))
+    )
+    return paperless
 
 
 async def _rights(stub: StubPaperless, ids: Sequence[int]) -> Mapping[int, bool]:

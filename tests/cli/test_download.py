@@ -23,11 +23,12 @@ _posix_only = pytest.mark.skipif(
 
 @pytest.fixture(autouse=True)
 def folder(
-    paperless: StubPaperless, monkeypatch: pytest.MonkeyPatch, tmp_path: pathlib.Path
+    paperless: StubPaperless,
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: pathlib.Path,
+    logged_in: None,
 ) -> pathlib.Path:
     """An empty current directory, and a server with one document."""
-    monkeypatch.setenv("PNGX_URL", paperless.url)
-    monkeypatch.setenv("PNGX_TOKEN", "stub-credential")
     paperless.answer(DOCUMENT, {"id": 1423})
     headers = file_headers(_NAME)
     paperless.answer(DOWNLOAD, _ARCHIVED, headers=headers)

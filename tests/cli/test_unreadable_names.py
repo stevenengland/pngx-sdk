@@ -26,12 +26,8 @@ Pngx = Callable[..., FinishedRun]
     ids=["entry-of-another-user", "no-permission-for-the-kind"],
 )
 def archive(
-    request: pytest.FixtureRequest,
-    paperless: StubPaperless,
-    monkeypatch: pytest.MonkeyPatch,
+    request: pytest.FixtureRequest, paperless: StubPaperless, logged_in: None
 ) -> None:
-    monkeypatch.setenv("PNGX_URL", paperless.url)
-    monkeypatch.setenv("PNGX_TOKEN", "stub-credential")
     status, body = request.param
     paperless.answer(CORRESPONDENTS, body, status=status)
     paperless.answer(

@@ -22,9 +22,7 @@ Pngx = Callable[..., FinishedRun]
 
 
 @pytest.fixture(autouse=True)
-def archive(paperless: StubPaperless, monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv("PNGX_URL", paperless.url)
-    monkeypatch.setenv("PNGX_TOKEN", "stub-credential")
+def archive(paperless: StubPaperless, logged_in: None) -> None:
     paperless.answer(
         CORRESPONDENTS,
         listing(entry(7, "Example Ltd"), entry(12, "Stadtwerke")),

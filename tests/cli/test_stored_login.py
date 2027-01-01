@@ -171,11 +171,9 @@ def test_a_damaged_file_is_refused_until_the_next_login(
 def test_a_damaged_file_does_not_stop_a_run_that_does_not_need_it(
     pngx: Pngx,
     paperless: StubPaperless,
-    monkeypatch: pytest.MonkeyPatch,
     credentials_file: pathlib.Path,
+    logged_in: None,
 ) -> None:
     _store(credentials_file, "")
-    monkeypatch.setenv("PNGX_URL", paperless.url)
-    monkeypatch.setenv("PNGX_TOKEN", "stub-credential")
 
     assert pngx("auth", "status").exit_code == 0

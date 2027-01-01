@@ -20,10 +20,8 @@ Pngx = Callable[..., FinishedRun]
 
 
 @pytest.fixture(autouse=True)
-def archive(paperless: StubPaperless, monkeypatch: pytest.MonkeyPatch) -> None:
+def archive(paperless: StubPaperless, logged_in: None) -> None:
     """The token may change 7 and 9, and only read 8."""
-    monkeypatch.setenv("PNGX_URL", paperless.url)
-    monkeypatch.setenv("PNGX_TOKEN", "stub-credential")
     paperless.answer(TAGS, listing(entry(4, "Flat")))
     _store(paperless, tags=[])
     paperless.answer(f"{DOCUMENTS}7/", description("PUT"), method="OPTIONS")

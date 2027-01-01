@@ -15,10 +15,11 @@ _KNOWS_UMLAUTS = pytest.mark.parametrize("encoding", ["utf-8", "cp1252"])
 
 @pytest.fixture(autouse=True)
 def login(
-    paperless: StubPaperless, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+    paperless: StubPaperless,
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    logged_in: None,
 ) -> None:
-    monkeypatch.setenv("PNGX_URL", paperless.url)
-    monkeypatch.setenv("PNGX_TOKEN", "stub-credential")
     # The path of the login file is part of the output.
     monkeypatch.setenv("PNGX_CONFIG_DIR", str(tmp_path / "W\u00e4rme"))
 

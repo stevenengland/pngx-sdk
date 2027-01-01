@@ -6,7 +6,6 @@ this module untouched: it passes again once the replacement is complete.
 
 import socket
 import traceback
-from collections.abc import Iterator
 
 import pytest
 
@@ -18,12 +17,6 @@ from pngx_sdk._backends._factory import open_backend
 from tests.backend._stub_server import StubPaperless, serve
 
 _TOKEN = "stub-credential"
-
-
-@pytest.fixture
-def paperless() -> Iterator[StubPaperless]:
-    with serve(StubPaperless()) as stub:
-        yield stub
 
 
 async def _failure(connection: Connection) -> BackendError:

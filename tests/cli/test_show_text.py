@@ -14,9 +14,7 @@ _TEXT = "Dear tenant,\n\tadvance\t120 \u20ac\n\nStadtwerke"
 
 
 @pytest.fixture(autouse=True)
-def archive(paperless: StubPaperless, monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv("PNGX_URL", paperless.url)
-    monkeypatch.setenv("PNGX_TOKEN", "stub-credential")
+def archive(paperless: StubPaperless, logged_in: None) -> None:
     paperless.answer(DOCUMENT, full_document(content=_TEXT))
 
 

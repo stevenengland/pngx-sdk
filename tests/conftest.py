@@ -1,12 +1,13 @@
 import os
 import pathlib
-from collections.abc import Generator
+from collections.abc import Generator, Iterator
 
 import pytest
 from mockito import unstub as mockito_unstub
 
 from tests._colour_forcing import COLOUR_FORCING_ENV
 from tests._own_settings import settings_in
+from tests.backend._stub_server import StubPaperless, serve
 
 # The slow tiers are not even imported unless tools/tests.py asks for them.
 _TIER_SWITCHES = (
@@ -17,6 +18,13 @@ _TIER_SWITCHES = (
 collect_ignore_glob = [
     pattern for switch, pattern in _TIER_SWITCHES if not os.environ.get(switch)
 ]
+
+
+@pytest.fixture
+def paperless() -> Iterator[StubPaperless]:
+    """A stub server that stands in for Paperless-ngx."""
+    with serve(StubPaperless()) as stub:
+        yield stub
 
 
 @pytest.fixture(autouse=True)

@@ -20,10 +20,8 @@ Pngx = Callable[..., FinishedRun]
 
 
 @pytest.fixture(autouse=True)
-def archive(paperless: StubPaperless, monkeypatch: pytest.MonkeyPatch) -> None:
+def archive(paperless: StubPaperless, logged_in: None) -> None:
     """Documents 7 and 9. Each change of one of them is accepted."""
-    monkeypatch.setenv("PNGX_URL", paperless.url)
-    monkeypatch.setenv("PNGX_TOKEN", "stub-credential")
     paperless.answer(
         CORRESPONDENTS, listing(entry(12, "Stadtwerke"), entry(13, "Example Ltd"))
     )

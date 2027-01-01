@@ -29,10 +29,8 @@ _RENAMED: dict[str, object] = {"title": "New"}
 
 
 @pytest.fixture(autouse=True)
-def archive(paperless: StubPaperless, monkeypatch: pytest.MonkeyPatch) -> None:
+def archive(paperless: StubPaperless, logged_in: None) -> None:
     """Documents 7, 8 and 9. The server accepts every change and shows none."""
-    monkeypatch.setenv("PNGX_URL", paperless.url)
-    monkeypatch.setenv("PNGX_TOKEN", "stub-credential")
     paperless.answer(TAGS, listing(entry(4, "Flat")))
     _store(paperless, {})
     for each in (7, 8, 9):

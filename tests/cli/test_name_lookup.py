@@ -17,13 +17,7 @@ Pngx = Callable[..., FinishedRun]
 
 
 @pytest.fixture(autouse=True)
-def login(paperless: StubPaperless, monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv("PNGX_URL", paperless.url)
-    monkeypatch.setenv("PNGX_TOKEN", "stub-credential")
-
-
-@pytest.fixture(autouse=True)
-def fields(login: None, paperless: StubPaperless) -> None:
+def fields(logged_in: None, paperless: StubPaperless) -> None:
     paperless.answer(
         CUSTOM_FIELDS,
         listing(

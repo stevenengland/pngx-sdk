@@ -1,7 +1,7 @@
 """What every backend must do to read master data."""
 
 import traceback
-from collections.abc import Awaitable, Callable, Iterator, Sequence
+from collections.abc import Awaitable, Callable, Sequence
 
 import pytest
 
@@ -43,12 +43,6 @@ _EVERY_KIND = pytest.mark.parametrize(
         (CUSTOM_FIELDS, lambda backend: backend.master_data.custom_fields()),
     ],
 )
-
-
-@pytest.fixture
-def paperless() -> Iterator[StubPaperless]:
-    with serve(StubPaperless()) as stub:
-        yield stub
 
 
 async def _entries(stub: StubPaperless, read: Read) -> Sequence[MasterDataEntry]:

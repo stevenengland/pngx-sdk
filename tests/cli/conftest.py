@@ -7,19 +7,20 @@ import os
 import pathlib
 import socket
 import sys
-from collections.abc import Callable, Iterator
+from collections.abc import Callable
 from importlib import metadata
 
 import pytest
 
-from tests.backend._stub_server import StubPaperless, serve
+from tests.backend._stub_server import StubPaperless
 from tests.cli._finished_run import FinishedRun
 
 
 @pytest.fixture
-def paperless() -> Iterator[StubPaperless]:
-    with serve(StubPaperless()) as stub:
-        yield stub
+def logged_in(paperless: StubPaperless, monkeypatch: pytest.MonkeyPatch) -> None:
+    """The variables name the stub server and a token."""
+    monkeypatch.setenv("PNGX_URL", paperless.url)
+    monkeypatch.setenv("PNGX_TOKEN", "stub-credential")
 
 
 @pytest.fixture

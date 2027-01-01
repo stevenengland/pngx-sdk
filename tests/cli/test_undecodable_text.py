@@ -14,9 +14,7 @@ _BROKEN = "M\udcfcller"
 
 
 @pytest.fixture(autouse=True)
-def archive(paperless: StubPaperless, monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv("PNGX_URL", paperless.url)
-    monkeypatch.setenv("PNGX_TOKEN", "stub-credential")
+def archive(paperless: StubPaperless, logged_in: None) -> None:
     fields = listing(custom_field(1, "Note", "longtext"))
     paperless.answer(CUSTOM_FIELDS, fields)
 

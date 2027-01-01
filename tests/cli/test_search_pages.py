@@ -13,9 +13,7 @@ Pngx = Callable[..., FinishedRun]
 
 
 @pytest.fixture(autouse=True)
-def login(paperless: StubPaperless, monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv("PNGX_URL", paperless.url)
-    monkeypatch.setenv("PNGX_TOKEN", "stub-credential")
+def login(paperless: StubPaperless, logged_in: None) -> None:
     paperless.answer(
         DOCUMENTS,
         listing(document(1), count=3, next_link="https://elsewhere.example.com/"),

@@ -1,7 +1,6 @@
 """What every backend must send for conditions on custom fields."""
 
 import json
-from collections.abc import Iterator
 
 import pytest
 
@@ -16,7 +15,7 @@ from pngx_sdk._backend._field_condition import FieldCondition
 from pngx_sdk._backend._field_value import FieldValue
 from pngx_sdk._backends._factory import open_backend
 from tests.backend._canned_answers import DOCUMENTS, listing
-from tests.backend._stub_server import StubPaperless, serve
+from tests.backend._stub_server import StubPaperless
 
 _TOKEN = "stub-credential"
 _REFERENCE = CustomField(5, "Reference", "string", {})
@@ -33,10 +32,9 @@ _BLANK_AMOUNT = [
 
 
 @pytest.fixture
-def paperless() -> Iterator[StubPaperless]:
-    with serve(StubPaperless()) as stub:
-        stub.answer(DOCUMENTS, listing())
-        yield stub
+def paperless(paperless: StubPaperless) -> StubPaperless:
+    paperless.answer(DOCUMENTS, listing())
+    return paperless
 
 
 async def _search(stub: StubPaperless, filters: DocumentFilters) -> None:

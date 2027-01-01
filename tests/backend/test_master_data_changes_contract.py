@@ -1,7 +1,7 @@
 """What every backend must do to create master data."""
 
 import traceback
-from collections.abc import Awaitable, Callable, Iterator
+from collections.abc import Awaitable, Callable
 
 import pytest
 
@@ -29,12 +29,6 @@ from tests.backend._stub_server import NO_ANSWER, StubPaperless, serve
 _TOKEN = "stub-credential"
 
 Create = Callable[[Backend], Awaitable[MasterDataEntry]]
-
-
-@pytest.fixture
-def paperless() -> Iterator[StubPaperless]:
-    with serve(StubPaperless()) as stub:
-        yield stub
 
 
 async def _create(stub: StubPaperless, create: Create) -> MasterDataEntry:
