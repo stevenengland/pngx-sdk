@@ -9,6 +9,7 @@ from itertools import starmap
 from pypdf import PageObject, PdfReader
 from pypdf.errors import FileNotDecryptedError
 
+from pngx_sdk._pdf._dropped_forms import DroppedForms
 from pngx_sdk._pdf._pdf_error import PdfError
 from pngx_sdk._pdf._pdf_page import PdfPage
 from pngx_sdk._pdf._pdf_text import PdfText
@@ -81,7 +82,9 @@ def _read_page(number: int, page: PageObject) -> PdfPage:
 
 
 def _whole_text(page: PageObject) -> str:
-    text = page.extract_text()
-    if is_content_whole(page):
+    dropped = DroppedForms()
+    with dropped:
+        text = page.extract_text()
+    if is_content_whole(page) and not dropped.seen:
         return text
-    raise ValueError("The library has repaired a damaged page.")
+    raise ValueError("The library has repaired or left out a part of the page.")

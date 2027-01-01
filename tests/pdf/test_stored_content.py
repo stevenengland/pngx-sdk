@@ -168,3 +168,34 @@ def test_a_character_map_the_library_would_repair_is_refused(fonts_of: bytes) ->
     assert read_pages(build(zlib.compress(table))).pages[0].text == "Keller"
     with pytest.raises(PdfError, match="Its page 1 cannot be read."):
         read_pages(build(_cut_off(table)))
+
+
+@pytest.mark.parametrize(
+    "drawn",
+    [
+        pytest.param(
+            built.form(zlib.compress(built.drawing_of("Keller"))).replace(
+                b"/FlateDecode", b"/FlateDecodx"
+            ),
+            id="unknown-filter",
+        ),
+        pytest.param(b"null", id="missing"),
+    ],
+)
+def test_a_form_the_library_leaves_out_is_not_passed_over(drawn: bytes) -> None:
+    """The library returns the rest of the page and only writes a log record."""
+    content = built.stored(zlib.compress(b"%s/X1 Do" % built.drawing_of("Garten")))
+    raw = built.pdf_with_objects(content, _FONTS + _FORM, drawn)
+
+    with pytest.raises(PdfError, match="Its page 1 cannot be read."):
+        read_pages(raw)
+
+
+@pytest.mark.timeout(60)
+def test_forms_over_the_limit_of_the_library_are_not_passed_over() -> None:
+    drawing = zlib.compress(b"/X1 Do " * 5001)
+    drawn = built.form(zlib.compress(built.drawing_of("Garten")))
+    raw = built.pdf_with_objects(built.stored(drawing), _FONTS + _FORM, drawn)
+
+    with pytest.raises(PdfError, match="Its page 1 cannot be read."):
+        read_pages(raw)

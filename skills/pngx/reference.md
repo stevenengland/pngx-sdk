@@ -623,8 +623,8 @@ then holds the metadata alone. A PDF that is encrypted but opens without a passw
 
 A page cannot be read either when a compressed stream behind its text does not match its
 checksum: its content, a form object or the table of a font. A part of the text may be gone
-then. Damage from before the compression, or in content that is stored
-in another way, is not found. Such a page can lack a part of its text without a warning.
+then. Damage from before the compression, or in content that is stored in another way, is not
+found. Such a page can lack a part of its text without a warning.
 
 ### `download`
 
