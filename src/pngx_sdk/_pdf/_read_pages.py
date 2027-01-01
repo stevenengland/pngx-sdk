@@ -2,6 +2,7 @@
 
 import io
 import logging
+import unicodedata
 from collections.abc import Sequence
 from functools import partial
 from itertools import starmap
@@ -18,6 +19,8 @@ from pngx_sdk._pdf._pdf_text import PdfText
 from pngx_sdk._pdf._stored_content import is_content_whole
 from pngx_sdk._pdf._time_limit import run_within
 
+# Control and format characters and the separators of lines and paragraphs.
+_UNSEEN = frozenset(("Cc", "Cf", "Zl", "Zp"))
 # A file may have other bytes before its header, but no more than this.
 _HEADER_RANGE = 1024
 _HEADER = b"%PDF-"
@@ -92,7 +95,12 @@ def _read_page(number: int, page: PageObject) -> PdfPage:
         text = _whole_text(page)
     except Exception:
         raise PdfError(f"Its page {number} cannot be read.") from None
-    return PdfPage(number, text if text.strip() else "")
+    return PdfPage(number, text if any(map(_can_be_seen, text)) else "")
+
+
+def _can_be_seen(character: str) -> bool:
+    """Whether a reader sees anything of it in the text form, which removes the rest."""
+    return not character.isspace() and unicodedata.category(character) not in _UNSEEN
 
 
 def _whole_text(page: PageObject) -> str:

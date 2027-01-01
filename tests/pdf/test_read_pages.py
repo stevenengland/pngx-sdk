@@ -60,6 +60,13 @@ def test_every_page_has_its_number_and_its_text() -> None:
     ]
 
 
+def test_a_page_with_nothing_that_can_be_seen_has_no_text() -> None:
+    """A font without a table of its characters gives control codes."""
+    codes = stream(rb"BT /F1 12 Tf 72 700 Td (\001\002 \000\255) Tj ET")
+
+    assert _texts(read_pages(pdf_with(codes))) == [(1, "")]
+
+
 def test_turned_text_is_read_too() -> None:
     turned = stream(b"BT /F1 12 Tf 0 1 -1 0 300 300 Tm (Kaution) Tj ET")
 

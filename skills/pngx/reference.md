@@ -610,11 +610,12 @@ same. A page that does not exist, or a range that ends before it starts, gives
 stops are left out. The heading names the page where it stops, which is the last entry of
 `pages`. `text_length` is about all chosen pages.
 
-A page without text stays in the output with an empty text. Whitespace alone counts as no
-text. The warning `pages_without_text` names all such pages among the chosen ones, also those
-that `--max-chars` left out. Such a page can be blank, or the server did not read it. There is
-no check for `sparse_text`, and `--sparse-text-limit` next to `--by-page` is a usage error.
-The variable and `config.toml` then have no effect.
+A page without text stays in the output with an empty text. Whitespace, control characters
+and invisible characters alone count as no text. The warning `pages_without_text` names all
+such pages among the chosen ones, also those that `--max-chars` left out. Such a page can be
+blank, or the server did not read it. There is no check for `sparse_text`, and
+`--sparse-text-limit` next to `--by-page` is a usage error. The variable and `config.toml`
+then have no effect.
 
 `unreadable_pdf` means that the file cannot be read by page. It is no PDF, it is damaged, it
 needs a password, or reading it takes longer than 60 seconds. One chosen page that cannot be

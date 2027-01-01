@@ -10,8 +10,9 @@ class PdfPage:
     Attributes:
         number: Its position in the file, from 1. The paper can show another
             number.
-        text: Its text, empty when there is nothing but whitespace. It stays
-            out of ``repr``, because it is private.
+        text: Its text, empty when there is nothing to see, such as only
+            whitespace or control characters. It stays out of ``repr``,
+            because it is private.
     """
 
     number: int
