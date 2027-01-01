@@ -166,5 +166,12 @@ def test_the_help_lists_every_option_once(pngx: Pngx) -> None:
     run = pngx("show", "--help")
 
     assert run.exit_code == 0
-    for option in ("--text", "--max-chars", "--url", "--timeout", "--json"):
+    for option in (
+        "--text",
+        "--max-chars",
+        "--sparse-text-limit",
+        "--url",
+        "--timeout",
+        "--json",
+    ):
         assert len(re.findall(f"{option} ", run.stdout)) == 1

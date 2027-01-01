@@ -25,3 +25,11 @@ class ShowOptions(SharedOptions):
             help="Show only the first characters of the text. Needs --text.",
         ),
     ] = None
+    sparse_text_limit: Annotated[
+        list[int] | None,
+        typer.Option(
+            "--sparse-text-limit",
+            help="Warn when the text has fewer characters per page, 750 by default,"
+            " 0 for never. Needs --text. Variable: PNGX_SPARSE_TEXT_LIMIT.",
+        ),
+    ] = None

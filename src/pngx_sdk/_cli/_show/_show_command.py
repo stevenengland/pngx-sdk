@@ -21,21 +21,29 @@ from pngx_sdk._cli._show._shown_document import ShownDocument
 from pngx_sdk._cli._show._sparse_text import warn_about_sparse_text
 from pngx_sdk._cli._show._text_excerpt import TextExcerpt
 
-_SPARSE_TEXT_LIMIT = 750
-
 
 def show_document(ctx: typer.Context, options: ShowOptions) -> None:
     """Show the metadata of a document, and its recognised text on request."""
-    refuse_repeated_options({"--max-chars": options.max_chars})
+    needs_text = {
+        "--max-chars": options.max_chars,
+        "--sparse-text-limit": options.sparse_text_limit,
+    }
+    refuse_repeated_options(needs_text)
+    for flag, given in needs_text.items():
+        if given and not options.with_text:
+            raise CliFailure(CliErrorCode.USAGE, f"{flag} needs --text.")
     max_chars = single_value(options.max_chars)
-    if max_chars is not None and not options.with_text:
-        raise CliFailure(CliErrorCode.USAGE, "--max-chars needs --text.")
     report = report_of(ctx)
-    settings = load_settings(options.setting_flags(), os.environ, report.warn)
+    flags = {
+        **options.setting_flags(),
+        "sparse_text_limit": options.sparse_text_limit,
+    }
+    settings = load_settings(flags, os.environ, report.warn)
     found = asyncio.run(_read(settings.connection(), options, report))
     entry, text = found.as_item(), found.as_text()
     if options.with_text:
-        warn_about_sparse_text(found.document, _SPARSE_TEXT_LIMIT, report.warn)
+        limit = settings.sparse_text_limit()
+        warn_about_sparse_text(found.document, limit, report.warn)
         excerpt = TextExcerpt(found.document.text or "", max_chars)
         entry.update(excerpt.as_item())
         text = f"{text}\n\n{excerpt.as_text()}"

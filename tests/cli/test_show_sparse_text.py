@@ -1,5 +1,6 @@
 """``show --text``: a warning when a document has little text for its pages."""
 
+import pathlib
 from collections.abc import Callable
 
 import pytest
@@ -78,5 +79,71 @@ def test_without_the_text_there_is_no_check(
     pngx: Pngx, paperless: StubPaperless
 ) -> None:
     paperless.answer(DOCUMENT, full_document(page_count=2))
+
+    assert _codes(pngx("show", "1423", "--json")) == []
+
+
+@pytest.mark.parametrize(
+    ("file_value", "variable", "flags", "codes"),
+    [
+        ("10", None, (), []),
+        ("11", None, (), ["sparse_text"]),
+        ("11", "10", (), []),
+        ("10", "11", (), ["sparse_text"]),
+        ("10", "10", ("--sparse-text-limit", "11"), ["sparse_text"]),
+        ("11", "11", ("--sparse-text-limit", "0"), []),
+    ],
+)
+def test_the_limit_follows_flag_variable_and_file(
+    pngx: Pngx,
+    store: Store,
+    monkeypatch: pytest.MonkeyPatch,
+    config_file: pathlib.Path,
+    file_value: str,
+    variable: str | None,
+    flags: tuple[str, ...],
+    codes: list[str],
+) -> None:
+    store(20, 2)
+    config_file.write_text(f"sparse_text_limit = {file_value}", encoding="utf-8")
+    if variable:
+        monkeypatch.setenv("PNGX_SPARSE_TEXT_LIMIT", variable)
+
+    run = pngx("show", "1423", "--text", *flags, "--json")
+
+    assert _codes(run) == codes
+
+
+def test_a_limit_of_zero_accepts_a_document_without_text(
+    pngx: Pngx, store: Store
+) -> None:
+    store(0, 2)
+
+    run = pngx("show", "1423", "--text", "--sparse-text-limit", "0", "--json")
+
+    assert _codes(run) == []
+
+
+@pytest.mark.parametrize("arguments", [("750",), ("0",), ("-1", "--text")])
+def test_a_limit_without_the_text_or_below_zero_is_a_usage_error(
+    pngx: Pngx, paperless: StubPaperless, arguments: tuple[str, ...]
+) -> None:
+    run = pngx("show", "1423", "--json", "--sparse-text-limit", *arguments)
+
+    assert run.exit_code == 2
+    assert run.envelope["error"]["code"] == "usage"
+    assert "--sparse-text-limit" in run.envelope["error"]["message"]
+    assert paperless.requests == []
+
+
+def test_a_limit_of_the_user_has_no_effect_without_the_text(
+    pngx: Pngx,
+    paperless: StubPaperless,
+    monkeypatch: pytest.MonkeyPatch,
+    config_file: pathlib.Path,
+) -> None:
+    paperless.answer(DOCUMENT, full_document(page_count=2))
+    config_file.write_text("sparse_text_limit = 9000", encoding="utf-8")
+    monkeypatch.setenv("PNGX_SPARSE_TEXT_LIMIT", "9000")
 
     assert _codes(pngx("show", "1423", "--json")) == []

@@ -9,10 +9,15 @@ from pngx_sdk._cli._output._warning_code import WarningCode
 from pngx_sdk._cli._settings._credentials_file import CredentialsFile
 from pngx_sdk._cli._settings._login import Login
 from pngx_sdk._cli._settings._login_lookup import LoginLookup
-from pngx_sdk._cli._settings._parse import parse_page_size, parse_timeout
+from pngx_sdk._cli._settings._parse import (
+    parse_page_size,
+    parse_sparse_text_limit,
+    parse_timeout,
+)
 from pngx_sdk._cli._settings._setting_lookup import SettingLookup
 
 _DEFAULT_PAGE_SIZE = 20
+_DEFAULT_SPARSE_TEXT_LIMIT = 750
 
 
 @dataclass(frozen=True, slots=True)
@@ -46,6 +51,20 @@ class Settings:
         found = self.lookup.find("page_size")
         return found.parsed(parse_page_size) if found else _DEFAULT_PAGE_SIZE
 
+    def sparse_text_limit(self) -> int:
+        """Return the characters per page below which ``show --text`` warns.
+
+        Returns:
+            The checked setting or its default. 0 means no warning.
+
+        Raises:
+            CliFailure: When the setting is refused.
+        """
+        found = self.lookup.find("sparse_text_limit")
+        if found is None:
+            return _DEFAULT_SPARSE_TEXT_LIMIT
+        return found.parsed(parse_sparse_text_limit)
+
     def connection(self) -> Connection:
         """Check all settings and return the way to the server.
 
@@ -67,6 +86,7 @@ class Settings:
         if self.config_refusal:
             raise self.config_refusal
         self.page_size()
+        self.sparse_text_limit()
         self._timeout()
 
     def connection_with(self, login: Login) -> Connection:
