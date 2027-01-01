@@ -69,6 +69,8 @@ audited. See Secret scanning in `docs/development.md`.
   `_backends/_factory.py`. `_backend` knows no library.
 - `_backends/_pypaperless/` is the only code that imports `pypaperless`,
   `httpx` or `pydantic`.
+- `_pdf/` reads PDFs. It is the only code that imports `pypdf`, and it imports
+  nothing else of `pngx_sdk`. `_cli` calls it with the bytes of a file.
 - The `Backend` protocol grows one slice per command. Add an operation when a
   command needs it, never ahead of it. Ship protocol, adapter, contract test
   and command together.

@@ -93,6 +93,27 @@ complete ones. A full letter page has about 1590 characters. No limit finds a
 dense contract that lost one of three pages without a warning about every full
 letter.
 
+`show --text --by-page` reads the text page by page from the PDF, so that an answer can name
+the page of a quote. `--pages` limits it. The file is the one that `download` saves, so an
+image works as soon as the server has made a PDF of it. The page number is the position in
+the PDF and can differ from the printed one. The text can differ from the one the server
+searches. A warning names the pages without text. This is a fact, where the check by length
+is a guess, so the two never run together. The text of each page is indented, because a
+document could imitate a page line.
+
+Reading a PDF ends after 60 seconds, because a small crafted file can keep the library busy
+for much longer. The limit covers the whole read, also the loading of the fonts. One code,
+`unreadable_pdf`, stands for every file that cannot be read by page.
+
+`pypdf` repairs a damaged page as far as it can and says nothing, so a part of the text can be
+gone. `pngx` therefore compares the compressed content of each page with its checksum. A page
+that does not fit counts as unreadable. In a trial with 1000 damaged variants of one page, this
+found every variant whose compressed bytes were damaged. On intact files from Paperless-ngx,
+LibreOffice, Chrome and other programs it gave no false alarm. A checksum that is missing at the
+end is accepted, because the text is complete then. The check does not find damage from before
+the compression, nor damage in content that is stored in another way. Such a page can lack a
+part of its text without a warning.
+
 `download` takes one or more ids, saves every file it can and gives a result for
 every id. With several ids, each file has the id of its document in its name, so
 equal names do not collide. One id keeps the plain name.
@@ -297,7 +318,7 @@ them, the whole object uses JSON escapes. The table then shows a backslash
 escape.
 
 The exit code table is the contract. A new class of error gets a new number
-from 22 on. A number is never given a second meaning. 6, 7, 10 and 11 stay
+from 23 on. A number is never given a second meaning. 6, 7, 10 and 11 stay
 unused.
 
 | Exit | Code | Meaning | Retry |
@@ -320,6 +341,7 @@ unused.
 | 19 | `processing_failed` | The server could not process the file | no |
 | 20 | `partial_failure` | Some documents succeeded, others failed | no |
 | 21 | `local_file` | A local file is missing, unreadable or in the way | no |
+| 22 | `unreadable_pdf` | The file cannot be read by page | no |
 | 130 | `interrupted` | Stopped with Ctrl-C | no |
 
 The codes of a server answer are in `ErrorKind` in `src/pngx_sdk/_backend/`.

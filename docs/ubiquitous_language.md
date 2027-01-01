@@ -46,6 +46,8 @@ labels in the German web interface may differ.
 | **Query** | A search in the syntax of Paperless-ngx, given with `--query`. The plain text of a search is no query. |
 | **Snippet** | The text around a match of a search. |
 | **Sparse text** | Little recognised text for the number of pages. A sign that text may be missing. |
+| **Text by page** | The text of each page, read from the PDF. It can differ from the recognised text. |
+| **Page number** | The position of a page in the PDF, starting at 1. The paper can show another number. |
 | **Connection** | The address of a server, the API token for it and the time limit of a request. |
 | **Setting** | A value that steers a run, such as the address, the page size or the timeout. |
 | **Source** | The place a setting comes from: a flag, the environment, `config.toml` or the stored login. |

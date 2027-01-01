@@ -206,3 +206,4 @@ never changes the exit code.
 | `unread_document` | The document was created, but its metadata could not be read. `changes` is the plan, or only the file with `--follow`. |
 | `unreadable_name` | The token may not read a name. The id stands for it. |
 | `sparse_text` | The document has little text for its number of pages, so text may be missing. Look at the file. |
+| `pages_without_text` | The PDF has no text on the pages that the message names. Look at them in the file. |

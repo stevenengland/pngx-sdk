@@ -45,6 +45,16 @@ pip install "git+https://github.com/stevenengland/pngx-sdk"
 pngx --version
 ```
 
+Update it from time to time:
+
+```bash
+pip install --force-reinstall "git+https://github.com/stevenengland/pngx-sdk"
+```
+
+This also installs the newest fitting version of every dependency. `pngx` reads PDF
+files with [pypdf](https://github.com/py-pdf/pypdf), which often gets security fixes.
+You have a fix only after such an update. `--upgrade` alone keeps the installed `pypdf`.
+
 ## Setup
 
 Log in once with the address of your server and your API token. `pngx` asks for
@@ -102,10 +112,12 @@ page. The text does not search the name of the correspondent. Use
 
 `show` prints the metadata of one document, and `--text` adds its recognised
 text. It warns when a document has little text for its number of pages, because
-some text may be missing. `download` saves its file in the current directory.
+some text may be missing. `--by-page` reads the text page by page from the PDF and
+names the pages without text. `download` saves its file in the current directory.
 
 ```bash
 pngx show 1423
+pngx show 1423 --text --by-page --pages 3-5
 pngx download 1423
 ```
 
