@@ -10,6 +10,7 @@ from pngx_sdk._cli._date_input import parse_date
 from pngx_sdk._cli._master_data._catalogue import Catalogue
 from pngx_sdk._cli._search._condition_input import look_up_conditions
 from pngx_sdk._cli._search._search_options import SearchOptions
+from pngx_sdk._cli._single_value import refuse_repeated_options
 from pngx_sdk._cli._text_input import refuse_undecodable
 
 
@@ -24,16 +25,15 @@ def refuse_repeated(options: SearchOptions) -> None:
     Raises:
         CliFailure: When one of these options is repeated.
     """
-    single = {
-        "--query": options.queries,
-        "--correspondent": options.correspondents,
-        "--document-type": options.document_types,
-        "--from": options.created_from,
-        "--to": options.created_to,
-    }
-    for flag, given in single.items():
-        if given and len(given) > 1:
-            raise _usage(f"{flag} is given {len(given)} times. It counts only once.")
+    refuse_repeated_options(
+        {
+            "--query": options.queries,
+            "--correspondent": options.correspondents,
+            "--document-type": options.document_types,
+            "--from": options.created_from,
+            "--to": options.created_to,
+        }
+    )
 
 
 def joined_words(name: str, given: Sequence[str] | None) -> str | None:

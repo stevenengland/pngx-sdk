@@ -37,12 +37,13 @@ def upload_file(ctx: typer.Context, options: UploadOptions) -> None:
     options.check_combination()
     settings = load_settings(options.setting_flags(), os.environ, changes.warn)
     connection = settings.connection()
-    if options.follow is None:
+    task_id = options.followed_task
+    if task_id is None:
         with copy_of(options.path or "") as local:
             known = document_without_names(options, local.name)
             asyncio.run(_upload(connection, options, local, known, changes))
     else:
-        asyncio.run(_take_up(connection, options.follow, options.wait, changes))
+        asyncio.run(_take_up(connection, task_id, options.wait_seconds, changes))
     changes.print_success()
 
 
@@ -63,7 +64,7 @@ async def _upload(
         changes.show([planned], applied=False)
         if options.apply:
             run = UploadRun(backend.uploads, catalogue, changes)
-            await run.send(new, local, planned, options.wait)
+            await run.send(new, local, planned, options.wait_seconds)
 
 
 async def _planned(new: NewDocument, catalogue: Catalogue) -> ChangedItem:

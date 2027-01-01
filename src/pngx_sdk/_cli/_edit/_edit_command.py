@@ -20,6 +20,7 @@ from pngx_sdk._cli._edit._requested_steps import (
     properties_without_names,
 )
 from pngx_sdk._cli._master_data._catalogue import Catalogue
+from pngx_sdk._cli._options import wait_limit
 from pngx_sdk._cli._output._run_report import report_of
 from pngx_sdk._cli._settings._load_settings import load_settings
 
@@ -52,7 +53,8 @@ async def _edit(
             # A run that is stopped halfway still shows how far it came.
             at_the_end.callback(view.show)
             if options.apply:
-                await EditRun(backend.documents, steps, edited).run(options.wait)
+                run = EditRun(backend.documents, steps, edited)
+                await run.run(wait_limit(options.wait))
                 await view.look_up_names()
 
 

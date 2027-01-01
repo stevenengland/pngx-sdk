@@ -14,14 +14,17 @@ from pngx_sdk._cli._master_data._create_field_options import CreateFieldOptions
 from pngx_sdk._cli._master_data._creation import Creation
 from pngx_sdk._cli._master_data._noun import Noun
 from pngx_sdk._cli._output._run_report import report_of
+from pngx_sdk._cli._single_value import refuse_repeated_options
 from pngx_sdk._cli._text_input import checked_text, refuse_undecodable
 
 
 def create_custom_field(ctx: typer.Context, options: CreateFieldOptions) -> None:
     """Show the new custom field, and create it with ``--apply``."""
     changes = ChangeReport(report_of(ctx), dry_run=not options.apply)
-    choices = _checked_choices(options)
-    new = NewCustomField(checked_text(options.name, "NAME"), options.data_type, choices)
+    refuse_repeated_options({"--type": options.data_type})
+    data_type = options.data_type[0]
+    choices = _checked_choices(options, data_type)
+    new = NewCustomField(checked_text(options.name, "NAME"), data_type, choices)
     details = [FieldChange("type", None, new.data_type)]
     if choices:
         details.append(FieldChange("options", None, choices))
@@ -34,10 +37,12 @@ def create_custom_field(ctx: typer.Context, options: CreateFieldOptions) -> None
     ).run(changes, options)
 
 
-def _checked_choices(options: CreateFieldOptions) -> Sequence[str]:
+def _checked_choices(
+    options: CreateFieldOptions, data_type: CustomFieldType
+) -> Sequence[str]:
     refuse_undecodable("--option", *(options.choices or ()))
     choices = [choice.strip() for choice in options.choices or ()]
-    is_select = options.data_type is CustomFieldType.SELECT
+    is_select = data_type is CustomFieldType.SELECT
     if is_select != bool(choices):
         raise _usage("A select field needs at least one --option, other types none.")
     if not all(choices):

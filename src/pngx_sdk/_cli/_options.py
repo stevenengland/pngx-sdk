@@ -5,6 +5,10 @@ from typing import Annotated
 
 import typer
 
+from pngx_sdk._cli._single_value import single_value
+
+_DEFAULT_WAIT_SECONDS = 120
+
 UrlOption = Annotated[
     str | None,
     typer.Option("--url", help="Address of the server. Variable: PNGX_URL."),
@@ -35,15 +39,23 @@ ApplyOption = Annotated[
     typer.Option("--apply", help="Write the change. Without it, only show it."),
 ]
 WaitOption = Annotated[
-    int,
+    list[int] | None,
     typer.Option(
-        "--wait", min=0, help="Seconds to wait until the server has finished."
+        "--wait",
+        min=0,
+        help="Seconds to wait until the server has finished, 120 by default.",
     ),
 ]
 JsonOption = Annotated[
     bool,
     typer.Option("--json", help="Print one JSON object instead of text."),
 ]
+
+
+def wait_limit(given: list[int] | None) -> int:
+    """Return how many seconds to wait, as ``WaitOption`` was given or not."""
+    chosen = single_value(given)
+    return _DEFAULT_WAIT_SECONDS if chosen is None else chosen
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)

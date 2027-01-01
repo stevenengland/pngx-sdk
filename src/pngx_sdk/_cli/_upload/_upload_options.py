@@ -7,7 +7,13 @@ import typer
 
 from pngx_sdk._cli._cli_error_code import CliErrorCode
 from pngx_sdk._cli._cli_failure import CliFailure
-from pngx_sdk._cli._options import ApplyOption, SharedOptions, WaitOption
+from pngx_sdk._cli._options import (
+    ApplyOption,
+    SharedOptions,
+    WaitOption,
+    wait_limit,
+)
+from pngx_sdk._cli._single_value import refuse_repeated_options, single_value
 from pngx_sdk._cli._text_input import refuse_undecodable
 
 
@@ -20,18 +26,20 @@ class UploadOptions(SharedOptions):
         typer.Argument(metavar="[FILE]", help="The file to add.", show_default=False),
     ] = None
     title: Annotated[
-        str | None,
+        list[str] | None,
         typer.Option("--title", help="Title. Without it, the server chooses one."),
     ] = None
     created: Annotated[
-        str | None,
+        list[str] | None,
         typer.Option("--created", help="Date of the document, as YYYY-MM-DD."),
     ] = None
     correspondent: Annotated[
-        str | None, typer.Option("--correspondent", help="Correspondent. Name or id.")
+        list[str] | None,
+        typer.Option("--correspondent", help="Correspondent. Name or id."),
     ] = None
     document_type: Annotated[
-        str | None, typer.Option("--document-type", help="Document type. Name or id.")
+        list[str] | None,
+        typer.Option("--document-type", help="Document type. Name or id."),
     ] = None
     tags: Annotated[
         list[str] | None,
@@ -52,9 +60,9 @@ class UploadOptions(SharedOptions):
         ),
     ] = False
     apply: ApplyOption = False
-    wait: WaitOption = 120
+    wait: WaitOption = None
     follow: Annotated[
-        str | None,
+        list[str] | None,
         typer.Option(
             "--follow",
             metavar="TASK",
@@ -62,13 +70,33 @@ class UploadOptions(SharedOptions):
         ),
     ] = None
 
+    @property
+    def followed_task(self) -> str | None:
+        """The task of ``--follow``, or ``None`` without one."""
+        return single_value(self.follow)
+
+    @property
+    def wait_seconds(self) -> int:
+        """How long to wait for the server."""
+        return wait_limit(self.wait)
+
     def check_combination(self) -> None:
-        """Refuse a run without a file, and a followed task with one.
+        """Refuse a repeated option, and options that do not fit together.
 
         Raises:
-            CliFailure: When the options do not fit together, or the task to
-                follow is no UTF-8.
+            CliFailure: When an option is repeated, the options do not fit
+                together, or the task to follow is no UTF-8.
         """
+        refuse_repeated_options(
+            {
+                "--title": self.title,
+                "--created": self.created,
+                "--correspondent": self.correspondent,
+                "--document-type": self.document_type,
+                "--wait": self.wait,
+                "--follow": self.follow,
+            }
+        )
         about_a_file = (
             self.path,
             self.title,
@@ -81,7 +109,7 @@ class UploadOptions(SharedOptions):
         )
         if self.follow is None and not self.path:
             raise CliFailure(CliErrorCode.USAGE, "Name a FILE, or a task to --follow.")
-        refuse_undecodable("--follow", self.follow or "")
+        refuse_undecodable("--follow", *(self.follow or ()))
         if self.follow is not None and any(each is not None for each in about_a_file):
             raise CliFailure(
                 CliErrorCode.USAGE,

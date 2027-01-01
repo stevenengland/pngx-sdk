@@ -18,7 +18,7 @@ class CreateFieldOptions(SharedOptions):
 
     name: NameArgument
     data_type: Annotated[
-        CustomFieldType,
+        list[CustomFieldType],
         typer.Option("--type", help=f"One of {_TYPES}.", show_default=False),
     ]
     choices: Annotated[

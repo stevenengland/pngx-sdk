@@ -15,6 +15,7 @@ from pngx_sdk._cli._master_data._catalogue import Catalogue
 from pngx_sdk._cli._master_data._field_assignment import look_up_assignments
 from pngx_sdk._cli._master_data._repeated_entry import refuse_repeated_entry
 from pngx_sdk._cli._master_data._tag_tree import TagTree
+from pngx_sdk._cli._single_value import refuse_repeated_options, single_value
 from pngx_sdk._cli._text_input import checked_text, refuse_undecodable
 
 
@@ -31,12 +32,22 @@ def properties_without_names(options: EditOptions) -> DocumentProperties:
         CliFailure: When a value is wrong, options contradict each other or
             there is nothing to change.
     """
+    refuse_repeated_options(
+        {
+            "--title": options.title,
+            "--created": options.created,
+            "--correspondent": options.correspondent,
+            "--document-type": options.document_type,
+            "--wait": options.wait,
+        }
+    )
     _refuse_contradiction(options)
     properties = DocumentProperties()
-    if options.title is not None:
-        properties["title"] = checked_text(options.title, "--title")
-    if options.created is not None:
-        properties["created"] = parse_date(options.created, "--created")
+    title, created = single_value(options.title), single_value(options.created)
+    if title is not None:
+        properties["title"] = checked_text(title, "--title")
+    if created is not None:
+        properties["created"] = parse_date(created, "--created")
     if options.clear_correspondent:
         properties["correspondent"] = None
     if options.clear_document_type:
@@ -63,9 +74,11 @@ async def look_up_steps(
         CliFailure: When a name or a value is wrong, or named twice.
     """
     named = DocumentProperties(**properties)
-    for sender in await catalogue.correspondents.by_name(_given(options.correspondent)):
+    sender_name = single_value(options.correspondent)
+    for sender in await catalogue.correspondents.by_name(_given(sender_name)):
         named["correspondent"] = sender.id
-    for kind in await catalogue.document_types.by_name(_given(options.document_type)):
+    kind_name = single_value(options.document_type)
+    for kind in await catalogue.document_types.by_name(_given(kind_name)):
         named["document_type"] = kind.id
     steps: list[ChangeStep] = []
     if options.add_tags or options.remove_tags:

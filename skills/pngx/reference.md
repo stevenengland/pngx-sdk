@@ -625,6 +625,9 @@ It changes the metadata of one or many documents. Only `--apply` writes.
 | `--timeout SECONDS` | Seconds to wait for the server in one request | `PNGX_TIMEOUT` |
 | `--json` | Print one JSON object instead of text | none |
 
+A flag that takes one value counts only once. A second `--title`, `--created`,
+`--correspondent`, `--document-type` or `--wait` is a usage error. Nothing is sent.
+
 ```bash
 pngx edit 1423 --title "Heating advance 2026" --created 2026-11-03
 pngx edit 1423 1398 --add-tag "Tax 2026" --remove-tag Inbox --apply
@@ -795,6 +798,9 @@ sends the file.
 | `--timeout SECONDS` | Seconds to wait for the server in one request | `PNGX_TIMEOUT` |
 | `--json` | Print one JSON object instead of text | none |
 
+As in `edit`, a flag that takes one value counts only once. That is `--title`,
+`--created`, `--correspondent`, `--document-type`, `--wait` and `--follow`.
+
 ```bash
 pngx upload bill.pdf --title "Heating bill" --tag "Tax 2026"
 pngx upload bill.pdf --title "Heating bill" --tag "Tax 2026" --apply --json
@@ -958,7 +964,7 @@ The JSON item has `id` and `name`. For a custom field it also has `type` and
 
 TYPE is `string`, `longtext`, `url`, `date`, `boolean`, `integer`, `float`,
 `monetary`, `documentlink` or `select`. A `select` field needs at least one
-`--option`, and no other type takes one.
+`--option`, and no other type takes one. A second `--type` is a usage error.
 
 ```bash
 pngx tags create "Tax 2027"

@@ -21,21 +21,21 @@ class EditOptions(SharedOptions):
         ),
     ]
     title: Annotated[
-        str | None, typer.Option("--title", help="New title, the same for all.")
+        list[str] | None, typer.Option("--title", help="New title, the same for all.")
     ] = None
     created: Annotated[
-        str | None,
+        list[str] | None,
         typer.Option("--created", help="New date of the document, as YYYY-MM-DD."),
     ] = None
     correspondent: Annotated[
-        str | None,
+        list[str] | None,
         typer.Option("--correspondent", help=f"New correspondent. {_NAME_OR_ID}"),
     ] = None
     clear_correspondent: Annotated[
         bool, typer.Option("--clear-correspondent", help="Remove the correspondent.")
     ] = False
     document_type: Annotated[
-        str | None,
+        list[str] | None,
         typer.Option("--document-type", help=f"New document type. {_NAME_OR_ID}"),
     ] = None
     clear_document_type: Annotated[
@@ -68,4 +68,4 @@ class EditOptions(SharedOptions):
         ),
     ] = None
     apply: ApplyOption = False
-    wait: WaitOption = 120
+    wait: WaitOption = None

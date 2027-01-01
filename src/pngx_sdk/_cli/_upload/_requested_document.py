@@ -14,6 +14,7 @@ from pngx_sdk._cli._master_data._field_assignment import (
     look_up_assignments,
 )
 from pngx_sdk._cli._master_data._repeated_entry import refuse_repeated_entry
+from pngx_sdk._cli._single_value import single_value
 from pngx_sdk._cli._text_input import checked_text, refuse_undecodable
 from pngx_sdk._cli._upload._upload_options import UploadOptions
 
@@ -31,7 +32,7 @@ def document_without_names(options: UploadOptions, file_name: str) -> NewDocumen
     Raises:
         CliFailure: When a value is wrong.
     """
-    title, created = options.title, options.created
+    title, created = single_value(options.title), single_value(options.created)
     refuse_undecodable("The name of the file", file_name)
     refuse_undecodable("--set-field", *(options.set_fields or ()))
     return NewDocument(
@@ -57,8 +58,10 @@ async def look_up_document(
     Raises:
         CliFailure: When a name or a value is wrong.
     """
-    senders = await catalogue.correspondents.by_name(_given(options.correspondent))
-    kinds = await catalogue.document_types.by_name(_given(options.document_type))
+    sender = single_value(options.correspondent)
+    kind = single_value(options.document_type)
+    senders = await catalogue.correspondents.by_name(_given(sender))
+    kinds = await catalogue.document_types.by_name(_given(kind))
     tags = await catalogue.tags.by_name(options.tags or ())
     assigned = await look_up_assignments(
         options.set_fields or (), catalogue.custom_fields
