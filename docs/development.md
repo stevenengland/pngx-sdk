@@ -90,10 +90,18 @@ python ./tools/tests.py               # Full pytest output
 | `tests/backend/` | The backend contract at HTTP level, without a server. |
 | `tests/architecture/` | The rules of the code base and of the documentation. |
 | `tests/tooling/` | The scripts in `tools/` and the workflows. |
-| `tests/e2e/` | The backend against a real server. |
+| `tests/e2e/` | The backend and the `pngx` command against a real server. |
 | `tests/artifacts/` | The built package, as a user installs it. |
 
 The unit run needs 90% coverage. A run of single files skips that check.
+
+Most tests in `tests/cli/` run `pngx` in the test process, so that coverage and
+mockito see it. A test that needs a real process, for example to send a signal,
+starts one.
+
+A shared fixture hides your own settings from every test. It clears the `PNGX_`
+variables and points `PNGX_CONFIG_DIR` to a temporary directory.
+`PNGX_ARTIFACT_DIST` stays, because the artifact tier reads it.
 
 ### E2E tier
 
@@ -101,7 +109,9 @@ The unit run needs 90% coverage. A run of single files skips that check.
 [testcontainers](https://pypi.org/project/testcontainers/). The images come from
 Docker Hub, and their versions are pinned. The first run downloads them and
 takes some minutes. The tests create everything they need. They never touch a
-server of yours.
+server of yours. A second Paperless-ngx has other settings. Its language is
+German, because the language decides what `--query` finds, and it refuses a file that
+it already has.
 
 ### Artifact tier
 
@@ -217,7 +227,7 @@ The hooks run on every `git commit`.
 | `shellcheck` | Lints the shell scripts when a commit touches one. |
 | `check-mockito` | Rejects `unittest.mock` and `monkeypatch.setattr` in tests. This project mocks with mockito. |
 | `check-no-basic-config` | Rejects `logging.basicConfig`. |
-| `check-no-private-import` | Rejects imports of underscore modules in tests. The exceptions are listed in `.pre-commit-config.yaml`. A single line in `tests/architecture/` can carry a `# private-import-allow:` comment with a reason. |
+| `check-no-private-import` | Rejects imports of underscore modules in tests. The exceptions are listed in `.pre-commit-config.yaml`. A single line in a test can carry a `# private-import-allow:` comment with a reason. |
 
 The last three come from
 [sten-precommit-hooks](https://github.com/stevenengland/sten-precommit-hooks).

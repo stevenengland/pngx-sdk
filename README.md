@@ -7,14 +7,13 @@
 > *Paperless-ngx from the command line, for people and agents.*
 
 > [!WARNING]
-> **Pre-alpha.** Only `pngx --version` works today. The commands that talk to
-> a server are planned and do not exist yet. This is an unofficial project. It
-> is not affiliated with [Paperless-ngx](https://docs.paperless-ngx.com/).
+> **Pre-alpha.** The commands of the first version work, but they may still change.
+> This is an unofficial project. It is not affiliated with
+> [Paperless-ngx](https://docs.paperless-ngx.com/).
 
-## What it will do
+## What it does
 
-`pngx` will be a command line client for a Paperless-ngx server. These parts
-are planned for the first version:
+`pngx` is a command line client for a Paperless-ngx server:
 
 - Search documents by full text, tag, correspondent, type, date and custom
   field.
@@ -26,17 +25,16 @@ are planned for the first version:
   first.
 - List and create tags, correspondents, document types and custom fields.
 
-Each command will print a readable table in the terminal and a fixed JSON
-format on request. The
+Each command prints a readable table in the terminal and a fixed JSON format on
+request. The
 [CLI design](https://github.com/stevenengland/pngx-sdk/blob/main/docs/cli_design.md)
-describes the plan. Deleting documents and managing users, permissions, mail
+explains the choices behind it. Deleting documents and managing users, permissions, mail
 accounts or workflows are deliberately not part of it.
 
 ## Requirements
 
 - Python 3.12, 3.13 and 3.14 are supported.
-- Paperless-ngx 3.0 or newer, once the first command that talks to a server
-  exists.
+- Paperless-ngx 3.0 or newer.
 
 ## Installation
 
@@ -46,6 +44,111 @@ The package is not on PyPI yet. Install it from source:
 pip install "git+https://github.com/stevenengland/pngx-sdk"
 pngx --version
 ```
+
+## Setup
+
+Log in once with the address of your server and your API token. `pngx` asks for
+both and does not show the token:
+
+```bash
+pngx auth login
+pngx auth status
+```
+
+The last command says whether the server accepts the token. The token is stored
+in a file only you can read, and it is not encrypted. On Windows the access
+rights of your profile directory protect it. `pngx auth logout` removes it.
+
+Scripts can use two environment variables instead, `PNGX_URL` and `PNGX_TOKEN`.
+In a Bash shell, `read -rs` takes the token without showing it or keeping it in
+the history:
+
+```bash
+export PNGX_URL=https://paperless.example.com
+read -rs PNGX_TOKEN && export PNGX_TOKEN
+pngx auth status
+```
+
+The
+[reference](https://github.com/stevenengland/pngx-sdk/blob/main/skills/pngx/reference.md)
+lists all flags. The
+[conventions](https://github.com/stevenengland/pngx-sdk/blob/main/skills/pngx/conventions.md)
+cover the settings file and the exit codes.
+
+## Search
+
+`search` finds documents whose title or recognised text holds every word.
+Without a text it lists the newest documents.
+
+```bash
+pngx search "heating advance"
+pngx search "heating advance" --json
+pngx search "heating" --tag "Tax 2026" --correspondent Stadtwerke
+pngx search heating --from 2026-01-01 --where "Amount>=100"
+pngx search --empty Reference
+```
+
+`--tag`, `--correspondent` and `--document-type` narrow the search by a name or
+an id. `--tag` can be repeated, and a document must then have all of these tags.
+`--from` and `--to` narrow it by date, `--where` by the value of a custom field, and
+`--empty` finds the documents without one. `--query` offers the query search of
+Paperless-ngx, with "and", "or" and "not".
+
+The last line of the table says how many documents match and how to get the next
+page. The text does not search the name of the correspondent. Use
+`--correspondent` for that.
+
+## Read and download
+
+`show` prints the metadata of one document, and `--text` adds its recognised
+text. `download` saves its file in the current directory.
+
+```bash
+pngx show 1423
+pngx download 1423
+```
+
+`download` leaves an existing file alone unless you add `--overwrite`.
+
+## Change documents
+
+`edit` changes title, date, correspondent, type, tags and custom fields of one or
+many documents.
+
+```bash
+pngx edit 1423 1398 --add-tag "Tax 2026" --set-field "Reference=R-0815"
+pngx edit 1423 1398 --add-tag "Tax 2026" --set-field "Reference=R-0815" --apply
+```
+
+The first run shows every value before and after and writes nothing. `--apply`
+writes, and the output then says for each document what became of it.
+
+## Upload
+
+`upload` adds a file to the archive and waits until the server is done with it.
+
+```bash
+pngx upload bill.pdf --title "Heating bill" --tag "Tax 2026"
+pngx upload bill.pdf --title "Heating bill" --tag "Tax 2026" --apply
+```
+
+The first run only shows the plan. `--apply` sends the file and reports the id of
+the new document. A file that is already in the archive stops the command. When the
+server needs more than 2 minutes, `--follow` waits again for the same upload.
+
+## Tags and other master data
+
+`tags`, `correspondents`, `document-types` and `custom-fields` each list their
+entries and create new ones.
+
+```bash
+pngx tags list
+pngx tags create "Tax 2027"
+pngx tags create "Tax 2027" --apply
+```
+
+The first `create` only shows the change. `--apply` writes it. A name that is
+similar to an existing one stops the command.
 
 ## Why the name says SDK
 

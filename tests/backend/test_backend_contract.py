@@ -6,7 +6,6 @@ this module untouched: it passes again once the replacement is complete.
 
 import socket
 import traceback
-from collections.abc import Iterator
 
 import pytest
 
@@ -18,12 +17,6 @@ from pngx_sdk._backends._factory import open_backend
 from tests.backend._stub_server import StubPaperless, serve
 
 _TOKEN = "stub-credential"
-
-
-@pytest.fixture
-def paperless() -> Iterator[StubPaperless]:
-    with serve(StubPaperless()) as stub:
-        yield stub
 
 
 async def _failure(connection: Connection) -> BackendError:
@@ -114,6 +107,38 @@ async def test_a_failure_never_shows_the_token(paperless: StubPaperless) -> None
 
     assert _TOKEN not in "".join(traceback.format_exception(error))
     assert _TOKEN not in repr(connection)
+
+
+@pytest.mark.asyncio
+async def test_a_token_no_header_can_carry_stays_out_of_the_traceback(
+    paperless: StubPaperless,
+) -> None:
+    """HTTP libraries like to quote the header they refuse."""
+    error = await _failure(Connection(paperless.url, f"{_TOKEN}\n"))
+
+    assert _TOKEN not in "".join(traceback.format_exception(error))
+
+
+@pytest.mark.asyncio
+async def test_a_redirect_is_not_followed(paperless: StubPaperless) -> None:
+    with serve(StubPaperless()) as elsewhere:
+        paperless.status = 302
+        paperless.headers["Location"] = f"{elsewhere.url}/api/schema/"
+
+        error = await _failure(Connection(paperless.url, _TOKEN))
+
+    assert error.kind is ErrorKind.UNEXPECTED_RESPONSE
+    assert elsewhere.authorizations == []
+
+
+@pytest.mark.asyncio
+async def test_a_silent_server_is_unreachable_after_the_timeout() -> None:
+    with socket.create_server(("127.0.0.1", 0)) as silent:
+        address = f"http://127.0.0.1:{silent.getsockname()[1]}"
+
+        error = await _failure(Connection(address, _TOKEN, timeout_seconds=0.2))
+
+    assert error.kind is ErrorKind.UNREACHABLE
 
 
 def test_only_transient_failures_are_worth_a_retry() -> None:

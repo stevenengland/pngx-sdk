@@ -12,8 +12,11 @@ labels in the German web interface may differ.
 |---|---|---|
 | **Document** | Dokument | One archived file with its recognised text and its metadata. |
 | **Recognised text** | Erkannter Text | What the text recognition (OCR) read from the file. The REST API calls it `content`. |
+| **Archived version** | Archivversion | The searchable PDF the server makes from a file. |
+| **Original** | Original | The file as it was uploaded. |
 | **Metadata** | Metadaten | Everything that describes a document: title, dates, tags, correspondent, type and custom fields. |
 | **Tag** | Tag, Schlagwort | A label. A document can have many. |
+| **Nested tag** | Untergeordnetes Schlagwort | A tag below another one. A document that has it also has the ones above. |
 | **Correspondent** | Korrespondent | The person or organisation a document comes from or goes to. A document has at most one. |
 | **Document type** | Dokumenttyp | The kind of document, such as invoice or contract. A document has at most one. |
 | **Custom field** | Eigenes Feld, benutzerdefiniertes Feld | A typed field the user defines, such as a due date or a reference number. |
@@ -24,6 +27,7 @@ labels in the German web interface may differ.
 | **Consumption** | Verarbeitung | What the server does with a new file: recognise, classify, archive. |
 | **Task** | Aufgabe | The server's record of a background job, such as one consumption. |
 | **Duplicate** | Dublette | A file whose content is already in the archive. |
+| **Matching** | Zuordnung | The rule by which the server assigns an entry to new documents. |
 | **API token** | API-Token | The secret that identifies a user to the REST API. |
 
 ## Project terms
@@ -33,7 +37,24 @@ labels in the German web interface may differ.
 | **Master data** | Tags, correspondents, document types and custom fields together. German: Stammdaten. |
 | **Backend** | What talks to the server on behalf of the command line. A protocol in `_backend`. |
 | **Adapter** | An implementation of the backend on top of one library, in `_backends`. |
-| **Connection** | The address of a server and the API token for it. |
+| **Port** | A group of backend operations, such as `documents` or `master_data`. |
+| **Catalogue** | The master data of one run. It leads from an id to a name and from a name to its entry. |
+| **Candidate** | An entry that a refused name could have meant. |
+| **Filter** | A condition that narrows a search, such as a tag. A document must meet all of them. |
+| **Condition** | A filter on the value of a custom field: a name, a sign and a value. |
+| **Query** | A search in the syntax of Paperless-ngx, given with `--query`. The plain text of a search is no query. |
+| **Snippet** | The text around a match of a search. |
+| **Connection** | The address of a server, the API token for it and the time limit of a request. |
+| **Setting** | A value that steers a run, such as the address, the page size or the timeout. |
+| **Source** | The place a setting comes from: a flag, the environment, `config.toml` or the stored login. |
+| **Login** | A server address together with the API token that belongs to it. |
+| **Stored login** | The one login that `auth login` keeps in `credentials.json`. |
 | **Error kind** | The stable code that says why a backend operation failed. |
 | **Slice** | One command with everything it needs, from the backend operation to the output. |
 | **Dry run** | A run that shows the planned change and writes nothing. |
+| **Outcome** | What became of a change. |
+| **Step** | The part of a change that the server takes in one kind of request. |
+| **State** | The changeable metadata of a document at one moment. |
+| **Unconfirmed** | A change that was sent without a clear answer. |
+| **Copy** | Another document that holds the same file. |
+| **Similar name** | A name that may mean an existing entry. |
