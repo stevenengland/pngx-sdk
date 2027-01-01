@@ -32,6 +32,7 @@ def refuse_repeated(options: SearchOptions) -> None:
             "--document-type": options.document_types,
             "--from": options.created_from,
             "--to": options.created_to,
+            "--page": options.page,
         }
     )
 

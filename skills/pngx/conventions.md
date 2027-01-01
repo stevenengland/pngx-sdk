@@ -1,7 +1,13 @@
 # pngx conventions
 
-What holds for all commands: settings, the stored login, the JSON object, errors
-with exit codes and warnings. The commands are in the [reference](reference.md).
+What holds for all commands: flags, settings, the stored login, the JSON object,
+errors with exit codes and warnings. The commands are in the [reference](reference.md).
+
+## Flags
+
+A flag that takes one value counts only once, in every command. A second one is a
+usage error, and nothing is sent. The [reference](reference.md) says which flags
+can be repeated.
 
 ## Settings
 

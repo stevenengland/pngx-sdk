@@ -626,8 +626,9 @@ It changes the metadata of one or many documents. Only `--apply` writes.
 | `--timeout SECONDS` | Seconds to wait for the server in one request | `PNGX_TIMEOUT` |
 | `--json` | Print one JSON object instead of text | none |
 
-A flag that takes one value counts only once. A second `--title`, `--created`,
-`--correspondent`, `--document-type` or `--wait` is a usage error. Nothing is sent.
+A flag that takes one value counts only once, as
+[in every command](conventions.md#flags). A second `--title` is a usage error, and
+so is a second `--url`.
 
 ```bash
 pngx edit 1423 --title "Heating advance 2026" --created 2026-11-03
@@ -799,8 +800,8 @@ sends the file.
 | `--timeout SECONDS` | Seconds to wait for the server in one request | `PNGX_TIMEOUT` |
 | `--json` | Print one JSON object instead of text | none |
 
-As in `edit`, a flag that takes one value counts only once. That is `--title`,
-`--created`, `--correspondent`, `--document-type`, `--wait` and `--follow`.
+A flag that takes one value counts only once, as
+[in every command](conventions.md#flags). That holds for `--follow` too.
 
 ```bash
 pngx upload bill.pdf --title "Heating bill" --tag "Tax 2026"

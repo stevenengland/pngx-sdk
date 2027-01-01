@@ -91,5 +91,5 @@ class SearchOptions(SharedOptions):
             help="Name of a custom field to show as a column. Can be repeated.",
         ),
     ] = None
-    page: PageOption = 1
+    page: PageOption = None
     page_size: PageSizeOption = None

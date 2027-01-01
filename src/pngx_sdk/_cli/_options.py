@@ -1,5 +1,6 @@
 """The options several commands share, declared once."""
 
+from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Annotated
 
@@ -10,11 +11,11 @@ from pngx_sdk._cli._single_value import single_value
 _DEFAULT_WAIT_SECONDS = 120
 
 UrlOption = Annotated[
-    str | None,
+    list[str] | None,
     typer.Option("--url", help="Address of the server. Variable: PNGX_URL."),
 ]
 TimeoutOption = Annotated[
-    float | None,
+    list[float] | None,
     typer.Option(
         "--timeout", help="Seconds to wait for the server. Variable: PNGX_TIMEOUT."
     ),
@@ -24,11 +25,11 @@ DocumentIdArgument = Annotated[
     typer.Argument(metavar="ID", min=1, help="Id of the document."),
 ]
 PageOption = Annotated[
-    int,
-    typer.Option("--page", min=1, help="Number of the page to show."),
+    list[int] | None,
+    typer.Option("--page", min=1, help="Number of the page to show, 1 by default."),
 ]
 PageSizeOption = Annotated[
-    int | None,
+    list[int] | None,
     typer.Option(
         "--page-size",
         help="Entries on a page, 20 by default. Variable: PNGX_PAGE_SIZE.",
@@ -70,6 +71,6 @@ class SharedOptions:
     timeout: TimeoutOption = None
     as_json: JsonOption = False
 
-    def setting_flags(self) -> dict[str, object]:
+    def setting_flags(self) -> dict[str, Sequence[object] | None]:
         """Return the flags by setting name, as ``load_settings`` takes them."""
         return {"url": self.url, "timeout": self.timeout}

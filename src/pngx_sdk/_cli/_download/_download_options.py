@@ -18,14 +18,14 @@ class DownloadOptions(SharedOptions):
         typer.Option("--original", help="Save the file as it was uploaded."),
     ] = False
     output: Annotated[
-        str,
+        list[str] | None,
         typer.Option(
             "--output",
             metavar="PATH",
             help="File to write, or a directory that exists.",
             show_default="the current directory",
         ),
-    ] = "."
+    ] = None
     overwrite: Annotated[
         bool,
         typer.Option("--overwrite", help="Replace a file that exists."),

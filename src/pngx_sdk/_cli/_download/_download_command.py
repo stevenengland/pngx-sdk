@@ -18,17 +18,20 @@ from pngx_sdk._cli._download._save_file import save_file
 from pngx_sdk._cli._output._clean_text import clean_text
 from pngx_sdk._cli._output._run_report import report_of
 from pngx_sdk._cli._settings._load_settings import load_settings
+from pngx_sdk._cli._single_value import refuse_repeated_options, single_value
 
 
 def download_document(ctx: typer.Context, options: DownloadOptions) -> None:
     """Save the file of a document: the archived version, else the original."""
-    if not options.output:
+    refuse_repeated_options({"--output": options.output})
+    output = single_value(options.output)
+    if output == "":
         raise CliFailure(CliErrorCode.USAGE, "--output is empty.")
     report = report_of(ctx)
     settings = load_settings(options.setting_flags(), os.environ, report.warn)
     fetched = asyncio.run(_fetch(settings.connection(), options))
     name = safe_file_name(fetched.name, f"document-{options.document_id}")
-    target = _target(options.output, name)
+    target = _target(output or ".", name)
     save_file(fetched.raw, target, overwrite=options.overwrite)
     path = str(target.absolute())
     report.show(

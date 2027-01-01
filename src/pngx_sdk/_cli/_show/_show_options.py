@@ -18,7 +18,7 @@ class ShowOptions(SharedOptions):
         typer.Option("--text", help="Add the recognised text."),
     ] = False
     max_chars: Annotated[
-        int | None,
+        list[int] | None,
         typer.Option(
             "--max-chars",
             min=1,

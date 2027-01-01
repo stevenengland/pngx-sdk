@@ -21,6 +21,7 @@ from pngx_sdk._cli._search._filter_lookup import (
 from pngx_sdk._cli._search._search_options import SearchOptions
 from pngx_sdk._cli._search._search_result import SearchResult
 from pngx_sdk._cli._settings._load_settings import load_settings
+from pngx_sdk._cli._single_value import single_value
 from pngx_sdk._cli._text_input import refuse_undecodable
 
 
@@ -35,7 +36,8 @@ def search_documents(ctx: typer.Context, options: SearchOptions) -> None:
     flags = {**options.setting_flags(), "page_size": options.page_size}
     settings = load_settings(flags, os.environ, report.warn)
     connection = settings.connection()
-    query = DocumentQuery(text, options.page, settings.page_size(), dates, expression)
+    page = single_value(options.page) or 1
+    query = DocumentQuery(text, page, settings.page_size(), dates, expression)
     found = asyncio.run(_search(connection, query, options, report))
     report.show(
         found.as_items(connection.url, with_snippet=bool(text or expression)),

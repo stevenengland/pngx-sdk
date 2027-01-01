@@ -15,6 +15,7 @@ from pngx_sdk._cli._command_options import CommandWithOptions
 from pngx_sdk._cli._master_data._catalogue import Catalogue
 from pngx_sdk._cli._output._run_report import RunReport, report_of
 from pngx_sdk._cli._settings._load_settings import load_settings
+from pngx_sdk._cli._single_value import refuse_repeated_options, single_value
 from pngx_sdk._cli._show._show_options import ShowOptions
 from pngx_sdk._cli._show._shown_document import ShownDocument
 from pngx_sdk._cli._show._text_excerpt import TextExcerpt
@@ -22,14 +23,16 @@ from pngx_sdk._cli._show._text_excerpt import TextExcerpt
 
 def show_document(ctx: typer.Context, options: ShowOptions) -> None:
     """Show the metadata of a document, and its recognised text on request."""
-    if options.max_chars is not None and not options.with_text:
+    refuse_repeated_options({"--max-chars": options.max_chars})
+    max_chars = single_value(options.max_chars)
+    if max_chars is not None and not options.with_text:
         raise CliFailure(CliErrorCode.USAGE, "--max-chars needs --text.")
     report = report_of(ctx)
     settings = load_settings(options.setting_flags(), os.environ, report.warn)
     found = asyncio.run(_read(settings.connection(), options, report))
     entry, text = found.as_item(), found.as_text()
     if options.with_text:
-        excerpt = TextExcerpt(found.document.text or "", options.max_chars)
+        excerpt = TextExcerpt(found.document.text or "", max_chars)
         entry.update(excerpt.as_item())
         text = f"{text}\n\n{excerpt.as_text()}"
     report.show([entry], text)

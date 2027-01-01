@@ -150,7 +150,8 @@ Windows it is `%APPDATA%\pngx`. `PNGX_CONFIG_DIR` names another one.
 warning. A token in this file is refused.
 
 Each setting comes from the flag, the environment variable, `config.toml` or
-the default, in this order. The variables are `PNGX_URL`, `PNGX_PAGE_SIZE`
+the default, in this order. A flag that takes one value counts only once, and
+a second one is a usage error. The variables are `PNGX_URL`, `PNGX_PAGE_SIZE`
 and `PNGX_TIMEOUT`. The page size defaults to 20 and the timeout to 30
 seconds. The token comes from `PNGX_TOKEN` or the stored login and has no flag.
 

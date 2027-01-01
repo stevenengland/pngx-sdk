@@ -7,6 +7,11 @@ from pngx_sdk._cli._settings._found_setting import FoundSetting
 from pngx_sdk._cli._settings._setting_source import SettingSource
 
 
+def flag_of(name: str) -> str:
+    """Return the option of a setting, such as ``--page-size``."""
+    return f"--{name.replace('_', '-')}"
+
+
 @dataclass(frozen=True, slots=True)
 class SettingLookup:
     """Finds a setting: flag before environment before ``config.toml``."""
@@ -25,8 +30,7 @@ class SettingLookup:
             The value with its source, or ``None`` when no source has it.
         """
         if self.flags.get(name) is not None:
-            flag = f"--{name.replace('_', '-')}"
-            return FoundSetting(self.flags[name], SettingSource.FLAG, flag)
+            return FoundSetting(self.flags[name], SettingSource.FLAG, flag_of(name))
         return self.find_variable(name) or self.find_in_file(name)
 
     def source_of(self, name: str) -> SettingSource | None:
