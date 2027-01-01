@@ -33,3 +33,9 @@ class ShowOptions(SharedOptions):
             " 0 for never. Needs --text. Variable: PNGX_SPARSE_TEXT_LIMIT.",
         ),
     ] = None
+    by_page: Annotated[
+        bool,
+        typer.Option(
+            "--by-page", help="Read the text page by page from the PDF. Needs --text."
+        ),
+    ] = False
