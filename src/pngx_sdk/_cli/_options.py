@@ -6,6 +6,7 @@ from typing import Annotated
 
 import typer
 
+from pngx_sdk._cli._output._run_report import RunReport
 from pngx_sdk._cli._single_value import single_value
 
 _DEFAULT_WAIT_SECONDS = 120
@@ -47,9 +48,22 @@ WaitOption = Annotated[
         help="Seconds to wait until the server has finished, 120 by default.",
     ),
 ]
+
+
+def _choose_form(ctx: typer.Context, as_json: bool) -> bool:
+    """Take the form of the run from the parsed flag, once it is known."""
+    # A command line can be parsed without a run, and then there is no report.
+    report = ctx.find_object(RunReport)
+    if report:
+        report.as_json = as_json
+    return as_json
+
+
 JsonOption = Annotated[
     bool,
-    typer.Option("--json", help="Print one JSON object instead of text."),
+    typer.Option(
+        "--json", help="Print one JSON object instead of text.", callback=_choose_form
+    ),
 ]
 
 

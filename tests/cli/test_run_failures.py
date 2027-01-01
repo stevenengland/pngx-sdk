@@ -11,6 +11,8 @@ from collections.abc import Callable
 import pytest
 from mockito import when
 
+from tests.backend._canned_answers import DOCUMENTS, listing
+from tests.backend._stub_server import StubPaperless
 from tests.cli._finished_run import FinishedRun
 
 _TOKEN = "sesame-lantern"
@@ -47,6 +49,67 @@ def test_a_usage_error_without_json_keeps_the_usage_text(pngx: Pngx) -> None:
     assert run.stdout == ""
     assert "auth status [OPTIONS]" in run.stderr
     assert "--nonsense" in run.stderr
+
+
+@pytest.mark.parametrize(
+    ("arguments", "parameter"),
+    [(("--", "--json"), "text"), (("--query", "--json"), "query")],
+    ids=["after-the-end-of-the-options", "value-of-an-option"],
+)
+def test_a_word_that_reads_json_does_not_choose_the_form(
+    pngx: Pngx,
+    paperless: StubPaperless,
+    logged_in: None,
+    arguments: tuple[str, ...],
+    parameter: str,
+) -> None:
+    paperless.answer(DOCUMENTS, listing())
+
+    run = pngx("search", *arguments)
+
+    assert run.exit_code == 0
+    assert run.stdout.endswith("0 of 0 documents\n")
+    assert paperless.queries_for(DOCUMENTS)[0][parameter] == "--json"
+
+
+@pytest.mark.parametrize(
+    "arguments",
+    [("--query", "--json", "--json"), ("--query", "--", "--json")],
+    ids=["next-to-a-value-that-reads-so", "after-a-value-that-reads-like-the-end"],
+)
+def test_the_json_flag_chooses_the_form_wherever_the_parser_finds_it(
+    pngx: Pngx,
+    paperless: StubPaperless,
+    logged_in: None,
+    arguments: tuple[str, ...],
+) -> None:
+    paperless.answer(DOCUMENTS, listing())
+
+    run = pngx("search", *arguments)
+
+    assert run.envelope["ok"] is True
+
+
+def test_a_failed_command_takes_the_form_from_the_parsed_flag(
+    pngx: Pngx, paperless: StubPaperless, logged_in: None
+) -> None:
+    paperless.answer(DOCUMENTS, {"query": ["Invalid query."]}, status=400)
+
+    run = pngx("search", "--query", "--json")
+
+    assert run.exit_code == 4
+    assert run.stdout == ""
+    assert run.stderr.startswith("Error (invalid_request): ")
+
+
+def test_a_usage_error_ignores_json_after_the_end_of_the_options(
+    pngx: Pngx,
+) -> None:
+    run = pngx("search", "--nonsense", "--", "--json")
+
+    assert run.exit_code == 2
+    assert run.stdout == ""
+    assert "search [OPTIONS]" in run.stderr
 
 
 @pytest.mark.parametrize("missing", ["PNGX_URL", "PNGX_TOKEN"])

@@ -4,6 +4,8 @@
 """
 
 import sys
+from collections.abc import Sequence
+from itertools import takewhile
 
 import typer
 
@@ -53,8 +55,7 @@ def run_cli() -> None:
 
     Every failure of a command ends here and nowhere else.
     """
-    # A usage error is found before ``--json`` has a value, so look for it here.
-    report = RunReport(as_json="--json" in sys.argv[1:])
+    report = RunReport(as_json=_mentions_json(sys.argv[1:]))
     try:
         exit_code = _run(report)
     except Exception as error:
@@ -62,6 +63,15 @@ def run_cli() -> None:
     if exit_code == EXIT_CODES[CliErrorCode.INTERRUPTED]:
         report.print_failure(Failure(CliErrorCode.INTERRUPTED, "Stopped with Ctrl-C."))
     sys.exit(exit_code)
+
+
+def _mentions_json(arguments: Sequence[str]) -> bool:
+    """Guess the form of a run whose arguments cannot be parsed.
+
+    A usage error can be found before ``--json`` has a value. Once the parser
+    reaches the flag, ``JsonOption`` replaces this guess.
+    """
+    return "--json" in takewhile(lambda argument: argument != "--", arguments)
 
 
 def _run(report: RunReport) -> int:
