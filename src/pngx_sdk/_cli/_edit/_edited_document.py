@@ -6,11 +6,11 @@ from functools import reduce
 from pngx_sdk._backend._backend_error import BackendError
 from pngx_sdk._backend._document_state import DocumentState
 from pngx_sdk._cli._changes._changed_item import ChangedItem
+from pngx_sdk._cli._changes._document_names import DocumentNames, References
 from pngx_sdk._cli._changes._field_change import FieldChange
 from pngx_sdk._cli._changes._outcome import Outcome
 from pngx_sdk._cli._cli_error_code import CliErrorCode
 from pngx_sdk._cli._edit._change_step import ChangeStep, is_settled
-from pngx_sdk._cli._edit._document_names import DocumentNames, References
 from pngx_sdk._cli._output._failure import Failure, failure_of
 
 

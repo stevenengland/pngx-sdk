@@ -1,6 +1,6 @@
 """Sending a change and knowing what became of it."""
 
-from collections.abc import Mapping
+from collections.abc import Awaitable, Mapping
 from http import HTTPMethod, HTTPStatus
 
 import httpx
@@ -24,8 +24,8 @@ async def send_change[Answer](
 ) -> Answer:
     """Send a change and check the answer.
 
-    Every operation that writes uses it, because only here a failure learns
-    whether the change may have been made.
+    Every operation that writes ends in this module, because only here a failure
+    learns whether the change may have been made.
 
     Args:
         transport: The open connection.
@@ -42,15 +42,48 @@ async def send_change[Answer](
         BackendError: When the change failed. ``may_have_written`` is false only
             when nothing was sent or the server refused.
     """
-    try:
-        response = await transport.request_raw(method, path, json=dict(body))
-    except Exception as error:
-        raise _failure_of_change(error) from None
+    response = await answer_to_change(
+        transport.request_raw(method, path, json=dict(body))
+    )
     if method is HTTPMethod.PATCH and response.status_code == HTTPStatus.NOT_FOUND:
         raise BackendError(
             ErrorKind.NOT_FOUND,
             "The document no longer exists, or the token may not see it.",
         )
+    return read_change(response, shape)
+
+
+async def answer_to_change(request: Awaitable[httpx.Response]) -> httpx.Response:
+    """Wait for the answer to a request that writes, whatever its status is.
+
+    Args:
+        request: The request, not sent yet.
+
+    Returns:
+        The answer.
+
+    Raises:
+        BackendError: When no answer came or the token was refused.
+    """
+    try:
+        return await request
+    except Exception as error:
+        raise _failure_of_change(error) from None
+
+
+def read_change[Answer](response: httpx.Response, shape: TypeAdapter[Answer]) -> Answer:
+    """Check the answer to a request that writes.
+
+    Args:
+        response: What the server sent.
+        shape: What the answer has to fit.
+
+    Returns:
+        The checked answer.
+
+    Raises:
+        BackendError: When the server refused the change or sent something else.
+    """
     try:
         return shape.validate_json(response.raise_for_status().content)
     except Exception as error:

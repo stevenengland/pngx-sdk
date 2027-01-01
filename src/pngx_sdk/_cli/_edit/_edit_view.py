@@ -3,7 +3,7 @@
 from collections.abc import Sequence
 
 from pngx_sdk._cli._changes._change_report import ChangeReport
-from pngx_sdk._cli._edit._document_names import DocumentNames, read_names
+from pngx_sdk._cli._changes._document_names import DocumentNames, read_names
 from pngx_sdk._cli._edit._edited_document import EditedDocument
 from pngx_sdk._cli._master_data._catalogue import Catalogue
 

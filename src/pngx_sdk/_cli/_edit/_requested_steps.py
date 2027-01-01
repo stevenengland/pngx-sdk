@@ -3,7 +3,6 @@
 from collections.abc import Collection, Sequence
 
 from pngx_sdk._backend._document_properties import DocumentProperties
-from pngx_sdk._backend._master_data_entry import MasterDataEntry
 from pngx_sdk._cli._cli_error_code import CliErrorCode
 from pngx_sdk._cli._cli_failure import CliFailure
 from pngx_sdk._cli._date_input import parse_date
@@ -14,6 +13,7 @@ from pngx_sdk._cli._edit._property_step import PropertyStep
 from pngx_sdk._cli._edit._tag_step import TagStep
 from pngx_sdk._cli._master_data._catalogue import Catalogue
 from pngx_sdk._cli._master_data._field_assignment import look_up_assignments
+from pngx_sdk._cli._master_data._repeated_entry import refuse_repeated_entry
 from pngx_sdk._cli._master_data._tag_tree import TagTree
 from pngx_sdk._cli._text_input import checked_text
 
@@ -100,7 +100,7 @@ def _refuse_contradiction(options: EditOptions) -> None:
 async def _tag_step(options: EditOptions, catalogue: Catalogue) -> TagStep:
     add = await catalogue.tags.by_name(options.add_tags or ())
     remove = await catalogue.tags.by_name(options.remove_tags or ())
-    _refuse_repeated("tag", (*add, *remove))
+    refuse_repeated_entry("tag", (*add, *remove))
     return TagStep(
         add=frozenset(tag.id for tag in add),
         remove=frozenset(tag.id for tag in remove),
@@ -114,7 +114,7 @@ async def _field_step(options: EditOptions, catalogue: Catalogue) -> FieldStep:
     )
     removed = await catalogue.custom_fields.by_name(options.remove_fields or ())
     fields = [*(each.field for each in assigned), *removed]
-    _refuse_repeated("custom field", fields)
+    refuse_repeated_entry("custom field", fields)
     return FieldStep(
         definitions={field.id: field for field in fields},
         assign={each.field.id: each.stored for each in assigned},
@@ -123,12 +123,6 @@ async def _field_step(options: EditOptions, catalogue: Catalogue) -> FieldStep:
 
 def _given(name: str | None) -> Collection[str]:
     return () if name is None else (name,)
-
-
-def _refuse_repeated(noun: str, entries: Sequence[MasterDataEntry]) -> None:
-    for entry in entries:
-        if entries.count(entry) > 1:
-            raise _usage(f"The {noun} {entry.name!r} is named twice.")
 
 
 def _usage(message: str) -> CliFailure:

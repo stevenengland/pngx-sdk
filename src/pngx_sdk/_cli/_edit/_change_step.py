@@ -5,8 +5,8 @@ from typing import Protocol
 
 from pngx_sdk._backend._document_state import DocumentState
 from pngx_sdk._backend._documents_port import DocumentsPort
+from pngx_sdk._cli._changes._document_names import DocumentNames, References
 from pngx_sdk._cli._changes._field_change import FieldChange
-from pngx_sdk._cli._edit._document_names import DocumentNames, References
 
 
 class ChangeStep(Protocol):

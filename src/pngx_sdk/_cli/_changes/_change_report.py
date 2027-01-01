@@ -57,9 +57,6 @@ class ChangeReport:
     async def create(self, planned: ChangedItem, request: Awaitable[int]) -> None:
         """Send the request for one new entry and show what became of it.
 
-        The entry counts as unconfirmed before the request goes out. A run that
-        is stopped before the answer then never claims that nothing happened.
-
         Args:
             planned: The entry as the dry run shows it.
             request: Creates the entry and returns its id.
@@ -67,12 +64,32 @@ class ChangeReport:
         Raises:
             BackendError: When the server did not confirm the entry.
         """
+        entry_id = await self.send(planned, request)
+        created = replace(planned, id=entry_id, outcome=Outcome.CREATED)
+        self.show([created], applied=True)
+
+    async def send[Answer](
+        self, planned: ChangedItem, request: Awaitable[Answer]
+    ) -> Answer:
+        """Send the request for one new entry.
+
+        The entry counts as unconfirmed before the request goes out. A run that
+        is stopped before the answer then never claims that nothing happened.
+
+        Args:
+            planned: The entry as the dry run shows it.
+            request: Sends it.
+
+        Returns:
+            What the request returned. The entry is still shown as unconfirmed.
+
+        Raises:
+            BackendError: When the request failed.
+        """
         self.show([replace(planned, outcome=Outcome.UNCONFIRMED)], applied=True)
         try:
-            entry_id = await request
+            return await request
         except BackendError as error:
             if not error.may_have_written:
                 self.show([replace(planned, outcome=Outcome.FAILED)], applied=False)
             raise
-        created = replace(planned, id=entry_id, outcome=Outcome.CREATED)
-        self.show([created], applied=True)

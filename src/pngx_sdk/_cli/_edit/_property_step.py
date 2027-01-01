@@ -7,8 +7,8 @@ from pngx_sdk._backend._document_properties import DocumentProperties
 from pngx_sdk._backend._document_state import DocumentState
 from pngx_sdk._backend._documents_port import DocumentsPort
 from pngx_sdk._backend._entry_kind import EntryKind
-from pngx_sdk._cli._changes._field_change import ChangedValue, FieldChange
-from pngx_sdk._cli._edit._document_names import DocumentNames, References
+from pngx_sdk._cli._changes._document_names import DocumentNames, References
+from pngx_sdk._cli._changes._field_change import FieldChange
 
 
 @dataclass(frozen=True, slots=True)
@@ -30,7 +30,7 @@ class PropertyStep:
         self, before: DocumentState, after: DocumentState, names: DocumentNames
     ) -> list[FieldChange]:
         """List the named properties that differ."""
-        old, new = _shown(before, names), _shown(after, names)
+        old, new = names.properties(before), names.properties(after)
         return [
             FieldChange(name, old[name], new[name])
             for name in old
@@ -52,13 +52,3 @@ class PropertyStep:
     async def send(self, documents: DocumentsPort, ids: Sequence[int]) -> None:
         """Send the request for the one document in ``ids``."""
         await documents.update(ids[0], self.properties)
-
-
-def _shown(state: DocumentState, names: DocumentNames) -> dict[str, ChangedValue]:
-    sender, kind = state.correspondent, state.document_type
-    return {
-        "title": state.title,
-        "created": state.created.isoformat(),
-        "correspondent": sender and names.entry(EntryKind.CORRESPONDENTS, sender),
-        "document_type": kind and names.entry(EntryKind.DOCUMENT_TYPES, kind),
-    }

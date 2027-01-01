@@ -5,8 +5,10 @@ from collections import defaultdict
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
 
+from pngx_sdk._backend._document_state import DocumentState
 from pngx_sdk._backend._entry_kind import EntryKind
 from pngx_sdk._backend._master_data_entry import MasterDataEntry
+from pngx_sdk._cli._changes._field_change import ChangedValue
 from pngx_sdk._cli._master_data._catalogue import Catalogue
 
 type References = Mapping[EntryKind, frozenset[int]]
@@ -25,6 +27,21 @@ class DocumentNames:
         """Return an entry, without a name when it was not looked up."""
         known = self.entries.get(kind, {})
         return known.get(entry_id) or MasterDataEntry(entry_id, "")
+
+    def tags(self, ids: Iterable[int]) -> list[MasterDataEntry]:
+        """Return tags in the order of their names."""
+        entries = [self.entry(EntryKind.TAGS, each) for each in ids]
+        return sorted(entries, key=lambda tag: (tag.name.casefold(), tag.id))
+
+    def properties(self, document: DocumentState) -> dict[str, ChangedValue]:
+        """Return what a document has once, as a change shows it."""
+        sender, kind = document.correspondent, document.document_type
+        return {
+            "title": document.title,
+            "created": document.created.isoformat(),
+            "correspondent": sender and self.entry(EntryKind.CORRESPONDENTS, sender),
+            "document_type": kind and self.entry(EntryKind.DOCUMENT_TYPES, kind),
+        }
 
 
 async def read_names(

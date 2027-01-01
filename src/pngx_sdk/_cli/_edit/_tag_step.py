@@ -2,14 +2,12 @@
 
 from collections.abc import Sequence
 from dataclasses import dataclass, replace
-from functools import partial
 
 from pngx_sdk._backend._document_state import DocumentState
 from pngx_sdk._backend._documents_port import DocumentsPort
 from pngx_sdk._backend._entry_kind import EntryKind
-from pngx_sdk._backend._master_data_entry import MasterDataEntry
+from pngx_sdk._cli._changes._document_names import DocumentNames, References
 from pngx_sdk._cli._changes._field_change import FieldChange
-from pngx_sdk._cli._edit._document_names import DocumentNames, References
 from pngx_sdk._cli._master_data._tag_tree import TagTree
 
 
@@ -43,9 +41,8 @@ class TagStep:
         """List all tags before and after, when they differ."""
         if before.tags == after.tags:
             return []
-        return [
-            FieldChange("tags", _named(before.tags, names), _named(after.tags, names))
-        ]
+        old = names.tags(before.tags)
+        return [FieldChange("tags", old, names.tags(after.tags))]
 
     def references(self, state: DocumentState) -> References:
         """Return the tags of the document."""
@@ -54,8 +51,3 @@ class TagStep:
     async def send(self, documents: DocumentsPort, ids: Sequence[int]) -> None:
         """Send one request for all documents."""
         await documents.modify_tags(ids, add=self.add, remove=self.remove)
-
-
-def _named(tags: frozenset[int], names: DocumentNames) -> list[MasterDataEntry]:
-    entries = map(partial(names.entry, EntryKind.TAGS), tags)
-    return sorted(entries, key=lambda tag: (tag.name.casefold(), tag.id))

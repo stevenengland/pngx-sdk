@@ -7,10 +7,9 @@ from pngx_sdk._backend._custom_field import CustomField
 from pngx_sdk._backend._document_state import DocumentState
 from pngx_sdk._backend._documents_port import DocumentsPort
 from pngx_sdk._backend._field_value import FieldValue
-from pngx_sdk._cli._changes._field_change import ChangedValue, FieldChange
-from pngx_sdk._cli._changes._field_gap import FieldGap
-from pngx_sdk._cli._edit._document_names import DocumentNames, References
-from pngx_sdk._cli._master_data._label import label_of
+from pngx_sdk._cli._changes._custom_field_change import custom_field_change
+from pngx_sdk._cli._changes._document_names import DocumentNames, References
+from pngx_sdk._cli._changes._field_change import FieldChange
 
 
 @dataclass(frozen=True, slots=True)
@@ -52,16 +51,9 @@ class FieldStep:
     def changes(
         self, before: DocumentState, after: DocumentState, names: DocumentNames
     ) -> list[FieldChange]:
-        """List the fields that differ.
-
-        A field can be called "title", so its name stands behind ``fields.``.
-        """
+        """List the fields that differ."""
         shown = [
-            FieldChange(
-                f"fields.{label_of(field)}",
-                _shown(field, before.fields),
-                _shown(field, after.fields),
-            )
+            custom_field_change(field, before.fields, after.fields)
             for field in self.definitions.values()
         ]
         return [each for each in shown if each.before != each.after]
@@ -84,10 +76,3 @@ def _same(stored: FieldValue, wanted: FieldValue) -> bool:
 
 def _is_blank(stored: FieldValue) -> bool:
     return stored is None or stored in ("", [])
-
-
-def _shown(field: CustomField, stored: Mapping[int, FieldValue]) -> ChangedValue:
-    if field.id not in stored:
-        return FieldGap.NOT_ASSIGNED
-    present = field.shown(stored[field.id])
-    return FieldGap.WITHOUT_VALUE if present is None else present
