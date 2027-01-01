@@ -18,7 +18,10 @@ from pngx_sdk._cli._settings._load_settings import load_settings
 from pngx_sdk._cli._single_value import refuse_repeated_options, single_value
 from pngx_sdk._cli._show._show_options import ShowOptions
 from pngx_sdk._cli._show._shown_document import ShownDocument
+from pngx_sdk._cli._show._sparse_text import warn_about_sparse_text
 from pngx_sdk._cli._show._text_excerpt import TextExcerpt
+
+_SPARSE_TEXT_LIMIT = 750
 
 
 def show_document(ctx: typer.Context, options: ShowOptions) -> None:
@@ -32,6 +35,7 @@ def show_document(ctx: typer.Context, options: ShowOptions) -> None:
     found = asyncio.run(_read(settings.connection(), options, report))
     entry, text = found.as_item(), found.as_text()
     if options.with_text:
+        warn_about_sparse_text(found.document, _SPARSE_TEXT_LIMIT, report.warn)
         excerpt = TextExcerpt(found.document.text or "", max_chars)
         entry.update(excerpt.as_item())
         text = f"{text}\n\n{excerpt.as_text()}"
