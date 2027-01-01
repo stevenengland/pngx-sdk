@@ -1,12 +1,16 @@
 """``download`` with several ids: one file and one result for every document."""
 
 import pathlib
+import signal
+import sys
+import threading
 from collections.abc import Callable
 
 import pytest
 
 from tests.backend._canned_answers import DOCUMENTS, file_headers
-from tests.backend._stub_server import StubPaperless
+from tests.backend._stub_route import StubRoute
+from tests.backend._stub_server import NO_ANSWER, StubPaperless
 from tests.cli._finished_run import FinishedRun
 
 Pngx = Callable[..., FinishedRun]
@@ -245,3 +249,139 @@ def test_different_reasons_end_as_a_partial_failure(
 
     assert run.exit_code == 20
     assert _codes(run) == [(7, "local_file"), (8, "not_found")]
+
+
+def _drop(paperless: StubPaperless, document_id: int) -> None:
+    paperless.answer(_path(document_id), b"", status=NO_ANSWER)
+
+
+def _asked(paperless: StubPaperless) -> list[str]:
+    return [seen.path for seen in paperless.requests]
+
+
+@pytest.mark.parametrize(
+    ("rejected", "exit_code", "codes"),
+    [
+        (8, 20, [None, "unauthenticated", "unauthenticated"]),
+        (7, 12, ["unauthenticated", "unauthenticated", "unauthenticated"]),
+    ],
+    ids=["second", "first"],
+)
+def test_a_rejected_token_stops_the_run(
+    pngx: Pngx,
+    paperless: StubPaperless,
+    rejected: int,
+    exit_code: int,
+    codes: list[str | None],
+) -> None:
+    paperless.answer(_path(rejected), {"detail": "No."}, status=401)
+
+    run = pngx("download", "7", "8", "9", "--json")
+
+    assert run.exit_code == exit_code
+    assert [code for _, code in _codes(run)] == codes
+    assert _path(9) not in _asked(paperless)
+
+
+def test_a_file_that_breaks_off_leaves_the_others_saved(
+    pngx: Pngx, paperless: StubPaperless, folder: pathlib.Path
+) -> None:
+    headers = {**file_headers(_NAME), "Content-Length": "5000"}
+    paperless.answer(_file(8), _content(8), headers=headers)
+
+    run = pngx("download", "7", "8", "9", "--json")
+
+    assert run.exit_code == 20
+    assert _codes(run) == [(7, None), (8, "unreachable"), (9, None)]
+    assert sorted(_saved(folder)) == ["invoice (7).pdf", "invoice (9).pdf"]
+
+
+def test_a_second_unreachable_in_a_row_stops_the_run(
+    pngx: Pngx, paperless: StubPaperless
+) -> None:
+    _drop(paperless, 7)
+    _drop(paperless, 8)
+
+    run = pngx("download", "7", "8", "9", "--json")
+
+    assert (run.exit_code, run.envelope["error"]["retry"]) == (8, True)
+    assert _codes(run) == [(7, "unreachable"), (8, "unreachable"), (9, "unreachable")]
+    assert _path(9) not in _asked(paperless)
+
+
+def test_unreachable_documents_apart_from_each_other_stop_nothing(
+    pngx: Pngx, paperless: StubPaperless, folder: pathlib.Path
+) -> None:
+    _store(paperless, 10)
+    _drop(paperless, 7)
+    _drop(paperless, 9)
+
+    run = pngx("download", "7", "8", "9", "10", "--json")
+
+    assert run.exit_code == 20
+    assert _codes(run) == [
+        (7, "unreachable"),
+        (8, None),
+        (9, "unreachable"),
+        (10, None),
+    ]
+    assert sorted(_saved(folder)) == ["invoice (10).pdf", "invoice (8).pdf"]
+
+
+@pytest.mark.parametrize(
+    ("status", "code", "exit_code"),
+    [(401, "unauthenticated", 12), (500, "server_error", 5)],
+)
+def test_a_refused_connection_gives_every_id_its_reason(
+    pngx: Pngx,
+    paperless: StubPaperless,
+    status: int,
+    code: str,
+    exit_code: int,
+) -> None:
+    paperless.status = status
+
+    run = pngx("download", "7", "8", "--json")
+
+    assert (run.exit_code, run.envelope["error"]["code"]) == (exit_code, code)
+    assert _codes(run) == [(7, code), (8, code)]
+    assert _path(7) not in _asked(paperless)
+
+
+def test_an_unreachable_server_gives_every_id_its_reason(
+    pngx: Pngx, monkeypatch: pytest.MonkeyPatch, closed_port: int
+) -> None:
+    monkeypatch.setenv("PNGX_URL", f"http://127.0.0.1:{closed_port}")
+
+    run = pngx("download", "7", "8", "--json")
+
+    assert (run.exit_code, run.envelope["error"]["retry"]) == (8, True)
+    assert _codes(run) == [(7, "unreachable"), (8, "unreachable")]
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="Windows has no SIGINT to send")
+@pytest.mark.parametrize("flags", [(), ("--json",)], ids=["text", "json"])
+def test_ctrl_c_accounts_for_every_id(
+    pngx: Pngx,
+    paperless: StubPaperless,
+    folder: pathlib.Path,
+    flags: tuple[str, ...],
+) -> None:
+    main = threading.main_thread().ident or 0
+
+    def interrupt(seen: StubRoute) -> None:
+        if seen.path == _file(8):
+            signal.pthread_kill(main, signal.SIGINT)
+
+    paperless.answer(_file(8), b"", status=NO_ANSWER)
+    paperless.on_request = interrupt
+
+    run = pngx("download", "7", "8", "9", *flags)
+
+    assert run.exit_code == 130
+    assert _saved(folder) == {"invoice (7).pdf": _content(7)}
+    if flags:
+        assert _codes(run) == [(7, None), (8, "interrupted"), (9, "interrupted")]
+    else:
+        assert run.stdout.count("\n") == 3
+        assert "Document 9 not saved: " in run.stdout

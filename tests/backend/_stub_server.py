@@ -29,6 +29,7 @@ class StubPaperless:
     """The answers to give, and the requests seen so far.
 
     ``status`` and ``body`` answer every request that no route matches.
+    ``on_request`` is called with every request, before its answer.
     ``on_change`` is called when a change has arrived, before its answer.
     """
 
@@ -41,6 +42,7 @@ class StubPaperless:
     routes: list[StubRoute] = field(default_factory=list)
     requests: list[StubRoute] = field(default_factory=list)
     url: str = ""
+    on_request: Callable[[StubRoute], None] = lambda seen: None
     on_change: Callable[[], None] = lambda: None
 
     def answer(
@@ -96,6 +98,7 @@ class StubPaperless:
         query = dict(parse_qsl(parts.query))
         seen = StubRoute(method, parts.path, query, sent=sent)
         self.requests.append(seen)
+        self.on_request(seen)
         if method in _CHANGES:
             self.on_change()
         for route in self.routes:
