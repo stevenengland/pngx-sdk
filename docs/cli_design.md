@@ -10,7 +10,7 @@ work with the same commands and the same data.
 
 ## Scope of the first version
 
-| Likely command | Purpose |
+| Command | Purpose |
 |---|---|
 | `search` | Find documents |
 | `show` | Read one document |
@@ -284,36 +284,35 @@ The exit code table is the contract. A new class of error gets a new number
 from 22 on. A number is never given a second meaning. 6, 7, 10 and 11 stay
 unused.
 
-| Exit | Code | Meaning | Retry | Today |
-|---|---|---|---|---|
-| 0 | | Success, also for a dry run | | yes |
-| 1 | `internal_error` | Unexpected failure in `pngx` | no | yes |
-| 2 | `usage`, `not_configured` | Wrong use, or settings missing or refused | no | yes |
-| 3 | `not_found` | The document or entry does not exist, or the token may not see it | no | yes |
-| 4 | `invalid_value`, `invalid_request` | A value is wrong | no | yes |
-| 5 | `server_error` | The server failed | yes | yes |
-| 8 | `unreachable` | No connection, or no answer in time | yes | yes |
-| 9 | `unexpected_response` | The answer does not look like Paperless-ngx | no | yes |
-| 12 | `unauthenticated` | The token was rejected | no | yes |
-| 13 | `forbidden` | The token lacks a permission | no | yes |
-| 14 | `incompatible_server` | The server version does not fit | no | yes |
-| 15 | `unknown_name`, `ambiguous_name` | A name matches no entry, or several | no | yes |
-| 16 | `already_exists` | The exact name or the identical file exists | no | yes |
-| 17 | `similar_exists` | A similar name exists and was not confirmed | no | yes |
-| 18 | `unconfirmed` | The change was sent, but its result is not known yet | no | yes |
-| 19 | `processing_failed` | The server could not process the file | no | yes |
-| 20 | `partial_failure` | Some documents were changed, others were not | no | yes |
-| 21 | `local_file` | A local file is missing, unreadable or in the way | no | yes |
-| 130 | `interrupted` | Stopped with Ctrl-C | no | yes |
+| Exit | Code | Meaning | Retry |
+|---|---|---|---|
+| 0 | | Success, also for a dry run | |
+| 1 | `internal_error` | Unexpected failure in `pngx` | no |
+| 2 | `usage`, `not_configured` | Wrong use, or settings missing or refused | no |
+| 3 | `not_found` | The document or entry does not exist, or the token may not see it | no |
+| 4 | `invalid_value`, `invalid_request` | A value is wrong | no |
+| 5 | `server_error` | The server failed | yes |
+| 8 | `unreachable` | No connection, or no answer in time | yes |
+| 9 | `unexpected_response` | The answer does not look like Paperless-ngx | no |
+| 12 | `unauthenticated` | The token was rejected | no |
+| 13 | `forbidden` | The token lacks a permission | no |
+| 14 | `incompatible_server` | The server version does not fit | no |
+| 15 | `unknown_name`, `ambiguous_name` | A name matches no entry, or several | no |
+| 16 | `already_exists` | The exact name or the identical file exists | no |
+| 17 | `similar_exists` | A similar name exists and was not confirmed | no |
+| 18 | `unconfirmed` | The change was sent, but its result is not known yet | no |
+| 19 | `processing_failed` | The server could not process the file | no |
+| 20 | `partial_failure` | Some documents were changed, others were not | no |
+| 21 | `local_file` | A local file is missing, unreadable or in the way | no |
+| 130 | `interrupted` | Stopped with Ctrl-C | no |
 
 The codes of a server answer are in `ErrorKind` in `src/pngx_sdk/_backend/`.
 The codes of the command line are in `src/pngx_sdk/_cli/`.
 
 ## What pypaperless 6.0.5 means for this design
 
-These findings come from reading the source of `pypaperless` 6.0.5. They were
-not checked against a live server. Verify each one when you build the command
-that depends on it.
+These findings come from reading the source of `pypaperless` 6.0.5. What was
+also tried on a server says so and names the version.
 
 ### Reading
 
