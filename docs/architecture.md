@@ -21,7 +21,7 @@ internal. It may change without notice. No Python API is promised yet.
 | `_cli/_command_options.py` | `CommandWithOptions`, for a command that takes its options as one dataclass. |
 | `_cli/_search/` | The `search` command, its options, the way from its filter options to ids, and its result in both output forms. |
 | `_cli/_search/_condition_input.py` | From `--where` to a condition on a custom field. |
-| `_cli/_show/` | The `show` command, its options, its output and the excerpt of the recognised text. |
+| `_cli/_show/` | The `show` command, its options, its output, the excerpt of the recognised text and the check for sparse text. |
 | `_cli/_edit/` | The `edit` command. `EditRun` sends the steps and reads back, `EditedDocument` knows what became of one document, and `TagStep`, `FieldStep` and `PropertyStep` are the parts of a change. |
 | `_cli/_upload/` | The `upload` command. `LocalFile` is the copy that is checked and sent, `UploadRun` sends it or takes up a task, `FollowedTask` asks for the task, and `TaskReport` shows the result. |
 | `_cli/_download/` | The `download` command, its options, the safe file name and the writing of the file. `Destination` decides where a file goes, `DownloadRun` saves several documents, and `DownloadedDocument` is the result for one. |
@@ -128,7 +128,8 @@ constants in `_search_request.py`, next to the first server version that takes
 both.
 
 `show` reads one document and then asks the catalogue for the names behind its
-ids. `download` asks for each file and writes it before it asks for the next.
+ids. With `--text`, it compares the length of the text with the number of pages.
+`download` asks for each file and writes it before it asks for the next.
 The adapter reads the document before it asks for the file.
 
 A command with more than five parameters declares its options as one dataclass

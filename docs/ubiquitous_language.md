@@ -12,6 +12,7 @@ labels in the German web interface may differ.
 |---|---|---|
 | **Document** | Dokument | One archived file with its recognised text and its metadata. |
 | **Recognised text** | Erkannter Text | What the text recognition (OCR) read from the file. The REST API calls it `content`. |
+| **Page count** | Seitenzahl | How many pages the file of a document has. The REST API calls it `page_count`. An image has none. |
 | **Archived version** | Archivversion | The searchable PDF the server makes from a file. |
 | **Original** | Original | The file as it was uploaded. |
 | **Metadata** | Metadaten | Everything that describes a document: title, dates, tags, correspondent, type and custom fields. |
@@ -44,6 +45,7 @@ labels in the German web interface may differ.
 | **Condition** | A filter on the value of a custom field: a name, a sign and a value. |
 | **Query** | A search in the syntax of Paperless-ngx, given with `--query`. The plain text of a search is no query. |
 | **Snippet** | The text around a match of a search. |
+| **Sparse text** | Little recognised text for the number of pages. A sign that text may be missing. |
 | **Connection** | The address of a server, the API token for it and the time limit of a request. |
 | **Setting** | A value that steers a run, such as the address, the page size or the timeout. |
 | **Source** | The place a setting comes from: a flag, the environment, `config.toml` or the stored login. |

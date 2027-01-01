@@ -449,6 +449,7 @@ It shows everything that describes one document. It changes nothing.
 | `ID` | Id of the document, as `search` shows it | none |
 | `--text` | Add the recognised text | none |
 | `--max-chars N` | Show only the first N characters of the text. Needs `--text`. | none |
+| `--sparse-text-limit N` | Warn when the text has fewer than N characters per page, 750 by default. 0 means never. Needs `--text`. | `PNGX_SPARSE_TEXT_LIMIT` |
 | `--url ADDRESS` | Address of the server | `PNGX_URL` |
 | `--timeout SECONDS` | Seconds to wait for the server | `PNGX_TIMEOUT` |
 | `--json` | Print one JSON object instead of text | none |
@@ -470,6 +471,7 @@ Correspondent  Stadtwerke (12)
 Document type  Invoice (4)
 Tags           Tax 2026 (8), Flat (3)
 Serial number  77
+Pages          3
 Added          2026-11-04 09:12:31+00:00
 Modified       2026-11-05 10:00:00+00:00
 Original file  scan.pdf
@@ -501,6 +503,7 @@ The last part is there only with `--text`. The same document with `--text`,
       "document_type": {"id": 4, "name": "Invoice"},
       "tags": [{"id": 8, "name": "Tax 2026"}, {"id": 3, "name": "Flat"}],
       "archive_serial_number": 77,
+      "page_count": 3,
       "added": "2026-11-04T09:12:31.250000+00:00",
       "modified": "2026-11-05T10:00:00+00:00",
       "original_file_name": "scan.pdf",
@@ -524,6 +527,7 @@ The last part is there only with `--text`. The same document with `--text`,
 | `document_type` | `id` and `name`, or `null` |
 | `tags` | A list of `id` and `name`, often empty |
 | `archive_serial_number` | The number on the paper original, or `null` |
+| `page_count` | Number of pages, or `null` when the server does not know it, as for an image |
 | `added` | When the document entered the archive, with date, time and time zone |
 | `modified` | When it last changed |
 | `original_file_name` | Name of the file that was uploaded, or `null` |
@@ -532,6 +536,16 @@ The last part is there only with `--text`. The same document with `--text`,
 | `text` | The recognised text, or its beginning. Only with `--text`. |
 | `text_length` | Number of characters of the complete text. Only with `--text`. |
 | `text_shortened` | Whether `text` is only the beginning. Only with `--text`. |
+
+With `--text`, the run compares the number of characters with the number of
+pages. A document with several pages and fewer characters per page than the limit
+gives the warning `sparse_text`. Text may then be missing, for example because the
+server is set to read only the first pages. The warning is a guess. A page with a
+photo or a signature also has little text. A page full of text can be missing
+without a warning. The whole text counts, also with `--max-chars`. One page, an
+unknown number of pages and a run without `--text` give no check. Look at the file
+with `pngx download 1423 --original`. The flag without `--text` is a usage error.
+The variable and `config.toml` then have no effect.
 
 The storage path, the owner, the permissions and the notes are not shown.
 
