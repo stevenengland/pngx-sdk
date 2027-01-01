@@ -31,12 +31,33 @@ def stream(content: bytes) -> bytes:
     return stored(zlib.compress(content))
 
 
-def stored(packed: bytes) -> bytes:
+def stored(packed: bytes, entries: bytes = b"") -> bytes:
     """A stream with bytes that are, or claim to be, compressed already."""
-    return b"<</Length %d/Filter/FlateDecode>>stream\n%s\nendstream" % (
+    return b"<<%s/Length %d/Filter/FlateDecode>>stream\n%s\nendstream" % (
+        entries,
         len(packed),
         packed,
     )
+
+
+def form(packed: bytes, resources: bytes = b"/Font<</F1 4 0 R>>") -> bytes:
+    """A form object, which a page or another form draws with ``/X1 Do``."""
+    entries = b"/Type/XObject/Subtype/Form/BBox[0 0 612 792]/Resources<<%s>>"
+    return stored(packed, entries % resources)
+
+
+def character_map(text: str) -> bytes:
+    """A ``/ToUnicode`` table that reads the code of ``A`` as ``text``."""
+    return (
+        b"1 begincodespacerange\n<00> <FF>\nendcodespacerange\n"
+        b"1 beginbfchar\n<41> <%s>\nendbfchar\n"
+        % text.encode("utf-16-be").hex().encode()
+    )
+
+
+def mapped_font(table: int) -> bytes:
+    """A font whose ``/ToUnicode`` table is the object with this number."""
+    return _FONT.removesuffix(b">>") + b"/ToUnicode %d 0 R>>" % table
 
 
 def pdf_with(*contents: bytes) -> bytes:
@@ -50,6 +71,25 @@ def pdf_with(*contents: bytes) -> bytes:
             b"<</Type/Pages/Kids[%s]/Count %d>>" % (kids, len(contents)),
             _FONT,
             *chain.from_iterable(zip(pages, contents, strict=True)),
+        ]
+    )
+
+
+def pdf_with_objects(content: bytes, resources: bytes, *objects: bytes) -> bytes:
+    """A PDF with one page that brings resources of its own.
+
+    Object 4 is a plain font and ``objects`` are numbered from 6, after the
+    content of the page.
+    """
+    return _written(
+        [
+            _CATALOG,
+            b"<</Type/Pages/Kids[3 0 R]/Count 1>>",
+            b"<</Type/Page/Parent 2 0 R/MediaBox[0 0 612 792]/Contents 5 0 R"
+            b"/Resources<<%s>>>>" % resources,
+            _FONT,
+            content,
+            *objects,
         ]
     )
 

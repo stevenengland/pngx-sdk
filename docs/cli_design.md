@@ -106,9 +106,11 @@ for much longer. The limit covers the whole read, also the loading of the fonts.
 `unreadable_pdf`, stands for every file that cannot be read by page.
 
 `pypdf` repairs a damaged page as far as it can and says nothing, so a part of the text can be
-gone. `pngx` therefore compares the compressed content of each page with its checksum. A page
-that does not fit counts as unreadable. In a trial with 1000 damaged variants of one page, this
-found every variant whose compressed bytes were damaged. On intact files from Paperless-ngx,
+gone. `pngx` therefore compares the compressed streams behind the text of each page with their
+checksums: the content, the form objects, which can hold a whole text layer, and the tables and
+font files that say which characters the codes of a font stand for. A page with a stream that
+does not fit counts as unreadable. In a trial with 1000 damaged variants of one page, this
+found every variant whose compressed content was damaged. On intact files from Paperless-ngx,
 LibreOffice, Chrome and other programs it gave no false alarm. A checksum that is missing at the
 end is accepted, because the text is complete then. The check does not find damage from before
 the compression, nor damage in content that is stored in another way. Such a page can lack a

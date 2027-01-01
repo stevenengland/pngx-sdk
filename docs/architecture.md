@@ -76,7 +76,7 @@ internal. It may change without notice. No Python API is promised yet.
 | `_pdf/_read_pages.py` | `read_pages`, from the bytes of a PDF to the text of its pages. Turns every failure into a `PdfError`. |
 | `_pdf/_pdf_text.py`, `_pdf_page.py` | What was read: the number of pages, and the number and the text of each. |
 | `_pdf/_pdf_error.py` | `PdfError`, the one error that leaves the package. |
-| `_pdf/_stored_content.py` | `is_content_whole`, which compares the compressed content of a page with its checksum. |
+| `_pdf/_stored_content.py` | `is_content_whole`, which compares the compressed streams behind the text of a page with their checksums: the content, the form objects and the tables of the fonts. |
 | `_pdf/_time_limit.py` | `run_within`, the time limit around the whole read. |
 
 ## Direction of dependencies

@@ -6,9 +6,10 @@ part of the text can be gone. The checksum of the stream shows it.
 
 import zlib
 from collections.abc import Iterator, Sequence
+from itertools import chain
 
 from pypdf import PageObject
-from pypdf.generic import ArrayObject, PdfObject, StreamObject
+from pypdf.generic import ArrayObject, DictionaryObject, PdfObject, StreamObject
 
 _FLATE = ("/FlateDecode", "/Fl")
 _HEADER_SIZE = 2
@@ -18,8 +19,10 @@ _STEP = 4096
 
 
 def is_content_whole(page: PageObject) -> bool:
-    """Compare the compressed content of a page with its checksum.
+    """Compare the compressed streams behind the text of a page with their checksums.
 
+    These are the content of the page, the form objects that it can draw and
+    the tables and font files that say which characters their codes are.
     Damage from before the compression is not found, nor damage in a stream
     that is stored in another way.
 
@@ -30,11 +33,48 @@ def is_content_whole(page: PageObject) -> bool:
         ``False`` when a stream is cut off or has other bytes than its writer
         put there.
     """
-    return all(map(_is_whole, _compressed_streams(page)))
+    return all(map(_is_whole, _compressed(_text_streams(page))))
 
 
-def _compressed_streams(page: PageObject) -> Iterator[bytes]:
-    for part in _resolved(page.get("/Contents")):
+def _text_streams(page: PageObject) -> Iterator[PdfObject | None]:
+    """Return the content of a page and of all that its text comes from.
+
+    A form brings resources of its own and can name a form that names it, so
+    each is visited once.
+    """
+    yield from _resolved(page.get("/Contents"))
+    unvisited = [_entry(page, "/Resources")]
+    seen = set[int]()
+    while unvisited:
+        resources = unvisited.pop()
+        yield from chain.from_iterable(map(_font_streams, _named(resources, "/Font")))
+        for drawn in _named(resources, "/XObject"):
+            is_form = str(_entry(drawn, "/Subtype")) == "/Form"
+            if is_form and id(drawn) not in seen:
+                seen.add(id(drawn))
+                yield drawn
+                unvisited.append(_entry(drawn, "/Resources"))
+
+
+def _font_streams(font: PdfObject) -> Iterator[PdfObject | None]:
+    yield _entry(font, "/ToUnicode")
+    yield _entry(_entry(font, "/FontDescriptor"), "/FontFile")
+
+
+def _entry(holder: PdfObject | None, key: str) -> PdfObject | None:
+    found = holder.get(key) if isinstance(holder, DictionaryObject) else None
+    return None if found is None else found.get_object()
+
+
+def _named(resources: PdfObject | None, kind: str) -> Iterator[PdfObject]:
+    """Return what the resources list under a kind, such as the fonts."""
+    entries = _entry(resources, kind)
+    if isinstance(entries, DictionaryObject):
+        yield from map(entries.__getitem__, entries)
+
+
+def _compressed(streams: Iterator[PdfObject | None]) -> Iterator[bytes]:
+    for part in streams:
         if not isinstance(part, StreamObject):
             continue
         filters = map(str, _resolved(part.get("/Filter")))
