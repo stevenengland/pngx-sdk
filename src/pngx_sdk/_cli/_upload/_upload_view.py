@@ -3,11 +3,10 @@
 from collections.abc import Sequence
 
 from pngx_sdk._backend._document_state import DocumentState
-from pngx_sdk._backend._entry_kind import EntryKind
 from pngx_sdk._backend._new_document import NewDocument
 from pngx_sdk._cli._changes._changed_item import ChangedItem
 from pngx_sdk._cli._changes._custom_field_change import custom_field_change
-from pngx_sdk._cli._changes._document_names import References, read_names
+from pngx_sdk._cli._changes._document_names import read_names, references_of
 from pngx_sdk._cli._changes._field_change import FieldChange
 from pngx_sdk._cli._master_data._catalogue import Catalogue
 
@@ -38,7 +37,7 @@ async def metadata_changes(
     Returns:
         One change for each value. There is nothing before it.
     """
-    names = await read_names(catalogue, [_references(document)])
+    names = await read_names(catalogue, [references_of(document)])
     definitions = await catalogue.custom_fields.by_id(document.fields)
     once = names.properties(document).items()
     changes = [FieldChange(name, None, after) for name, after in once if after]
@@ -51,12 +50,3 @@ async def metadata_changes(
             for definition in definitions.values()
         ),
     ]
-
-
-def _references(document: NewDocument | DocumentState) -> References:
-    sender, kind = document.correspondent, document.document_type
-    return {
-        EntryKind.TAGS: frozenset(document.tags),
-        EntryKind.CORRESPONDENTS: frozenset(filter(None, (sender,))),
-        EntryKind.DOCUMENT_TYPES: frozenset(filter(None, (kind,))),
-    }

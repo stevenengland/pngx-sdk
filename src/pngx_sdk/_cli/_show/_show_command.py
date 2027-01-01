@@ -6,8 +6,10 @@ import os
 import typer
 
 from pngx_sdk._backend._connection import Connection
+from pngx_sdk._backend._entry_kind import EntryKind
 from pngx_sdk._backends._factory import open_backend
 from pngx_sdk._cli._cli_error_code import CliErrorCode
+from pngx_sdk._cli._changes._document_names import read_names, references_of
 from pngx_sdk._cli._cli_failure import CliFailure
 from pngx_sdk._cli._command_options import CommandWithOptions
 from pngx_sdk._cli._master_data._catalogue import Catalogue
@@ -41,18 +43,15 @@ async def _read(
         document = await backend.documents.read(
             options.document_id, with_text=options.with_text
         )
-        names = Catalogue(backend.master_data, report.warn)
-        sender, kind = document.correspondent, document.document_type
-        senders = await names.correspondents.by_id(filter(None, [sender]))
-        kinds = await names.document_types.by_id(filter(None, [kind]))
-        tags = await names.tags.by_id(document.tags)
-        custom_fields = await names.custom_fields.by_id(document.fields)
+        catalogue = Catalogue(backend.master_data, report.warn)
+        names = await read_names(catalogue, [references_of(document)])
+        custom_fields = await catalogue.custom_fields.by_id(document.fields)
     return ShownDocument(
         document,
         url=f"{connection.url}/documents/{document.id}",
-        correspondent=senders[sender] if sender else None,
-        document_type=kinds[kind] if kind else None,
-        tags=[tags[tag] for tag in document.tags],
+        correspondent=names.referred(EntryKind.CORRESPONDENTS, document.correspondent),
+        document_type=names.referred(EntryKind.DOCUMENT_TYPES, document.document_type),
+        tags=[names.entry(EntryKind.TAGS, tag) for tag in document.tags],
         custom_fields=custom_fields,
     )
 

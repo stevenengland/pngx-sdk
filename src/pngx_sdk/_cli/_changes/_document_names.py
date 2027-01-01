@@ -5,6 +5,7 @@ from collections import defaultdict
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
 
+from pngx_sdk._backend._document import Document
 from pngx_sdk._backend._document_state import DocumentState
 from pngx_sdk._backend._entry_kind import EntryKind
 from pngx_sdk._backend._master_data_entry import MasterDataEntry
@@ -29,6 +30,10 @@ class DocumentNames:
         known = self.entries.get(kind, {})
         return known.get(entry_id) or MasterDataEntry(entry_id, "")
 
+    def referred(self, kind: EntryKind, entry_id: int | None) -> MasterDataEntry | None:
+        """Return the entry behind a reference that a document may not have."""
+        return None if entry_id is None else self.entry(kind, entry_id)
+
     def tags(self, ids: Iterable[int]) -> list[MasterDataEntry]:
         """Return tags in the order of their names."""
         entries = [self.entry(EntryKind.TAGS, each) for each in ids]
@@ -43,9 +48,19 @@ class DocumentNames:
         return {
             "title": document.title,
             "created": created.isoformat() if created else None,
-            "correspondent": sender and self.entry(EntryKind.CORRESPONDENTS, sender),
-            "document_type": kind and self.entry(EntryKind.DOCUMENT_TYPES, kind),
+            "correspondent": self.referred(EntryKind.CORRESPONDENTS, sender),
+            "document_type": self.referred(EntryKind.DOCUMENT_TYPES, kind),
         }
+
+
+def references_of(document: Document | DocumentState | NewDocument) -> References:
+    """Return every entry a document refers to, custom fields apart."""
+    sender, kind = document.correspondent, document.document_type
+    return {
+        EntryKind.TAGS: frozenset(document.tags),
+        EntryKind.CORRESPONDENTS: frozenset(() if sender is None else (sender,)),
+        EntryKind.DOCUMENT_TYPES: frozenset(() if kind is None else (kind,)),
+    }
 
 
 async def read_names(
