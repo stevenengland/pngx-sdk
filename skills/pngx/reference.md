@@ -218,6 +218,9 @@ well a document fits the query. Next to TEXT, `--query` only narrows and does no
 change the order. Without both the newest documents come first, by the date of the
 document. An empty TEXT or QUERY is a usage error.
 
+TEXT together with `--query` needs Paperless-ngx 3.4 or newer. An older server
+gives `incompatible_server`, and nothing is searched. Give one of the two there.
+
 The table looks like this:
 
 ```text

@@ -46,7 +46,8 @@ syntax and finds whole words. It depends on the language of the server: in Germa
 parts of words on every server, so it stays the default. Next to a text, `--query`
 narrows and leaves the order to the text. Alone, it ranks. A query of dates only
 ranks nothing. The server could sort it by date, but `pngx` would have to guess from
-the query whether a word is in it, so it does not.
+the query whether a word is in it, so it does not. A server older than 3.4 takes
+a text or `--query`, not both.
 
 The text finds documents whose title or recognised text holds every word. A part
 of a longer word counts. It does not search the names of correspondents, types

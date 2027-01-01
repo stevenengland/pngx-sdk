@@ -97,6 +97,19 @@ def test_a_query_goes_out_unchanged_next_to_the_text(
     assert run.item["snippet"] == "heating bill"
 
 
+def test_a_server_too_old_for_a_text_next_to_a_query_says_what_works(
+    pngx: Pngx, paperless: StubPaperless
+) -> None:
+    paperless.headers = {"X-Version": "3.3.0", "X-Api-Version": "10"}
+
+    run = pngx("search", "heating", "--query", "tag:Tax", "--json")
+
+    assert run.exit_code == 14
+    assert run.envelope["error"]["code"] == "incompatible_server"
+    assert "3.4 or newer" in run.envelope["error"]["message"]
+    assert paperless.queries_for(DOCUMENTS) == []
+
+
 @pytest.mark.parametrize("arguments", [("heating",), ("--query", "created:nonsense")])
 def test_a_text_the_server_refuses_has_its_own_exit_code(
     pngx: Pngx, paperless: StubPaperless, arguments: tuple[str, ...]

@@ -275,3 +275,77 @@ async def test_a_redirect_of_a_search_is_not_followed(paperless: StubPaperless) 
 
     assert error.kind is ErrorKind.UNEXPECTED_RESPONSE
     assert elsewhere.requests == []
+
+
+# Up to 3.3 the server takes only one of these parameters.
+_ONE_ONLY = {
+    "detail": "Specify only one of text, title_search, query, or more_like_id."
+}
+
+
+def _named(stub: StubPaperless, version: str | None) -> None:
+    named = {"X-Version": version} if version else {}
+    stub.headers = {"X-Api-Version": "10", **named}
+
+
+async def _search_both(stub: StubPaperless) -> DocumentPage:
+    async with open_backend(Connection(stub.url, _TOKEN)) as backend:
+        return await backend.documents.search(
+            DocumentQuery("heating", 1, 20, expression="tag:Tax")
+        )
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("version", ["3.0.0", "3.3.2"])
+async def test_a_server_that_takes_one_of_text_and_expression_is_not_asked_for_both(
+    paperless: StubPaperless, version: str
+) -> None:
+    _named(paperless, version)
+    paperless.answer(DOCUMENTS, listing())
+
+    with pytest.raises(BackendError) as caught:
+        await _search_both(paperless)
+
+    assert caught.value.kind is ErrorKind.INCOMPATIBLE_SERVER
+    assert "3.4 or newer" in str(caught.value)
+    assert paperless.queries_for(DOCUMENTS) == []
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("version", ["3.4.0", "3.10.0", "4.0.0", "unknown", None])
+async def test_a_server_that_may_take_both_is_asked_for_both(
+    paperless: StubPaperless, version: str | None
+) -> None:
+    _named(paperless, version)
+    paperless.answer(DOCUMENTS, listing())
+
+    await _search_both(paperless)
+
+    assert paperless.queries_for(DOCUMENTS)[0].keys() >= {"text", "query"}
+
+
+@pytest.mark.asyncio
+async def test_a_server_that_names_no_version_and_refuses_both_is_incompatible(
+    paperless: StubPaperless,
+) -> None:
+    _named(paperless, None)
+    paperless.answer(DOCUMENTS, _ONE_ONLY, status=400)
+
+    with pytest.raises(BackendError) as caught:
+        await _search_both(paperless)
+
+    assert caught.value.kind is ErrorKind.INCOMPATIBLE_SERVER
+    assert "3.4 or newer" in str(caught.value)
+
+
+@pytest.mark.asyncio
+async def test_a_refused_value_next_to_both_stays_an_invalid_request(
+    paperless: StubPaperless,
+) -> None:
+    _named(paperless, None)
+    paperless.answer(DOCUMENTS, {"query": ["Invalid date."]}, status=400)
+
+    with pytest.raises(BackendError) as caught:
+        await _search_both(paperless)
+
+    assert caught.value.kind is ErrorKind.INVALID_REQUEST

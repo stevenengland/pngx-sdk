@@ -6,16 +6,15 @@ from http import HTTPStatus
 
 from pydantic import TypeAdapter
 from pypaperless.const import EndpointPath
+from pypaperless.transport import PaperlessTransport
 
 from pngx_sdk._backend._backend_error import BackendError
 from pngx_sdk._backend._document import Document
 from pngx_sdk._backend._document_file import DocumentFile
-from pngx_sdk._backend._document_filters import DocumentFilters
 from pngx_sdk._backend._document_page import DocumentPage
 from pngx_sdk._backend._document_query import DocumentQuery
 from pngx_sdk._backend._error_kind import ErrorKind
 from pngx_sdk._backends._pypaperless._answer_reader import fetch, read_answer
-from pngx_sdk._backends._pypaperless._custom_field_query import custom_field_query
 from pngx_sdk._backends._pypaperless._document_answer import DocumentAnswer
 from pngx_sdk._backends._pypaperless._editable_documents import (
     EditableDocuments,
@@ -23,11 +22,11 @@ from pngx_sdk._backends._pypaperless._editable_documents import (
 from pngx_sdk._backends._pypaperless._file_answer import read_file
 from pngx_sdk._backends._pypaperless._full_document_answer import FullDocumentAnswer
 from pngx_sdk._backends._pypaperless._page_answer import PageAnswer
+from pngx_sdk._backends._pypaperless._search_request import (
+    check_combination,
+    request_for,
+)
 
-# Finds parts of words and has no syntax. "query" finds whole words, has a syntax,
-# and does not rank when both are given.
-_TEXT_PARAMETER = "text"
-_EXPRESSION_PARAMETER = "query"
 _PAGE = TypeAdapter(PageAnswer[DocumentAnswer])
 _DOCUMENT = TypeAdapter(FullDocumentAnswer)
 _ONLY_THE_ID = TypeAdapter(dict[str, int])
@@ -40,11 +39,23 @@ _METADATA_KEYS = tuple(
 class PypaperlessDocuments(EditableDocuments):
     """Finds, reads and changes documents."""
 
+    def __init__(
+        self, transport: PaperlessTransport, server_version: str | None
+    ) -> None:
+        """Use a connection whose lifetime belongs to the caller.
+
+        Args:
+            transport: The open connection.
+            server_version: What the server says it runs, if it does.
+        """
+        super().__init__(transport)
+        self._server_version = server_version
+
     async def search(self, query: DocumentQuery) -> DocumentPage:
         """Return one page of the matching documents."""
-        response = await fetch(
-            self._transport, EndpointPath.DOCUMENTS, _request_for(query)
-        )
+        wanted = request_for(query, self._server_version)
+        response = await fetch(self._transport, EndpointPath.DOCUMENTS, wanted)
+        check_combination(response, query)
         if response.status_code == HTTPStatus.NOT_FOUND and query.page > 1:
             raise BackendError(
                 ErrorKind.INVALID_REQUEST, f"There is no page {query.page}."
@@ -93,30 +104,3 @@ class PypaperlessDocuments(EditableDocuments):
                 f"There is no document {document_id}, or the token may not see it.",
             )
         return read_answer(response, shape)
-
-
-def _request_for(query: DocumentQuery) -> dict[str, str | int]:
-    wanted: dict[str, str | int] = {
-        "page": query.page,
-        "page_size": query.page_size,
-        "truncate_content": "true",
-        **_conditions_of(query.filters),
-    }
-    searches = {_TEXT_PARAMETER: query.text, _EXPRESSION_PARAMETER: query.expression}
-    given = {name: words for name, words in searches.items() if words is not None}
-    if given:
-        return {**wanted, **given}
-    # Without the id, documents of one day may repeat on the next page.
-    return {**wanted, "ordering": "-created,-id"}
-
-
-def _conditions_of(filters: DocumentFilters) -> dict[str, str | int]:
-    conditions = {
-        "tags__id__all": ",".join(map(str, filters.tags)),
-        "correspondent__id": filters.correspondent,
-        "document_type__id": filters.document_type,
-        "created__gte": filters.created_from and filters.created_from.isoformat(),
-        "created__lte": filters.created_to and filters.created_to.isoformat(),
-        "custom_field_query": custom_field_query(filters),
-    }
-    return {name: wanted for name, wanted in conditions.items() if wanted}

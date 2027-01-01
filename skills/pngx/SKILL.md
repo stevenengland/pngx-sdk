@@ -136,6 +136,8 @@ not. The plain text finds parts of words on every server. Use it unless you need
 an operator. The last example lists what came in during the past week. A query
 of dates only has no meaningful order. The server answers a misspelled name in a
 query with an empty list, so check the query before you report "no documents".
+A server older than 3.4 takes the plain text or `--query`, not both, and gives
+`incompatible_server`.
 
 The text does not search the names of correspondents, types and tags. To find
 the documents from a sender, use `--correspondent`.

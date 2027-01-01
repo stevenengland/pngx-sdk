@@ -21,7 +21,9 @@ class PypaperlessBackend:
     def __init__(self, client: PaperlessClient) -> None:
         """Wrap a client whose lifetime belongs to the caller."""
         self._client = client
-        self.documents = PypaperlessDocuments(client.runtime.transport)
+        self.documents = PypaperlessDocuments(
+            client.runtime.transport, client.host_version
+        )
         self.master_data = PypaperlessMasterData(client.runtime.transport)
         self.uploads = PypaperlessUploads(client.runtime.transport)
 

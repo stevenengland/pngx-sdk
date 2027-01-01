@@ -65,6 +65,7 @@ internal. It may change without notice. No Python API is promised yet.
 | `_backends/_pypaperless/_adapter.py` | Opens the client and offers the ports. |
 | `_backends/_pypaperless/_documents.py`, `_master_data.py`, `_uploads.py` | The operations of the three ports. |
 | `_backends/_pypaperless/_editable_documents.py` | The operations that change documents, and what they need to read. |
+| `_backends/_pypaperless/_search_request.py` | The parameters of a search, and which of them a server takes together. |
 | `_backends/_pypaperless/_custom_field_query.py` | Writes the conditions on custom fields in the query language of the server, and knows its limit. |
 | `_backends/_pypaperless/_answer_reader.py`, `*_answer.py` | Send one request and check each answer against a dataclass. |
 | `_backends/_pypaperless/_change_request.py` | `send_change` and its two halves, the one way to write. It says whether a failed change may have been made. |
@@ -122,7 +123,8 @@ ask for an empty value. The server answers an id that nobody has with an empty l
 `look_up_filters` checks every name before the search.
 
 The server parameters behind the search text and the expression stand in two
-constants in `_documents.py`.
+constants in `_search_request.py`, next to the first server version that takes
+both.
 
 `show` reads one document and then asks the catalogue for the names behind its
 ids. `download` asks for the file and writes it. The adapter reads the document
