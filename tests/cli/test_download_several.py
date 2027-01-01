@@ -163,3 +163,85 @@ def test_the_id_stands_before_the_last_extension(
     pngx("download", "7", "8")
 
     assert (folder / expected).read_bytes() == _content(7)
+
+
+def _lose(paperless: StubPaperless, document_id: int) -> None:
+    paperless.answer(_path(document_id), {"detail": "No."}, status=404)
+
+
+def _codes(run: FinishedRun) -> list[tuple[int, str | None]]:
+    """Id and error code of each item."""
+    return [
+        (item["id"], item.get("error", {}).get("code"))
+        for item in run.envelope["items"]
+    ]
+
+
+def test_the_other_files_are_saved_when_one_document_is_missing(
+    pngx: Pngx, paperless: StubPaperless, folder: pathlib.Path
+) -> None:
+    _lose(paperless, 8)
+
+    run = pngx("download", "7", "8", "9", "--json")
+
+    assert (run.exit_code, run.envelope["error"]["code"]) == (20, "partial_failure")
+    assert run.envelope["error"]["message"] == "1 of 3 failed. Each one has its reason."
+    assert _codes(run) == [(7, None), (8, "not_found"), (9, None)]
+    assert run.envelope["items"][1] == {
+        "id": 8,
+        "error": {
+            "code": "not_found",
+            "message": "There is no document 8, or the token may not see it.",
+            "retry": False,
+        },
+    }
+    assert sorted(_saved(folder)) == ["invoice (7).pdf", "invoice (9).pdf"]
+
+
+def test_a_failure_has_its_line_and_its_reason(
+    pngx: Pngx, paperless: StubPaperless, folder: pathlib.Path
+) -> None:
+    _lose(paperless, 8)
+
+    run = pngx("download", "7", "8")
+
+    assert run.stdout == (
+        f"Saved document 7 as {folder / 'invoice (7).pdf'}\n"
+        "Document 8 not saved: There is no document 8, or the token may not see it.\n"
+    )
+
+
+@pytest.mark.parametrize("flags", [(), ("--json",)], ids=["text", "json"])
+def test_repeating_a_finished_call_ends_with_the_reason_of_all(
+    pngx: Pngx, folder: pathlib.Path, flags: tuple[str, ...]
+) -> None:
+    pngx("download", "7", "8")
+
+    run = pngx("download", "7", "8", *flags)
+
+    assert run.exit_code == 21
+    assert "--overwrite" in run.stdout
+
+
+def test_documents_that_are_all_missing_end_as_one_does(
+    pngx: Pngx, paperless: StubPaperless
+) -> None:
+    for each in (7, 8):
+        _lose(paperless, each)
+
+    run = pngx("download", "7", "8", "--json")
+
+    assert (run.exit_code, run.envelope["error"]["code"]) == (3, "not_found")
+    assert run.envelope["error"]["message"] == "All 2 failed. Each one has its reason."
+
+
+def test_different_reasons_end_as_a_partial_failure(
+    pngx: Pngx, paperless: StubPaperless, folder: pathlib.Path
+) -> None:
+    (folder / "invoice (7).pdf").write_bytes(b"mine")
+    _lose(paperless, 8)
+
+    run = pngx("download", "7", "8", "--json")
+
+    assert run.exit_code == 20
+    assert _codes(run) == [(7, "local_file"), (8, "not_found")]
