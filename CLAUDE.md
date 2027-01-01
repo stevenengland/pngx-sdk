@@ -3,8 +3,9 @@
 `pngx`, a command line client for Paperless-ngx. Python 3.12+.
 Dev guide: `docs/development.md`. Module map: `docs/architecture.md`.
 Glossary: `docs/ubiquitous_language.md`.
-Status: only `pngx --version` works. `docs/cli_design.md` is the brief for the
-commands to come. Read it before you build one.
+Status: the first version of the commands works. `skills/pngx/reference.md`
+lists them. `docs/cli_design.md` is the brief behind them. Read it before you
+change or add one.
 
 Read @AGENTS_PRIVATE_INSTRUCTIONS.md if it exists (gitignored, per developer).
 
