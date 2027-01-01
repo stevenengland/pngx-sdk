@@ -186,6 +186,30 @@ def test_a_refused_file_has_failed(
     assert run.item["outcome"] == "failed"
 
 
+def test_a_task_id_that_steers_the_terminal_is_not_printed(
+    send: Callable[[], FinishedRun], paperless: StubPaperless
+) -> None:
+    paperless.answer(UPLOAD, "a1b2\r\x1b[2Jdone", method="POST")
+
+    run = send()
+
+    assert (run.exit_code, run.envelope["applied"]) == (18, True)
+    assert "\x1b" not in run.stderr
+    assert (run.item["task"], run.item["outcome"]) == (None, "unconfirmed")
+
+
+@pytest.mark.parametrize("task_id", ["", "a1b2\x1b[2J", "a1b2\nError: no"])
+def test_follow_takes_nothing_but_a_task_id(
+    pngx: Pngx, paperless: StubPaperless, task_id: str
+) -> None:
+    run = pngx("upload", "--follow", task_id, "--json")
+
+    assert (run.exit_code, run.envelope["applied"]) == (4, False)
+    assert run.envelope["error"]["code"] == "invalid_value"
+    assert "\x1b" not in run.stderr
+    assert paperless.requests == []
+
+
 def test_metadata_that_cannot_be_read_is_no_failure(
     send: Callable[[], FinishedRun], paperless: StubPaperless
 ) -> None:

@@ -26,7 +26,10 @@ from pngx_sdk._backends._pypaperless._document_copy_answer import (
 )
 from pngx_sdk._backends._pypaperless._file_refusal import raise_for_refused_file
 from pngx_sdk._backends._pypaperless._page_answer import PageAnswer
-from pngx_sdk._backends._pypaperless._task_answer import TaskAnswer
+from pngx_sdk._backends._pypaperless._task_answer import (
+    TASK_ID_ANSWER,
+    TaskAnswer,
+)
 from pngx_sdk._backends._pypaperless._upload_form import UploadForm
 from pngx_sdk._backends._pypaperless._upload_rights import require_upload_rights
 
@@ -34,7 +37,6 @@ _COPIES = TypeAdapter(PageAnswer[DocumentCopyAnswer])
 _ADDED = TypeAdapter(AddedDocumentAnswer)
 _ADDED_KEYS = ",".join(key.name for key in fields(AddedDocumentAnswer))
 _TASKS = TypeAdapter(PageAnswer[TaskAnswer])
-_TASK_ID = TypeAdapter(str)
 
 
 class PypaperlessUploads:
@@ -66,7 +68,7 @@ class PypaperlessUploads:
             )
         )
         raise_for_refused_file(response)
-        return read_change(response, _TASK_ID)
+        return read_change(response, TASK_ID_ANSWER)
 
     async def task(self, task_id: str) -> UploadTask | None:
         """Return the task, or ``None`` when the token sees no upload with this id."""

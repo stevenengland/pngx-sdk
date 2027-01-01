@@ -1,8 +1,11 @@
-"""One upload task as the server sends it."""
+"""One upload task, or only its id, as the server sends it."""
 
 from dataclasses import dataclass
-from typing import Literal
+from typing import Annotated, Literal
 
+from pydantic import AfterValidator, TypeAdapter
+
+from pngx_sdk._backend._task_id import is_task_id
 from pngx_sdk._backend._task_state import TaskState
 from pngx_sdk._backend._upload_task import UploadTask
 from pngx_sdk._backends._pypaperless._task_input_answer import TaskInputAnswer
@@ -13,6 +16,15 @@ from pngx_sdk._backends._pypaperless._task_result_answer import TaskResultAnswer
 _NOTHING_STORED = "ConsumerError"
 # The one step after storing that fails with the same error.
 _LAST_STEP = "post-consume script"
+
+
+def _checked_id(text: str) -> str:
+    if not is_task_id(text):
+        raise ValueError("This is no task id.")
+    return text
+
+
+TASK_ID_ANSWER = TypeAdapter(Annotated[str, AfterValidator(_checked_id)])
 
 
 @dataclass(frozen=True, slots=True)

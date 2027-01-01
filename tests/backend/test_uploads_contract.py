@@ -153,6 +153,26 @@ async def test_a_failure_tells_whether_the_file_may_have_arrived(
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize(
+    "task_id", ["", "a1b2\n\x1b[2J", "a1b2\u202e", "a1b2; rm x", "a" * 73]
+)
+async def test_an_answer_that_is_no_task_id_leaves_the_file_unconfirmed(
+    paperless: StubPaperless, task_id: str
+) -> None:
+    """The id is printed, and offered as part of a command to run."""
+    paperless.answer(UPLOAD, task_id, method="POST")
+
+    with pytest.raises(BackendError) as caught:
+        await _send(paperless, NewDocument("bill.pdf"))
+
+    error = caught.value
+    assert (error.kind, error.may_have_written) == (
+        ErrorKind.UNEXPECTED_RESPONSE,
+        True,
+    )
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
     ("status", "body", "words"),
     [
         (400, {"document": ["File type a/b not supported"]}, "File type a/b"),

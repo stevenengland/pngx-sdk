@@ -922,6 +922,7 @@ When the time is over, the message names the task. `pngx upload --follow TASK`
 waits again and ends with the same results and exit codes. It takes no `FILE` and no
 metadata. `applied` is then about the file of that task. A new document is shown as by the run that sent it. Without one,
 `changes` holds only the file, because `pngx` does not keep the plan. An unknown task gives `not_found`. A token sees its own uploads.
+A `TASK` that has not the form of a task id gives `invalid_value`, without a request.
 
 A lost connection leaves no task id. Wait a minute and run the command without
 `--apply` and `--allow-duplicate`. `already_exists` names the documents that have the

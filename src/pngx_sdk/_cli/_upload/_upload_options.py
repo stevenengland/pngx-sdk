@@ -5,6 +5,7 @@ from typing import Annotated
 
 import typer
 
+from pngx_sdk._backend._task_id import is_task_id
 from pngx_sdk._cli._cli_error_code import CliErrorCode
 from pngx_sdk._cli._cli_failure import CliFailure
 from pngx_sdk._cli._options import (
@@ -85,7 +86,7 @@ class UploadOptions(SharedOptions):
 
         Raises:
             CliFailure: When an option is repeated, the options do not fit
-                together, or the task to follow is no UTF-8.
+                together, or the task to follow is no task id.
         """
         refuse_repeated_options(
             {
@@ -110,6 +111,11 @@ class UploadOptions(SharedOptions):
         if self.follow is None and not self.path:
             raise CliFailure(CliErrorCode.USAGE, "Name a FILE, or a task to --follow.")
         refuse_undecodable("--follow", *(self.follow or ()))
+        if self.follow is not None and not is_task_id(self.follow[0]):
+            raise CliFailure(
+                CliErrorCode.INVALID_VALUE,
+                "--follow takes the id of a task, as upload has named it.",
+            )
         if self.follow is not None and any(each is not None for each in about_a_file):
             raise CliFailure(
                 CliErrorCode.USAGE,
