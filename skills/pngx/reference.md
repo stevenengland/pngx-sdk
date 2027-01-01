@@ -690,6 +690,9 @@ lists only what differs, by these fields:
 | `tags` | All tags of the document, as a list of `id` and `name` |
 | `fields.NAME` | The value of the custom field NAME, as `fields` in `show` has it. `null` means that the document has the field without a value. |
 
+A change between two options of a `select` field that have the same label adds the
+option id to both sides, as in `Paid (id:ylzfTswtb9DYleOp)`.
+
 As in `show`, a field that the document does not have has no key. So `before` is
 missing when the field is new on the document, and `after` is missing when the
 field is taken off:

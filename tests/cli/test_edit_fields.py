@@ -249,3 +249,36 @@ def test_a_link_to_a_document_of_somebody_else_is_refused(
     assert "17" in run.envelope["error"]["message"]
     assert run.envelope["applied"] is False
     assert paperless.changes_for(BULK_EDIT) == []
+
+
+def _store_twins(paperless: StubPaperless, option_id: str) -> None:
+    """Store document 7 with one of two options that are called the same."""
+    twins = custom_field(13, "Twins", x1="Paid", y2="Paid")
+    paperless.answer(CUSTOM_FIELDS, listing(twins))
+    _store(paperless, [{"field": 13, "value": option_id}])
+
+
+def test_options_with_one_label_are_told_apart_by_their_ids(
+    pngx: Pngx, paperless: StubPaperless
+) -> None:
+    arguments = ("edit", "7", "--set-field", "Twins=id:y2", "--json")
+    _store_twins(paperless, "x1")
+    planned = pngx(*arguments)
+    paperless.on_change = lambda: _store_twins(paperless, "y2")
+
+    done = pngx(*arguments, "--apply")
+
+    assert planned.item["changes"] == _changes(
+        "Twins", before="Paid (id:x1)", after="Paid (id:y2)"
+    )
+    assert done.item == {**planned.item, "outcome": "changed"}
+
+
+def test_an_option_is_only_its_label_where_nothing_else_has_to_be_told_apart(
+    pngx: Pngx, paperless: StubPaperless
+) -> None:
+    _store_twins(paperless, "x1")
+
+    run = pngx("edit", "7", "--set-field", "Twins=", "--json")
+
+    assert run.item["changes"] == _changes("Twins", before="Paid", after=None)

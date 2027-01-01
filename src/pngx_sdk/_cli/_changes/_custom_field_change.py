@@ -16,7 +16,9 @@ def custom_field_change(
 ) -> FieldChange:
     """Show the value of a field on both sides.
 
-    A field can be called "title", so its name stands behind ``fields.``.
+    A field can be called "title", so its name stands behind ``fields.``. Two
+    options of a select field can have one label. A change from one to the
+    other names both ids.
 
     Args:
         field: The definition of the field.
@@ -26,9 +28,16 @@ def custom_field_change(
     Returns:
         The change, with a gap on a side that has no value.
     """
-    return FieldChange(
-        f"fields.{label_of(field)}", _shown(field, before), _shown(field, after)
-    )
+    old, new = _shown(field, before), _shown(field, after)
+    alike = old == new
+    if alike and before.get(field.id) != after.get(field.id):
+        old = _with_id(old, before[field.id])
+        new = _with_id(new, after[field.id])
+    return FieldChange(f"fields.{label_of(field)}", old, new)
+
+
+def _with_id(label: ChangedValue, option_id: FieldValue) -> str:
+    return f"{label} (id:{option_id})"
 
 
 def _shown(field: CustomField, stored: Mapping[int, FieldValue]) -> ChangedValue:

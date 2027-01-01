@@ -51,12 +51,12 @@ class FieldStep:
     def changes(
         self, before: DocumentState, after: DocumentState, names: DocumentNames
     ) -> list[FieldChange]:
-        """List the fields that differ."""
-        shown = [
+        """List the fields whose stored values differ."""
+        return [
             custom_field_change(field, before.fields, after.fields)
-            for field in self.definitions.values()
+            for field_id, field in self.definitions.items()
+            if _held(before, field_id) != _held(after, field_id)
         ]
-        return [each for each in shown if each.before != each.after]
 
     def references(self, state: DocumentState) -> References:
         """Return nothing, because the step knows its fields."""
@@ -66,6 +66,11 @@ class FieldStep:
         """Send one request for all documents."""
         remove = [each for each in self.definitions if each not in self.assign]
         await documents.modify_fields(ids, assign=self.assign, remove=remove)
+
+
+def _held(state: DocumentState, field_id: int) -> tuple[bool, FieldValue]:
+    """Return whether the document has the field, and what it stores there."""
+    return field_id in state.fields, state.fields.get(field_id)
 
 
 def _same(stored: FieldValue, wanted: FieldValue) -> bool:
