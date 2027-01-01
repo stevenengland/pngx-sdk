@@ -168,6 +168,23 @@ def test_a_damaged_file_is_refused_until_the_next_login(
     assert repaired.exit_code == 0
 
 
+@pytest.mark.parametrize("token", [None, 12345678, True, ["sesame"]])
+def test_a_token_that_is_no_text_never_reaches_the_server(
+    pngx: Pngx,
+    paperless: StubPaperless,
+    credentials_file: pathlib.Path,
+    token: object,
+) -> None:
+    login = {"version": 1, "url": paperless.url, "token": token}
+    _store(credentials_file, json.dumps(login))
+
+    refused = pngx("auth", "status")
+
+    assert refused.exit_code == 2
+    assert "pngx auth login" in refused.stderr
+    assert paperless.requests == []
+
+
 def test_a_damaged_file_does_not_stop_a_run_that_does_not_need_it(
     pngx: Pngx,
     paperless: StubPaperless,

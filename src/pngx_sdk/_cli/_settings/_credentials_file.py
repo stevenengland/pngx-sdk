@@ -123,5 +123,8 @@ def _login_in(text: str) -> Login:
     entries = json.loads(text)
     if not isinstance(entries, dict) or entries.get("version") != _VERSION:
         raise ValueError("no login of a known version")
-    address = ServerAddress.parse(str(entries["url"]))
-    return Login(address, parse_token(str(entries["token"])))
+    url, token = entries["url"], entries["token"]
+    # A conversion would make a token of "null" and send it.
+    if not isinstance(url, str) or not isinstance(token, str):
+        raise ValueError("a login of another type than text")
+    return Login(ServerAddress.parse(url), parse_token(token))
