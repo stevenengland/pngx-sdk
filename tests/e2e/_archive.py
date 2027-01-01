@@ -56,6 +56,10 @@ class Archive:
         answer: dict[str, Any] = self._send(path)
         return answer
 
+    def trash(self, document_id: int) -> None:
+        """Move a document to the trash."""
+        self._send(f"/api/documents/{document_id}/", method="DELETE")
+
     def reader(self, permission: str = "view_document") -> Connection:
         """Create a user with one permission, who sees nothing of this one."""
         return self.colleague(permission)[1]
@@ -106,4 +110,4 @@ class Archive:
         }
         request = Request(f"{self._connection.url}{path}", body, headers, method=method)
         with urlopen(request, timeout=30) as response:
-            return json.load(response)
+            return json.loads(response.read() or "null")

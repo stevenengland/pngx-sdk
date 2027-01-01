@@ -14,7 +14,7 @@ pytestmark = [pytest.mark.e2e, pytest.mark.timeout(300)]
     ("server", "finds"),
     [
         ("paperless", {"Rechnung": False, "invoice": True}),
-        ("german_paperless", {"Rechnung": True}),
+        ("other_paperless", {"Rechnung": True}),
     ],
     ids=["english", "german"],
 )

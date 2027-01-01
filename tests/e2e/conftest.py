@@ -55,19 +55,20 @@ def _await_token(host: str, port: int, container: DockerContainer) -> str:
 
 
 @contextmanager
-def _serving(network: Network, database: int, language: str) -> Iterator[Connection]:
+def _serving(network: Network, database: int, **settings: str) -> Iterator[Connection]:
     server = (
         DockerContainer(_PAPERLESS_IMAGE)
         .with_network(network)
         .with_env("PAPERLESS_REDIS", f"redis://broker:6379/{database}")
         # The default is "::", which a host without IPv6 cannot bind.
         .with_env("PAPERLESS_BIND_ADDR", "0.0.0.0")
-        .with_env("PAPERLESS_OCR_LANGUAGE", language)
         .with_env("PAPERLESS_SECRET_KEY", secrets.token_urlsafe())
         .with_env("PAPERLESS_ADMIN_USER", _ADMIN)
         .with_env("PAPERLESS_ADMIN_PASSWORD", _ADMIN)
         .with_exposed_ports(_PORT)
     )
+    for name, setting in settings.items():
+        server.with_env(name, setting)
     with server:
         host = server.get_container_host_ip()
         port = int(server.get_exposed_port(_PORT))
@@ -85,12 +86,22 @@ def broker_network() -> Iterator[Network]:
 
 @pytest.fixture(scope="session")
 def paperless(broker_network: Network) -> Iterator[Connection]:
-    with _serving(broker_network, database=0, language="eng") as connection:
+    with _serving(
+        broker_network, database=0, PAPERLESS_OCR_LANGUAGE="eng"
+    ) as connection:
         yield connection
 
 
-@pytest.fixture(scope="module")
-def german_paperless(broker_network: Network) -> Iterator[Connection]:
-    """A second server, for the one thing that depends on the language."""
-    with _serving(broker_network, database=1, language="deu") as connection:
+@pytest.fixture(scope="session")
+def other_paperless(broker_network: Network) -> Iterator[Connection]:
+    """A second server, for what depends on settings.
+
+    Its language is German, and it refuses a file it already has.
+    """
+    with _serving(
+        broker_network,
+        database=1,
+        PAPERLESS_OCR_LANGUAGE="deu",
+        PAPERLESS_CONSUMER_DELETE_DUPLICATES="true",
+    ) as connection:
         yield connection
