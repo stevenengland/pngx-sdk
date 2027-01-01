@@ -34,6 +34,7 @@ async def test_returns_the_metadata_with_ids(paperless: StubPaperless) -> None:
         document_type=4,
         tags=[8, 3],
         archive_serial_number=77,
+        page_count=4,
         archived_file_name="2026-11-03 Heating advance.pdf",
         custom_fields=[{"field": 1, "value": "R-0815"}, {"field": 5, "value": None}],
     )
@@ -49,6 +50,7 @@ async def test_returns_the_metadata_with_ids(paperless: StubPaperless) -> None:
         document_type=4,
         tags=[8, 3],
         archive_serial_number=77,
+        page_count=4,
         added=datetime(2026, 11, 4, 9, 12, 31, 250000, tzinfo=UTC),
         modified=datetime(2026, 11, 5, 10, tzinfo=UTC),
         original_file_name="scan.pdf",
@@ -56,6 +58,22 @@ async def test_returns_the_metadata_with_ids(paperless: StubPaperless) -> None:
         fields={1: "R-0815", 5: None},
         text=None,
     )
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("sends_null", [True, False])
+async def test_an_unknown_number_of_pages_is_none(
+    paperless: StubPaperless, sends_null: bool
+) -> None:
+    """The server has no number for an image, and an older one has no such key."""
+    answer = full_document(page_count=None)
+    if not sends_null:
+        answer.pop("page_count")
+    paperless.answer(DOCUMENT, answer)
+
+    found = await _read(paperless)
+
+    assert found.page_count is None
 
 
 @pytest.mark.asyncio

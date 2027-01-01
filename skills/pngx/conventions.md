@@ -27,9 +27,13 @@ when no flag, variable or `config.toml` names one. Its token counts when
 | `url` | `PNGX_URL` | `--url` | none |
 | `timeout` | `PNGX_TIMEOUT` | `--timeout` | 30 seconds |
 | `page_size` | `PNGX_PAGE_SIZE` | `--page-size` | 20 |
+| `sparse_text_limit` | `PNGX_SPARSE_TEXT_LIMIT` | `--sparse-text-limit` | 750 |
 
 The timeout counts for each phase of a request: connecting, sending and
 receiving. `page_size` is the number of documents on a page of `search`.
+`sparse_text_limit` is the number of characters per page below which `show --text`
+warns. It is a whole number, and 0 switches the warning off. A command that talks
+to the server refuses a wrong value of any setting, also of one it does not use.
 
 The token comes from `PNGX_TOKEN` or from the stored login. It has no flag and
 no place in `config.toml`. A file with a token key is refused.
@@ -200,3 +204,4 @@ never changes the exit code.
 | `duplicate_stored` | The server stored the file next to a document that has the same one |
 | `unread_document` | The document was created, but its metadata could not be read. `changes` is the plan, or only the file with `--follow`. |
 | `unreadable_name` | The token may not read a name. The id stands for it. |
+| `sparse_text` | The document has little text for its number of pages, so text may be missing. Look at the file. |

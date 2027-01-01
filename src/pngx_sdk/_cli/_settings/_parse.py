@@ -15,6 +15,13 @@ def parse_page_size(text: str) -> int:
     return int(text)
 
 
+def parse_sparse_text_limit(text: str) -> int:
+    """Read the characters per page that are enough. 0 is a value."""
+    if not text.isdecimal():
+        raise ValueError("must be a whole number, 0 or above")
+    return int(text)
+
+
 def parse_timeout(text: str) -> float:
     """Read a time limit in seconds."""
     try:

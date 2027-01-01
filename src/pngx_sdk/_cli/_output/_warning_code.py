@@ -14,3 +14,4 @@ class WarningCode(StrEnum):
     UNREADABLE_NAME = "unreadable_name"
     TOKEN_STAYS_VALID = "token_stays_valid"
     TOKEN_VARIABLE_SET = "token_variable_set"
+    SPARSE_TEXT = "sparse_text"

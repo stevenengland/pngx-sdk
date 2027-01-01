@@ -84,6 +84,15 @@ and `--max-chars` shortens it. `download` saves the archived version, or the
 original when there is none. `--original` always takes the original. It never
 replaces a file without `--overwrite`.
 
+`show` names the number of pages. `show --text` warns when a document with
+several pages has little text for that number. The warning is a guess. The check
+runs only with `--text`, because plain `show` does not fetch private text. The
+limit is 750 characters per page. In a trial on 3.6.3 with invented scans, 750
+found 7 of the 11 documents that had lost text. It gave 7 false alarms among 18
+complete ones. A full letter page has about 1590 characters. No limit finds a
+dense contract that lost one of three pages without a warning about every full
+letter.
+
 `download` takes one or more ids, saves every file it can and gives a result for
 every id. With several ids, each file has the id of its document in its name, so
 equal names do not collide. One id keeps the plain name.
@@ -151,14 +160,15 @@ stored login. `pngx auth login` writes it and `pngx auth logout` deletes it.
 The directory is `$XDG_CONFIG_HOME/pngx`, otherwise `~/.config/pngx`. On
 Windows it is `%APPDATA%\pngx`. `PNGX_CONFIG_DIR` names another one.
 
-`config.toml` knows `url`, `page_size` and `timeout`. An unknown key gives a
-warning. A token in this file is refused.
+`config.toml` knows `url`, `page_size`, `sparse_text_limit` and `timeout`. An
+unknown key gives a warning. A token in this file is refused.
 
 Each setting comes from the flag, the environment variable, `config.toml` or
 the default, in this order. A flag that takes one value counts only once, and
-a second one is a usage error. The variables are `PNGX_URL`, `PNGX_PAGE_SIZE`
-and `PNGX_TIMEOUT`. The page size defaults to 20 and the timeout to 30
-seconds. The token comes from `PNGX_TOKEN` or the stored login and has no flag.
+a second one is a usage error. The variables are `PNGX_URL`, `PNGX_PAGE_SIZE`,
+`PNGX_SPARSE_TEXT_LIMIT` and `PNGX_TIMEOUT`. The page size defaults to 20 and the
+timeout to 30 seconds. The sparse text limit defaults to 750 characters per page,
+and 0 switches the warning off. The token comes from `PNGX_TOKEN` or the stored login and has no flag.
 
 A token is bound to its server. `PNGX_TOKEN` belongs to `PNGX_URL`, and
 without that variable to the `url` in `config.toml`, or to `--url` when neither
@@ -337,6 +347,13 @@ also tried on a server says so and names the version.
 - The server answers a download with 403 for a hidden document. It still sends
   the file of a deleted one. This was checked against 3.6.3. So `download` reads
   the document first.
+
+These facts about pages were measured on a local Paperless-ngx 3.6.3:
+
+- `page_count` counts all pages of the original, also those the server did not
+  read.
+- It is `null` for an image, also for one with several pages.
+- The text has no mark where a page was left out.
 
 ### Writing
 

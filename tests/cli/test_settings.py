@@ -114,6 +114,38 @@ def test_the_page_size_follows_variable_and_file(
     assert bool(run.exit_code) is bool(culprit)
 
 
+@pytest.mark.parametrize(
+    ("file_value", "variable", "culprit"),
+    [
+        ("-1", None, "sparse_text_limit in config.toml"),
+        ("7.5", None, "sparse_text_limit in config.toml"),
+        ("-1", "many", "PNGX_SPARSE_TEXT_LIMIT"),
+        ("-1", "750", None),
+        ("0", None, None),
+    ],
+)
+def test_the_sparse_text_limit_is_checked_by_every_command(
+    pngx: Pngx,
+    paperless: StubPaperless,
+    monkeypatch: pytest.MonkeyPatch,
+    config_file: pathlib.Path,
+    file_value: str,
+    variable: str | None,
+    culprit: str | None,
+) -> None:
+    monkeypatch.setenv("PNGX_TOKEN", "stub-credential")
+    config_file.write_text(
+        f'url = "{paperless.url}"\nsparse_text_limit = {file_value}', encoding="utf-8"
+    )
+    if variable is not None:
+        monkeypatch.setenv("PNGX_SPARSE_TEXT_LIMIT", variable)
+
+    run = pngx("auth", "status")
+
+    assert (culprit or "accepted") in run.stdout + run.stderr
+    assert bool(run.exit_code) is bool(culprit)
+
+
 def test_an_unknown_key_warns_and_changes_nothing(
     pngx: Pngx,
     paperless: StubPaperless,

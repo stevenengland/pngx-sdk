@@ -56,6 +56,7 @@ def full_document(**changes: Any) -> dict[str, Any]:
         "document_type": None,
         "tags": [],
         "archive_serial_number": None,
+        "page_count": 1,
         "added": "2026-11-04T09:12:31.250000Z",
         "modified": "2026-11-05T10:00:00Z",
         "original_file_name": "scan.pdf",

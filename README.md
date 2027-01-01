@@ -101,7 +101,8 @@ page. The text does not search the name of the correspondent. Use
 ## Read and download
 
 `show` prints the metadata of one document, and `--text` adds its recognised
-text. `download` saves its file in the current directory.
+text. It warns when a document has little text for its number of pages, because
+some text may be missing. `download` saves its file in the current directory.
 
 ```bash
 pngx show 1423

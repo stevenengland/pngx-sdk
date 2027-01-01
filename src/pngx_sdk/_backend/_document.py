@@ -19,6 +19,8 @@ class Document:
         document_type: Id of the document type, or ``None`` without one.
         tags: Ids of its tags in the order of the server.
         archive_serial_number: Number of the paper original, or ``None``.
+        page_count: How many pages the file has, or ``None`` when the server
+            does not know it, as for an image.
         added: When it entered the archive.
         modified: When it last changed.
         original_file_name: Name of the file as it was uploaded, or ``None``
@@ -37,6 +39,7 @@ class Document:
     document_type: int | None
     tags: Sequence[int]
     archive_serial_number: int | None
+    page_count: int | None
     added: datetime
     modified: datetime
     original_file_name: str | None

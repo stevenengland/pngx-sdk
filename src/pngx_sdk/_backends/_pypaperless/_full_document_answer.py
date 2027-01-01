@@ -15,7 +15,8 @@ class FullDocumentAnswer:
     """The keys ``pngx`` asks for.
 
     All of them have the names of the server, except for the text, which is
-    there only when somebody asked for it.
+    there only when somebody asked for it. An older server sends no
+    ``page_count``.
     """
 
     id: int
@@ -30,6 +31,7 @@ class FullDocumentAnswer:
     original_file_name: str | None
     archived_file_name: str | None
     custom_fields: list[FieldAnswer]
+    page_count: int | None = None
     text: Annotated[str | None, Field(validation_alias="content")] = None
 
     def as_document(self) -> Document:
@@ -42,6 +44,7 @@ class FullDocumentAnswer:
             document_type=self.document_type,
             tags=self.tags,
             archive_serial_number=self.archive_serial_number,
+            page_count=self.page_count,
             added=self.added,
             modified=self.modified,
             original_file_name=self.original_file_name,
