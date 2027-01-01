@@ -71,7 +71,9 @@ pngx auth status
 
 The
 [reference](https://github.com/stevenengland/pngx-sdk/blob/main/skills/pngx/reference.md)
-lists all flags, the settings file and the exit codes.
+lists all flags. The
+[conventions](https://github.com/stevenengland/pngx-sdk/blob/main/skills/pngx/conventions.md)
+cover the settings file and the exit codes.
 
 ## Search
 

@@ -79,8 +79,13 @@ pngx auth status --json
 
 Address and token come from the stored login, or from `PNGX_URL` and
 `PNGX_TOKEN`. The address may also come from `--url` or from `config.toml`. The
-user sets up the token. All flags and settings are in the
-[reference](reference.md).
+user sets up the token. The settings are in the
+[conventions](conventions.md#settings).
+
+Two files go with this one. Read the [reference](reference.md) for the flags,
+the output and the behaviour of a command. Read the
+[conventions](conventions.md) for what holds for all commands: settings, the
+JSON object, exit codes and warnings.
 
 `search` finds documents whose title or text holds every word. Several words
 need no quotes. Without a text it lists the newest documents.
@@ -276,10 +281,11 @@ With `--json` a command prints one object with `ok`, `total`, `next_page`,
 `items` and `warnings`. When `ok` is `false`, `error` holds `code`, `message`
 and `retry`, and `items` holds what is known. Each warning has `code` and
 `message`. A command that changes something adds `applied`. `false` means that
-nothing was written. The [reference](reference.md) shows both forms.
+nothing was written. The [conventions](conventions.md#json-format) show both forms.
 
 ## Errors and exit codes
 
 Exit code 0 means success. Each error has its own `code`, and most have their
 own exit code. Decide by `code` and not by the message. Try again only when
-`retry` is `true`. The [reference](reference.md) holds the table.
+`retry` is `true`. The [conventions](conventions.md#errors-and-exit-codes) hold
+the table.
