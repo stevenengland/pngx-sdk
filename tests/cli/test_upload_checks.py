@@ -1,12 +1,16 @@
 """``upload``: what is checked about the file and the token before sending."""
 
+import errno
 import hashlib
+import io
 import os
 import pathlib
 import sys
+import tempfile
 from collections.abc import Callable
 
 import pytest
+from mockito import when
 
 from tests.backend._canned_answers import DOCUMENTS, TASKS, UPLOAD, listing
 from tests.backend._stub_server import StubPaperless
@@ -182,4 +186,51 @@ def test_a_file_name_that_is_no_text_stops_without_a_request(
     assert run.exit_code == 4
     assert "name of the file is not valid UTF-8" in run.envelope["error"]["message"]
     assert run.envelope["applied"] is False
+    assert paperless.requests == []
+
+
+def test_without_a_place_for_the_copy_the_file_is_not_blamed(
+    pngx: Pngx, paperless: StubPaperless, bill: pathlib.Path
+) -> None:
+    nowhere = FileNotFoundError(errno.ENOENT, "No usable temporary directory found")
+    when(tempfile).TemporaryFile().thenRaise(nowhere)
+
+    run = pngx("upload", str(bill), "--json")
+
+    error = run.envelope["error"]
+    assert (run.exit_code, error["code"]) == (21, "local_file")
+    assert error["message"] == (
+        f"No temporary copy of {bill} can be made: No usable temporary directory "
+        "found. TMPDIR names the directory for it."
+    )
+    assert paperless.requests == []
+
+
+class _FullDisk(io.RawIOBase):
+    def writable(self) -> bool:
+        return True
+
+    def seekable(self) -> bool:
+        return True
+
+    def readable(self) -> bool:
+        return True
+
+    def write(self, buffer: object) -> int:
+        raise OSError(errno.ENOSPC, "No space left on device")
+
+
+def test_a_full_temporary_disk_is_not_a_problem_of_the_file(
+    pngx: Pngx, paperless: StubPaperless, bill: pathlib.Path
+) -> None:
+    """A small file stays in the buffer, and fails only once it is flushed."""
+    when(tempfile).TemporaryFile().thenReturn(io.BufferedRandom(_FullDisk()))
+
+    run = pngx("upload", str(bill), "--json")
+
+    assert (run.exit_code, run.envelope["error"]["code"]) == (21, "local_file")
+    assert run.envelope["error"]["message"] == (
+        f"No temporary copy of {bill} can be made: No space left on device. "
+        "TMPDIR names the directory for it."
+    )
     assert paperless.requests == []

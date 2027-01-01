@@ -1,16 +1,18 @@
 """The file to send."""
 
 import hashlib
+import io
 import pathlib
-import shutil
 import tempfile
 from collections.abc import Iterator
-from contextlib import contextmanager
+from contextlib import contextmanager, suppress
 from dataclasses import dataclass, field
 from typing import BinaryIO
 
 from pngx_sdk._cli._cli_error_code import CliErrorCode
 from pngx_sdk._cli._cli_failure import CliFailure
+
+_PORTION = 1024 * 1024
 
 
 @dataclass(frozen=True, slots=True)
@@ -42,14 +44,11 @@ def copy_of(given: str) -> Iterator[LocalFile]:
         The copy, which is deleted at the end.
 
     Raises:
-        CliFailure: When the file cannot be read or is empty.
+        CliFailure: When the file cannot be read or is empty, or when the copy
+            cannot be written.
     """
-    with tempfile.TemporaryFile() as raw:
-        path = pathlib.Path(given)
-        try:
-            _copy(path, raw)
-        except OSError as error:
-            raise _unreadable(path, f"cannot be read: {error.strerror}") from None
+    path = pathlib.Path(given)
+    with _private_copy(path) as raw:
         if not raw.tell():
             raise CliFailure(CliErrorCode.INVALID_VALUE, f"{path} is empty.")
         raw.seek(0)
@@ -58,12 +57,49 @@ def copy_of(given: str) -> Iterator[LocalFile]:
         yield LocalFile(path.name, sha256, raw)
 
 
-def _copy(path: pathlib.Path, raw: BinaryIO) -> None:
+def _private_copy(path: pathlib.Path) -> io.BufferedRandom:
+    # Reading fails with a failure of its own, so what is left is about the copy.
+    try:
+        return _filled(tempfile.TemporaryFile(), path)
+    except OSError as error:
+        raise CliFailure(
+            CliErrorCode.LOCAL_FILE,
+            f"No temporary copy of {path} can be made: {error.strerror}. "
+            "TMPDIR names the directory for it.",
+        ) from None
+
+
+def _filled(raw: io.BufferedRandom, path: pathlib.Path) -> io.BufferedRandom:
+    try:
+        _write(path, raw)
+    except BaseException:
+        # Closing would try to write the rest and fail once more.
+        with suppress(OSError):
+            raw.close()
+        raise
+    return raw
+
+
+def _write(path: pathlib.Path, raw: io.BufferedRandom) -> None:
+    for portion in _portions(path):
+        raw.write(portion)
+    raw.flush()
+
+
+def _portions(path: pathlib.Path) -> Iterator[bytes]:
+    try:
+        yield from _read_portions(path)
+    except OSError as error:
+        raise _unreadable(path, f"cannot be read: {error.strerror}") from None
+
+
+def _read_portions(path: pathlib.Path) -> Iterator[bytes]:
     # Opening a named pipe would wait for a writer.
     if path.exists() and not path.is_file():
         raise _unreadable(path, "is not a file")
     with path.open("rb") as original:
-        shutil.copyfileobj(original, raw)
+        while portion := original.read(_PORTION):
+            yield portion
 
 
 def _unreadable(path: pathlib.Path, reason: str) -> CliFailure:

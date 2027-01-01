@@ -870,7 +870,8 @@ Only the server knows which types of files it takes. The dry run does not forese
 such a refusal.
 
 `pngx` reads the file once and sends exactly what it checked, even when the file
-changes in between. It needs free space for a temporary copy.
+changes in between. It needs free space for a temporary copy. `TMPDIR` names the
+directory for it. A copy that cannot be made gives `local_file`.
 
 #### What can become of a file
 
