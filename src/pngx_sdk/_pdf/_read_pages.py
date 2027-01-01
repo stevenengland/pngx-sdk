@@ -17,6 +17,7 @@ from pngx_sdk._pdf._pdf_error import PdfError
 from pngx_sdk._pdf._pdf_page import PdfPage
 from pngx_sdk._pdf._pdf_text import PdfText
 from pngx_sdk._pdf._stored_content import is_content_whole
+from pngx_sdk._pdf._text_budget import TextBudget
 from pngx_sdk._pdf._time_limit import run_within
 
 # Control and format characters and the separators of lines and paragraphs.
@@ -61,7 +62,7 @@ def _read(raw: bytes, first: int, last: int | None) -> PdfText:
     if first < 1 or end < first or count < end:
         return PdfText(count, ())
     chosen = enumerate(pages[first - 1 : end], start=first)
-    return PdfText(count, list(starmap(_read_page, chosen)))
+    return PdfText(count, list(starmap(partial(_read_page, TextBudget()), chosen)))
 
 
 def _pages_of(raw: bytes) -> Sequence[PageObject]:
@@ -90,9 +91,11 @@ def _listed_pages(raw: bytes) -> Sequence[PageObject]:
     return pages if len(pages) >= cast(int, tree["/Count"]) else ()
 
 
-def _read_page(number: int, page: PageObject) -> PdfPage:
+def _read_page(budget: TextBudget, number: int, page: PageObject) -> PdfPage:
     try:
-        text = _whole_text(page)
+        text = _whole_text(budget, page)
+    except PdfError:
+        raise
     except Exception:
         raise PdfError(f"Its page {number} cannot be read.") from None
     return PdfPage(number, text if any(map(_can_be_seen, text)) else "")
@@ -103,10 +106,10 @@ def _can_be_seen(character: str) -> bool:
     return not character.isspace() and unicodedata.category(character) not in _UNSEEN
 
 
-def _whole_text(page: PageObject) -> str:
+def _whole_text(budget: TextBudget, page: PageObject) -> str:
     dropped = DroppedForms()
     with dropped:
-        text = page.extract_text()
+        text = budget.read(page)
     if is_content_whole(page) and not dropped.seen:
         return text
     raise ValueError("The library has repaired or left out a part of the page.")

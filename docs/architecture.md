@@ -77,6 +77,8 @@ internal. It may change without notice. No Python API is promised yet.
 | `_pdf/_pdf_text.py`, `_pdf_page.py` | What was read: the number of pages, and the number and the text of each. |
 | `_pdf/_pdf_error.py` | `PdfError`, the one error that leaves the package. |
 | `_pdf/_dropped_forms.py` | `DroppedForms`, which hears from the log of `pypdf` that it left a form object out of a page. |
+| `_pdf/_page_parts.py` | `forms_of` and `fonts_of`, the form objects and fonts that the text of a page comes from. |
+| `_pdf/_text_budget.py` | `TextBudget`, which ends a read that collects more text than any real document holds. |
 | `_pdf/_stored_content.py` | `is_content_whole`, which compares the compressed streams behind the text of a page with their checksums: the content, the form objects and the tables of the fonts. |
 | `_pdf/_time_limit.py` | `run_within`, the time limit around the whole read. |
 

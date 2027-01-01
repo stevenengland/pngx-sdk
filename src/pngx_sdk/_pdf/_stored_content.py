@@ -9,7 +9,9 @@ from collections.abc import Iterator, Sequence
 from itertools import chain
 
 from pypdf import PageObject
-from pypdf.generic import ArrayObject, DictionaryObject, PdfObject, StreamObject
+from pypdf.generic import ArrayObject, PdfObject, StreamObject
+
+from pngx_sdk._pdf._page_parts import entry, fonts_of, forms_of
 
 _FLATE = ("/FlateDecode", "/Fl")
 _HEADER_SIZE = 2
@@ -37,40 +39,15 @@ def is_content_whole(page: PageObject) -> bool:
 
 
 def _text_streams(page: PageObject) -> Iterator[PdfObject | None]:
-    """Return the content of a page and of all that its text comes from.
-
-    A form brings resources of its own and can name a form that names it, so
-    each is visited once.
-    """
+    """Return the content of a page and of all that its text comes from."""
     yield from _resolved(page.get("/Contents"))
-    unvisited = [_entry(page, "/Resources")]
-    seen = set[int]()
-    while unvisited:
-        resources = unvisited.pop()
-        yield from chain.from_iterable(map(_font_streams, _named(resources, "/Font")))
-        for drawn in _named(resources, "/XObject"):
-            is_form = str(_entry(drawn, "/Subtype")) == "/Form"
-            if is_form and id(drawn) not in seen:
-                seen.add(id(drawn))
-                yield drawn
-                unvisited.append(_entry(drawn, "/Resources"))
+    yield from forms_of(page)
+    yield from chain.from_iterable(map(_font_streams, fonts_of(page)))
 
 
 def _font_streams(font: PdfObject) -> Iterator[PdfObject | None]:
-    yield _entry(font, "/ToUnicode")
-    yield _entry(_entry(font, "/FontDescriptor"), "/FontFile")
-
-
-def _entry(holder: PdfObject | None, key: str) -> PdfObject | None:
-    found = holder.get(key) if isinstance(holder, DictionaryObject) else None
-    return None if found is None else found.get_object()
-
-
-def _named(resources: PdfObject | None, kind: str) -> Iterator[PdfObject]:
-    """Return what the resources list under a kind, such as the fonts."""
-    entries = _entry(resources, kind)
-    if isinstance(entries, DictionaryObject):
-        yield from map(entries.__getitem__, entries)
+    yield entry(font, "/ToUnicode")
+    yield entry(entry(font, "/FontDescriptor"), "/FontFile")
 
 
 def _compressed(streams: Iterator[PdfObject | None]) -> Iterator[bytes]:

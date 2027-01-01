@@ -102,8 +102,10 @@ is a guess, so the two never run together. The text of each page is indented, be
 document could imitate a page line.
 
 Reading a PDF ends after 60 seconds, because a small crafted file can keep the library busy
-for much longer. The limit covers the whole read, also the loading of the fonts. One code,
-`unreadable_pdf`, stands for every file that cannot be read by page.
+for much longer. The limit covers the whole read, also the loading of the fonts. A file of a few
+kilobytes can also fill the memory with text long before that, so a read ends at 10,000,000
+characters, which is far above any real document. One code, `unreadable_pdf`, stands for every
+file that cannot be read by page.
 
 `pypdf` also passes over a page that it cannot find, and the pages after it would get numbers
 that are too low. A file with fewer pages than its page tree counts is therefore damaged.

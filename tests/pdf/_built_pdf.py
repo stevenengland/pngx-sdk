@@ -60,17 +60,23 @@ def mapped_font(table: int) -> bytes:
     return _FONT.removesuffix(b">>") + b"/ToUnicode %d 0 R>>" % table
 
 
-def pdf_with(*contents: bytes) -> bytes:
-    """A PDF with one page for each content, an object such as ``stream`` gives."""
+def pdf_with(*contents: bytes, table: bytes | None = None) -> bytes:
+    """A PDF with one page for each content, an object such as ``stream`` gives.
+
+    With a ``table``, the font of the pages reads its codes through it.
+    """
     places = range(4, 4 + 2 * len(contents), 2)
+    last = 4 + 2 * len(contents)
+    tables = [] if table is None else [stream(table)]
     kids = b" ".join(b"%d 0 R" % place for place in places)
     pages = [_page(b"%d 0 R" % (place + 1), fonts=b"/F1 3 0 R") for place in places]
     return _written(
         [
             _CATALOG,
             b"<</Type/Pages/Kids[%s]/Count %d>>" % (kids, len(contents)),
-            _FONT,
+            _FONT if table is None else mapped_font(last),
             *chain.from_iterable(zip(pages, contents, strict=True)),
+            *tables,
         ]
     )
 
