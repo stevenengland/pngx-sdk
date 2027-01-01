@@ -227,7 +227,7 @@ The hooks run on every `git commit`.
 | `shellcheck` | Lints the shell scripts when a commit touches one. |
 | `check-mockito` | Rejects `unittest.mock` and `monkeypatch.setattr` in tests. This project mocks with mockito. |
 | `check-no-basic-config` | Rejects `logging.basicConfig`. |
-| `check-no-private-import` | Rejects imports of underscore modules in tests. The exceptions are listed in `.pre-commit-config.yaml`. A single line in `tests/architecture/` can carry a `# private-import-allow:` comment with a reason. |
+| `check-no-private-import` | Rejects imports of underscore modules in tests. The exceptions are listed in `.pre-commit-config.yaml`. A single line in a test can carry a `# private-import-allow:` comment with a reason. |
 
 The last three come from
 [sten-precommit-hooks](https://github.com/stevenengland/sten-precommit-hooks).
