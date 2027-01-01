@@ -5,14 +5,14 @@ from typing import Annotated
 
 import typer
 
-from pngx_sdk._cli._options import DocumentIdArgument, SharedOptions
+from pngx_sdk._cli._options import DocumentIdsArgument, SharedOptions
 
 
 @dataclass(frozen=True, slots=True)
 class DownloadOptions(SharedOptions):
     """What the user asked for."""
 
-    document_id: DocumentIdArgument
+    ids: DocumentIdsArgument
     original: Annotated[
         bool,
         typer.Option("--original", help="Save the file as it was uploaded."),

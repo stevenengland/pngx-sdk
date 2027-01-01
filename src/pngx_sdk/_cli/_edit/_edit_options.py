@@ -5,7 +5,12 @@ from typing import Annotated
 
 import typer
 
-from pngx_sdk._cli._options import ApplyOption, SharedOptions, WaitOption
+from pngx_sdk._cli._options import (
+    ApplyOption,
+    DocumentIdsArgument,
+    SharedOptions,
+    WaitOption,
+)
 
 _NAME_OR_ID = "Name or id."
 
@@ -14,12 +19,7 @@ _NAME_OR_ID = "Name or id."
 class EditOptions(SharedOptions):
     """What the user asked for."""
 
-    ids: Annotated[
-        list[int],
-        typer.Argument(
-            metavar="ID...", min=1, help="Ids of the documents.", show_default=False
-        ),
-    ]
+    ids: DocumentIdsArgument
     title: Annotated[
         list[str] | None, typer.Option("--title", help="New title, the same for all.")
     ] = None

@@ -1,5 +1,6 @@
 """A file name that is safe on every system."""
 
+import os
 import re
 
 from pngx_sdk._cli._output._clean_text import clean_text
@@ -31,3 +32,17 @@ def safe_file_name(proposed: str, otherwise: str) -> str:
     if _RESERVED.match(name):
         return f"_{name}"
     return name or otherwise
+
+
+def name_with_id(name: str, document_id: int) -> str:
+    """Put the id of a document into its file name, before the last extension.
+
+    Args:
+        name: A safe name, as ``safe_file_name`` returns it.
+        document_id: Id of the document.
+
+    Returns:
+        A name that no other document gets, such as ``invoice (1423).pdf``.
+    """
+    stem, extension = os.path.splitext(name)
+    return f"{stem} ({document_id}){extension}"
