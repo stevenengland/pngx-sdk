@@ -88,6 +88,7 @@ python ./tools/tests.py               # Full pytest output
 |---|---|
 | `tests/cli/` | The `pngx` command: arguments, output and exit code. |
 | `tests/backend/` | The backend contract at HTTP level, without a server. |
+| `tests/pdf/` | The reading of PDF files. `_built_pdf.py` writes them in code, with invented text. |
 | `tests/architecture/` | The rules of the code base and of the documentation. |
 | `tests/tooling/` | The scripts in `tools/` and the workflows. |
 | `tests/e2e/` | The backend and the `pngx` command against a real server. |
@@ -194,6 +195,7 @@ issue lists what is pending.
 `typer` stays within its current 0.x minor, because a new minor may break its
 API. A new major of `pypaperless` is a manual change too. Read its migration
 notes and check the [adapter](architecture.md#replacing-pypaperless).
+So is a new major of `pypdf`. Run `tests/pdf/` after it.
 
 ### Upgrading pip-tools
 
