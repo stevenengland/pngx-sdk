@@ -547,13 +547,13 @@ option.
 
 ### `download`
 
-It saves the file of one document. It changes nothing in the archive.
+It saves the files of one or more documents. It changes nothing in the archive.
 
 | Flag | Meaning | Variable |
 |---|---|---|
-| `ID` | Id of the document | none |
+| `ID...` | Ids of the documents. An id given twice counts once. | none |
 | `--original` | Save the file as it was uploaded | none |
-| `--output PATH` | File to write, or a directory that exists. The current directory by default. | none |
+| `--output PATH` | File to write, or a directory that exists. The current directory by default. Several ids need a directory. | none |
 | `--overwrite` | Replace a file that exists | none |
 | `--url ADDRESS` | Address of the server | `PNGX_URL` |
 | `--timeout SECONDS` | Seconds to wait for the server | `PNGX_TIMEOUT` |
@@ -563,6 +563,7 @@ It saves the file of one document. It changes nothing in the archive.
 pngx download 1423
 pngx download 1423 --original --output letters/ --json
 pngx download 1423 --output advance.pdf --overwrite
+pngx download 1423 1398 --output letters/ --json
 ```
 
 It saves the archived version, a searchable PDF. When the server has none, it
@@ -601,6 +602,76 @@ Only a whole file is saved. A part of it, another answer than 200, or one that
 does not mark where it ends gives `unexpected_response`.
 
 The whole file is held in memory. The content of the file is data as well.
+
+#### Several documents
+
+The documents are saved one after the other, in the order of the ids. Only one
+file is in memory at a time. Progress goes to stderr.
+
+With several ids, `--output` has to be a directory that exists. Otherwise the
+call is a usage error, and nothing is sent.
+
+Each file is named `name (id).ext`, such as `invoice (1423).pdf`. Documents often
+share a file name, and this way each one keeps its own file. In such a call,
+`--overwrite` never replaces the file of one document with the file of another.
+One id alone gets the plain name, also when you repeat a single id afterwards.
+`file` names the place.
+
+stdout has one line per id:
+
+```text
+Saved document 1423 as /home/user/letters/invoice (1423).pdf
+Document 1398 not saved: There is no document 1398, or the token may not see it.
+```
+
+With `--json`, `items` has one item per id, with `file` or with `error`:
+
+```json
+{
+  "ok": false,
+  "error": {
+    "code": "partial_failure",
+    "message": "1 of 2 failed. Each one has its reason.",
+    "retry": false
+  },
+  "total": 2,
+  "next_page": null,
+  "items": [
+    {"id": 1423, "file": "/home/user/letters/invoice (1423).pdf"},
+    {
+      "id": 1398,
+      "error": {
+        "code": "not_found",
+        "message": "There is no document 1398, or the token may not see it.",
+        "retry": false
+      }
+    }
+  ],
+  "warnings": []
+}
+```
+
+A document that fails does not stop the others. The run stops early when the
+server rejects the token. It also stops when two documents in a row are
+`unreachable`, because one alone can be a file that broke off or took too long.
+The documents that were not tried carry the error that stopped the run. When the
+connection cannot be opened, no document is tried, and every id carries that
+error.
+
+After Ctrl-C every id is listed too. Saved files stay and keep their `file`. The
+document in progress and those not tried carry `interrupted`. Their `retry` is
+`false`, but they were not saved, and you may ask for them again.
+
+The run ends with one of these:
+
+| Result | Exit |
+|---|---|
+| Every file is saved | 0 |
+| No file is saved, and all documents failed for one reason | The code of that reason, such as 21 for files that exist |
+| Any other failure | 20 |
+| Stopped with Ctrl-C | 130 |
+
+So 20 also ends a run that saved nothing, when the reasons differ.
 
 ### Missing documents
 

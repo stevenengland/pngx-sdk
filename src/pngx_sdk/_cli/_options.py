@@ -25,6 +25,12 @@ DocumentIdArgument = Annotated[
     int,
     typer.Argument(metavar="ID", min=1, help="Id of the document."),
 ]
+DocumentIdsArgument = Annotated[
+    list[int],
+    typer.Argument(
+        metavar="ID...", min=1, help="Ids of the documents.", show_default=False
+    ),
+]
 PageOption = Annotated[
     list[int] | None,
     typer.Option("--page", min=1, help="Number of the page to show, 1 by default."),

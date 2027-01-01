@@ -24,7 +24,7 @@ internal. It may change without notice. No Python API is promised yet.
 | `_cli/_show/` | The `show` command, its options, its output and the excerpt of the recognised text. |
 | `_cli/_edit/` | The `edit` command. `EditRun` sends the steps and reads back, `EditedDocument` knows what became of one document, and `TagStep`, `FieldStep` and `PropertyStep` are the parts of a change. |
 | `_cli/_upload/` | The `upload` command. `LocalFile` is the copy that is checked and sent, `UploadRun` sends it or takes up a task, `FollowedTask` asks for the task, and `TaskReport` shows the result. |
-| `_cli/_download/` | The `download` command, its options, the safe file name and the writing of the file. |
+| `_cli/_download/` | The `download` command, its options, the safe file name and the writing of the file. `Destination` decides where a file goes, `DownloadRun` saves several documents, and `DownloadedDocument` is the result for one. |
 | `_cli/_master_data/` | `Catalogue` holds one `EntryLookup` for each kind, from ids and from names to entries. `label_of` is an entry as text. |
 | `_cli/_master_data/_groups.py`, `_listing.py`, `_list_*.py`, `_create_*.py`, `_creation.py`, `_noun.py` | The groups `tags`, `correspondents`, `document-types` and `custom-fields` with their `list` and `create` commands. |
 | `_cli/_master_data/_name_lookup.py` | The one way from what a user wrote to an entry. |
@@ -36,7 +36,8 @@ internal. It may change without notice. No Python API is promised yet.
 | `_cli/_single_value.py` | Refuses a second value for an option that counts once. |
 | `_cli/_changes/` | A changed item, its outcome, and the one renderer for the dry run and the real run. |
 | `_cli/_changes/_document_names.py`, `_custom_field_change.py` | The names behind the ids of documents, and their metadata as a change shows it. `show` uses the first, `edit` and `upload` use both. |
-| `_cli/_changes/_batch_failure.py`, `_wait.py` | How a run about several entries ends, and the waiting for the server. |
+| `_cli/_changes/_batch_failure.py`, `_wait.py` | How a run that changed several entries ends, and the waiting for the server. |
+| `_cli/_changes/_common_reason.py` | The one reason behind a run in which nothing succeeded. `edit` and `download` use it. |
 | `_cli/_auth/` | The `auth` group: the `login`, `status` and `logout` commands, what `login` asks, and the one request to the server. |
 | `_cli/_settings/` | Flags, environment and `config.toml`, the settings directory, the stored login, and the binding of a token to its server. |
 | `_cli/_output/` | The run report, the table, the error object, the warning codes, the exit code table and the removal of control characters. |
@@ -127,8 +128,8 @@ constants in `_search_request.py`, next to the first server version that takes
 both.
 
 `show` reads one document and then asks the catalogue for the names behind its
-ids. `download` asks for the file and writes it. The adapter reads the document
-before it asks for the file.
+ids. `download` asks for each file and writes it before it asks for the next.
+The adapter reads the document before it asks for the file.
 
 A command with more than five parameters declares its options as one dataclass
 and registers it with `CommandWithOptions`. `search`, `show`, `download`, `edit`, `upload` and the

@@ -124,3 +124,28 @@ def test_a_hidden_document_looks_like_a_missing_one(
 
     assert (refused["exit_code"], refused["error"]["code"]) == (3, "not_found")
     assert list(tmp_path.iterdir()) == []
+
+
+def test_one_call_saves_two_documents_with_the_same_title(
+    paperless: Connection, tmp_path: pathlib.Path
+) -> None:
+    readings = ["Gas 4711\n", "Gas 4712\n"]
+    archive = Archive(paperless)
+    first, second = [
+        archive.upload(reading, title="Gauge", created="2026-09-01")
+        for reading in readings
+    ]
+    plain = run_json(paperless, "download", str(first), folder=tmp_path)
+    name = pathlib.Path(plain["items"][0]["file"])
+
+    both = run_json(paperless, "download", str(first), str(second), folder=tmp_path)
+
+    assert (plain["exit_code"], both["exit_code"]) == (0, 0)
+    saved = [pathlib.Path(item["file"]) for item in both["items"]]
+    assert saved == [
+        tmp_path / f"{name.stem} ({first}){name.suffix}",
+        tmp_path / f"{name.stem} ({second}){name.suffix}",
+    ]
+    assert [each.read_bytes() for each in saved] == [
+        reading.encode() for reading in readings
+    ]

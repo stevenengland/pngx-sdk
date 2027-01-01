@@ -14,7 +14,7 @@ work with the same commands and the same data.
 |---|---|
 | `search` | Find documents |
 | `show` | Read one document |
-| `download` | Save the file of a document |
+| `download` | Save the files of documents |
 | `upload` | Add a file and report the result |
 | `edit` | Change the metadata of one or many documents |
 | `tags`, `correspondents`, `document-types`, `custom-fields` | List and create master data |
@@ -83,6 +83,10 @@ ids, and every custom field the document has. `--text` adds the recognised text
 and `--max-chars` shortens it. `download` saves the archived version, or the
 original when there is none. `--original` always takes the original. It never
 replaces a file without `--overwrite`.
+
+`download` takes one or more ids, saves every file it can and gives a result for
+every id. With several ids, each file has the id of its document in its name, so
+equal names do not collide. One id keeps the plain name.
 
 ### Upload
 
@@ -304,7 +308,7 @@ unused.
 | 17 | `similar_exists` | A similar name exists and was not confirmed | no |
 | 18 | `unconfirmed` | The change was sent, but its result is not known yet | no |
 | 19 | `processing_failed` | The server could not process the file | no |
-| 20 | `partial_failure` | Some documents were changed, others were not | no |
+| 20 | `partial_failure` | Some documents succeeded, others failed | no |
 | 21 | `local_file` | A local file is missing, unreadable or in the way | no |
 | 130 | `interrupted` | Stopped with Ctrl-C | no |
 
