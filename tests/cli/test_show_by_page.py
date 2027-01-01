@@ -1,22 +1,40 @@
 """``show --text --by-page``: the text of each page, read from the PDF."""
 
+import pathlib
+import signal
+import subprocess
+import sys
+import threading
+import time
 from collections.abc import Callable
+from typing import Any
 
 import pytest
 
+from pngx_sdk._pdf._read_pages import (  # private-import-allow: no command waits a minute in a test
+    read_pages,
+)
 from tests.backend._canned_answers import (
     DOCUMENT,
     DOWNLOAD,
     file_headers,
     full_document,
 )
+from tests.backend._stub_route import StubRoute
 from tests.backend._stub_server import StubPaperless
 from tests.cli._finished_run import FinishedRun
-from tests.pdf._built_pdf import UNREADABLE_PAGE, page_with, pdf_of, pdf_with
+from tests.pdf._built_pdf import (
+    UNREADABLE_PAGE,
+    page_with,
+    pdf_of,
+    pdf_with,
+    pdf_with_slow_fonts,
+)
 
 Pngx = Callable[..., FinishedRun]
 Store = Callable[[bytes], None]
 _BY_PAGE = ("show", "1423", "--text", "--by-page")
+_CLOSED = pathlib.Path(__file__).parents[1] / "assets" / "encrypted_needs_password.pdf"
 
 
 @pytest.fixture(autouse=True)
@@ -202,3 +220,93 @@ def test_flags_without_a_meaning_are_a_usage_error(
     assert run.envelope["error"]["code"] == "usage"
     assert named in run.envelope["error"]["message"]
     assert paperless.requests == []
+
+
+def _unreadable(run: FinishedRun) -> dict[str, Any]:
+    error: dict[str, Any] = run.envelope["error"]
+    assert (run.exit_code, error["code"]) == (22, "unreadable_pdf")
+    assert error["retry"] is False
+    assert run.item["id"] == 1423
+    assert "pages" not in run.item
+    return error
+
+
+@pytest.mark.parametrize(
+    ("raw", "reason"),
+    [
+        (b"\x89PNG", "no PDF"),
+        (pdf_of("Garten")[:200], "damaged"),
+        (_CLOSED.read_bytes(), "password"),
+        (pdf_with(page_with("Garten"), UNREADABLE_PAGE), "page 2"),
+    ],
+    ids=["image", "cut-off", "password", "one-page"],
+)
+def test_a_file_that_cannot_be_read_by_page_keeps_the_metadata(
+    pngx: Pngx, store: Store, raw: bytes, reason: str
+) -> None:
+    store(raw)
+
+    message = _unreadable(pngx(*_BY_PAGE, "--json"))["message"]
+
+    assert reason in message
+    assert "`pngx download 1423`" in message
+
+
+def test_a_file_that_takes_longer_than_a_minute_is_given_up(
+    pngx: Pngx, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    defaults = read_pages.__kwdefaults__
+    assert defaults == {"seconds": 60}
+    monkeypatch.setitem(defaults, "seconds", 0)
+
+    error = _unreadable(pngx(*_BY_PAGE, "--json"))
+
+    assert "longer than 0 seconds" in error["message"]
+
+
+# It starts a process, which takes long on a loaded machine.
+@pytest.mark.timeout(30)
+@pytest.mark.skipif(sys.platform == "win32", reason="Windows has no SIGINT to send")
+def test_ctrl_c_ends_a_read_that_would_take_minutes(
+    paperless: StubPaperless, store: Store
+) -> None:
+    store(pdf_with_slow_fonts())
+    file_wanted = threading.Event()
+
+    def watch(seen: StubRoute) -> None:
+        if seen.path == DOWNLOAD:
+            file_wanted.set()
+
+    paperless.on_request = watch
+    with subprocess.Popen(
+        [sys.executable, "-m", "pngx_sdk", *_BY_PAGE],
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+    ) as reading:
+        assert file_wanted.wait(timeout=20)
+        # Nothing tells when the read starts. A second is enough to get there.
+        time.sleep(1)
+        reading.send_signal(signal.SIGINT)
+        try:
+            stdout, stderr = reading.communicate(timeout=5)
+        finally:
+            reading.kill()
+
+    assert reading.returncode == 130
+    assert "Heating advance" in stdout
+    assert "interrupted" in stderr
+    assert "Traceback" not in stderr
+
+
+def test_sparse_text_points_to_the_text_by_page(
+    pngx: Pngx, paperless: StubPaperless
+) -> None:
+    paperless.answer(DOCUMENT, full_document(content="Garten", page_count=3))
+
+    code, message = _only_warning(pngx("show", "1423", "--text", "--json"))
+
+    assert code == "sparse_text"
+    assert "`pngx show 1423 --text --by-page`" in message

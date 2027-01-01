@@ -177,6 +177,7 @@ the reason instead.
 | 19 | `processing_failed` | The server could not process the file. The message has its reason | no |
 | 20 | `partial_failure` | Some documents succeeded, others failed. `items` has the result of each | no |
 | 21 | `local_file` | A local file is missing, unreadable or in the way | no |
+| 22 | `unreadable_pdf` | The file of the document cannot be read by page. The message says why | no |
 | 130 | `interrupted` | Stopped with Ctrl-C | no |
 
 Exit code 0 means success.

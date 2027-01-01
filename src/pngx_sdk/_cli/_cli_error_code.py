@@ -21,4 +21,5 @@ class CliErrorCode(StrEnum):
     PROCESSING_FAILED = "processing_failed"
     PARTIAL_FAILURE = "partial_failure"
     LOCAL_FILE = "local_file"
+    UNREADABLE_PDF = "unreadable_pdf"
     INTERRUPTED = "interrupted"
