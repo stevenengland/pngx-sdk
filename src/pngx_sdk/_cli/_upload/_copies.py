@@ -2,13 +2,12 @@
 
 from collections.abc import Sequence
 
-from pngx_sdk._backend._backend_error import BackendError
 from pngx_sdk._backend._document_copy import DocumentCopy
-from pngx_sdk._backend._error_kind import ErrorKind
 from pngx_sdk._backend._master_data_entry import MasterDataEntry
 from pngx_sdk._backend._uploads_port import UploadsPort
 from pngx_sdk._cli._cli_error_code import CliErrorCode
 from pngx_sdk._cli._cli_failure import CliFailure
+from pngx_sdk._cli._explain_forbidden import explain_forbidden
 
 
 async def refuse_known_file(uploads: UploadsPort, sha256: str) -> None:
@@ -23,16 +22,12 @@ async def refuse_known_file(uploads: UploadsPort, sha256: str) -> None:
         BackendError: Also when the token may not read documents. The file could
             then be compared with nothing.
     """
-    try:
+    refusal = (
+        "The API token may not read documents, so nobody knows whether the "
+        "archive has this file. --allow-duplicate sends it without a check."
+    )
+    with explain_forbidden(refusal):
         copies = await uploads.find_copies(sha256)
-    except BackendError as error:
-        if error.kind is not ErrorKind.FORBIDDEN:
-            raise
-        raise BackendError(
-            error.kind,
-            "The API token may not read documents, so nobody knows whether the "
-            "archive has this file. --allow-duplicate sends it without a check.",
-        ) from None
     if copies:
         raise CliFailure(
             CliErrorCode.ALREADY_EXISTS,

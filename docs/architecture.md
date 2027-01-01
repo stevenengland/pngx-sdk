@@ -41,6 +41,7 @@ internal. It may change without notice. No Python API is promised yet.
 | `_cli/_output/` | The run report, the table, the error object, the warning codes, the exit code table and the removal of control characters. |
 | `_cli/_output/_field_cell.py` | The value of a custom field as a table shows it. |
 | `_cli/_cli_failure.py` | `CliFailure`, the error for a failure that no server answered. |
+| `_cli/_explain_forbidden.py` | Says what a missing right means for the run. |
 | `_cli/_cli_error_code.py` | `CliErrorCode`: the reasons of a failure that no server answered. |
 | `_cli/_version.py` | The `--version` report. |
 | `_backend/_port.py` | The `Backend` protocol: `server_info` and the ports `documents`, `master_data` and `uploads`. |

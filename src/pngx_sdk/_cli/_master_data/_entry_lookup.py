@@ -7,6 +7,7 @@ from functools import cached_property
 from pngx_sdk._backend._backend_error import BackendError
 from pngx_sdk._backend._error_kind import ErrorKind
 from pngx_sdk._backend._master_data_entry import MasterDataEntry
+from pngx_sdk._cli._explain_forbidden import explain_forbidden
 from pngx_sdk._cli._master_data._name_lookup import find_entry
 from pngx_sdk._cli._output._warning_code import WarningCode
 
@@ -124,16 +125,12 @@ class EntryLookup[Entry: MasterDataEntry]:
         Raises:
             BackendError: Also when the token may not read the kind.
         """
-        try:
+        refusal = (
+            f"The API token may not read the {self._kind}, "
+            "so no name or id of them can be looked up."
+        )
+        with explain_forbidden(refusal):
             return await self._entries
-        except BackendError as error:
-            if error.kind is not ErrorKind.FORBIDDEN:
-                raise
-            raise BackendError(
-                error.kind,
-                f"The API token may not read the {self._kind}, "
-                "so no name or id of them can be looked up.",
-            ) from None
 
     @cached_property
     def _entries(self) -> asyncio.Task[Sequence[Entry]]:

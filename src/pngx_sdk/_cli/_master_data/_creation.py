@@ -5,15 +5,14 @@ import os
 from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass
 
-from pngx_sdk._backend._backend_error import BackendError
 from pngx_sdk._backend._connection import Connection
-from pngx_sdk._backend._error_kind import ErrorKind
 from pngx_sdk._backend._master_data_entry import MasterDataEntry
 from pngx_sdk._backend._master_data_port import MasterDataPort
 from pngx_sdk._backends._factory import open_backend
 from pngx_sdk._cli._changes._change_report import ChangeReport
 from pngx_sdk._cli._changes._changed_item import ChangedItem
 from pngx_sdk._cli._changes._field_change import FieldChange
+from pngx_sdk._cli._explain_forbidden import explain_forbidden
 from pngx_sdk._cli._master_data._create_field_options import CreateFieldOptions
 from pngx_sdk._cli._master_data._create_options import CreateOptions
 from pngx_sdk._cli._master_data._name_check import refuse_taken_name
@@ -77,16 +76,12 @@ class Creation:
         return ChangedItem(None, {"name": self.name}, [named, *self.details])
 
     async def _existing(self, master_data: MasterDataPort) -> _Entries:
-        try:
+        refusal = (
+            f"The API token may not read the {self.noun.plural}, "
+            "so the name cannot be compared. Nothing was written."
+        )
+        with explain_forbidden(refusal):
             return await self.read(master_data)
-        except BackendError as error:
-            if error.kind is not ErrorKind.FORBIDDEN:
-                raise
-            raise BackendError(
-                error.kind,
-                f"The API token may not read the {self.noun.plural}, "
-                "so the name cannot be compared. Nothing was written.",
-            ) from None
 
     async def _new_id(self, master_data: MasterDataPort) -> int:
         return (await self.send(master_data)).id
