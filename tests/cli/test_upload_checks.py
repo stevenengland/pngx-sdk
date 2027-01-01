@@ -138,3 +138,48 @@ def test_a_named_pipe_does_not_block_the_run(
     os.mkfifo(pipe)
 
     assert pngx("upload", str(pipe)).exit_code == 21
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="Windows arguments are text")
+@_EITHER_RUN
+@pytest.mark.parametrize(
+    ("flags", "words"),
+    [
+        (("--title", "Bill \udcff"), "--title"),
+        (("--set-field", "Reference=R-\udcff"), "--set-field"),
+    ],
+)
+def test_a_value_that_is_no_text_stops_without_a_request(
+    pngx: Pngx,
+    paperless: StubPaperless,
+    bill: pathlib.Path,
+    mode: tuple[str, ...],
+    flags: tuple[str, str],
+    words: str,
+) -> None:
+    """The shell hands bytes that are no UTF-8 over in this form."""
+    run = pngx("upload", str(bill), *flags, *mode, "--json")
+
+    assert run.exit_code == 4
+    assert f"{words} is not valid UTF-8" in run.envelope["error"]["message"]
+    assert run.envelope["applied"] is False
+    assert paperless.requests == []
+
+
+@pytest.mark.skipif(sys.platform != "linux", reason="Only Linux takes such a name")
+@_EITHER_RUN
+def test_a_file_name_that_is_no_text_stops_without_a_request(
+    pngx: Pngx,
+    paperless: StubPaperless,
+    tmp_path: pathlib.Path,
+    mode: tuple[str, ...],
+) -> None:
+    path = tmp_path / "bill \udcff.pdf"
+    path.write_bytes(_RAW)
+
+    run = pngx("upload", str(path), *mode, "--json")
+
+    assert run.exit_code == 4
+    assert "name of the file is not valid UTF-8" in run.envelope["error"]["message"]
+    assert run.envelope["applied"] is False
+    assert paperless.requests == []

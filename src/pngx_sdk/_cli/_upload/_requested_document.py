@@ -32,6 +32,10 @@ def document_without_names(options: UploadOptions, file_name: str) -> NewDocumen
         CliFailure: When a value is wrong.
     """
     title, created = options.title, options.created
+    _refuse_undecodable("The name of the file", file_name)
+    _refuse_undecodable("--title", title or "")
+    for given in options.set_fields or ():
+        _refuse_undecodable("--set-field", given)
     return NewDocument(
         file_name=file_name,
         title=None if title is None else checked_text(title, "--title", LONGEST_TITLE),
@@ -70,6 +74,17 @@ async def look_up_document(
         tags=[tag.id for tag in tags],
         fields={each.field.id: each.stored for each in assigned},
     )
+
+
+def _refuse_undecodable(what: str, given: str) -> None:
+    # Bytes of an argument that are no UTF-8 arrive as characters that cannot be
+    # sent, and the run would fail only once it is sending.
+    try:
+        given.encode("utf-8")
+    except UnicodeEncodeError:
+        raise CliFailure(
+            CliErrorCode.INVALID_VALUE, f"{what} is not valid UTF-8 text."
+        ) from None
 
 
 def _refuse_links(assigned: Sequence[FieldAssignment]) -> None:

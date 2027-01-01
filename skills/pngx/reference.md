@@ -848,6 +848,7 @@ The dry run and the real run check the same things. The file is not sent when on
 them fails.
 
 - The file exists, can be read and is not empty.
+- The name of the file, the title and the values of fields are valid UTF-8.
 - Names and values are right, as for `edit`.
 - The token may add documents and may read tasks. Without the second right nobody
   could learn the result. To learn the first one, `pngx` sends an upload request
