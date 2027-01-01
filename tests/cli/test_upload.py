@@ -6,7 +6,7 @@ from collections.abc import Callable
 
 import pytest
 
-from tests.backend._canned_answers import UPLOAD, added
+from tests.backend._canned_answers import DOCUMENTS, UPLOAD, added
 from tests.backend._stub_server import StubPaperless
 from tests.cli._finished_run import FinishedRun
 from tests.cli._upload_archive import NEW_DOCUMENT, take_uploads
@@ -162,9 +162,21 @@ def test_a_link_to_a_document_is_left_to_edit(
     assert empty.exit_code == 0
 
 
-@pytest.mark.parametrize("arguments", [(), ("",)])
-def test_a_run_needs_a_file(pngx: Pngx, arguments: tuple[str, ...]) -> None:
+@pytest.mark.parametrize(
+    "arguments",
+    [
+        (),
+        ("",),
+        ("bill.pdf", "--follow", "a1b2"),
+        ("--follow", "a1b2", "--title", "Heating"),
+        ("--follow", "a1b2", "--allow-duplicate"),
+    ],
+)
+def test_a_run_is_about_a_file_or_about_a_task(
+    pngx: Pngx, paperless: StubPaperless, arguments: tuple[str, ...]
+) -> None:
     run = pngx("upload", *arguments, "--json")
 
     assert run.exit_code == 2
     assert run.envelope["error"]["code"] == "usage"
+    assert paperless.queries_for(DOCUMENTS) == []

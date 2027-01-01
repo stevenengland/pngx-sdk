@@ -32,13 +32,17 @@ def upload_file(ctx: typer.Context, options: UploadOptions) -> None:
 
     Without --apply it only shows the plan.
     """
-    changes = ChangeReport(report_of(ctx), dry_run=not options.apply)
+    dry_run = options.follow is None and not options.apply
+    changes = ChangeReport(report_of(ctx), dry_run=dry_run)
     options.check_combination()
     settings = load_settings(options.setting_flags(), os.environ, changes.warn)
     connection = settings.connection()
-    with copy_of(options.path or "") as local:
-        known = document_without_names(options, local.name)
-        asyncio.run(_upload(connection, options, local, known, changes))
+    if options.follow is None:
+        with copy_of(options.path or "") as local:
+            known = document_without_names(options, local.name)
+            asyncio.run(_upload(connection, options, local, known, changes))
+    else:
+        asyncio.run(_take_up(connection, options.follow, options.wait, changes))
     changes.print_success()
 
 
@@ -68,6 +72,15 @@ async def _planned(new: NewDocument, catalogue: Catalogue) -> ChangedItem:
         tree = TagTree(await catalogue.tags.all_entries())
         new = replace(new, tags=tree.with_ancestors(new.tags))
     return uploaded_item(new.file_name, await metadata_changes(new, catalogue))
+
+
+async def _take_up(
+    connection: Connection, task_id: str, limit_seconds: float, changes: ChangeReport
+) -> None:
+    async with open_backend(connection) as backend:
+        catalogue = Catalogue(backend.master_data, changes.warn)
+        run = UploadRun(backend.uploads, catalogue, changes)
+        await run.take_up(task_id, limit_seconds)
 
 
 upload_command = CommandWithOptions(upload_file, UploadOptions)

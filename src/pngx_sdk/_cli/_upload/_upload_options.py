@@ -52,12 +52,36 @@ class UploadOptions(SharedOptions):
     ] = False
     apply: ApplyOption = False
     wait: WaitOption = 120
+    follow: Annotated[
+        str | None,
+        typer.Option(
+            "--follow",
+            metavar="TASK",
+            help="Wait for an earlier upload. It sends nothing and needs no --apply.",
+        ),
+    ] = None
 
     def check_combination(self) -> None:
-        """Refuse a run without a file.
+        """Refuse a run without a file, and a followed task with one.
 
         Raises:
-            CliFailure: When there is none.
+            CliFailure: When the options do not fit together.
         """
-        if not self.path:
-            raise CliFailure(CliErrorCode.USAGE, "Name a FILE.")
+        about_a_file = (
+            self.path,
+            self.title,
+            self.created,
+            self.correspondent,
+            self.document_type,
+            self.tags,
+            self.set_fields,
+            self.allow_duplicate or None,
+        )
+        if self.follow is None and not self.path:
+            raise CliFailure(CliErrorCode.USAGE, "Name a FILE, or a task to --follow.")
+        if self.follow is not None and any(each is not None for each in about_a_file):
+            raise CliFailure(
+                CliErrorCode.USAGE,
+                "--follow is about a file that was sent already. "
+                "It takes neither a FILE nor metadata.",
+            )

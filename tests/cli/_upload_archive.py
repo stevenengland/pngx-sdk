@@ -1,7 +1,9 @@
 """A stub server that takes one upload and stores it as document 31."""
 
+from collections.abc import Callable
+
 from tests.backend import _canned_answers as canned
-from tests.backend._stub_server import StubPaperless
+from tests.backend._stub_server import NO_ANSWER, StubPaperless
 
 NEW_DOCUMENT = f"{canned.DOCUMENTS}31/"
 
@@ -37,3 +39,17 @@ def take_uploads(paperless: StubPaperless) -> None:
             canned.custom_field(3, "Related", "documentlink"),
         ),
     )
+
+
+def lose_the_answer(
+    paperless: StubPaperless, also: Callable[[], None] | None = None
+) -> None:
+    """Hang up once the file has arrived, and not when a right is asked for."""
+
+    def hang_up() -> None:
+        if paperless.forms_for(canned.UPLOAD):
+            paperless.answer(canned.UPLOAD, b"", method="POST", status=NO_ANSWER)
+            if also:
+                also()
+
+    paperless.on_change = hang_up
