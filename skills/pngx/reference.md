@@ -1066,10 +1066,13 @@ An address starts with `http://` or `https://`. It holds no user name, no
 password, no `?` and no `#`. A host that ends in a number has to be an IP
 address. A host has no empty part between two dots.
 
-`PNGX_TOKEN` belongs to `PNGX_URL`. Without that variable it belongs to
-`--url` or to the address in `config.toml`. When `--url` names another server
-than `PNGX_URL`, `pngx` stops before any request. `PNGX_TOKEN` wins over the
-stored token. It is never sent to an address that only the stored login names.
+`PNGX_TOKEN` belongs to `PNGX_URL`. Without that variable it belongs to the
+address in `config.toml`, and to `--url` only when neither of them names one.
+When `--url` names another server than the one the token belongs to, `pngx` stops
+before any request with `not_configured`. To use another server, set `PNGX_URL`
+next to `PNGX_TOKEN`. `PNGX_TOKEN` wins over the stored token. It is never sent to
+an address that only the stored login names. `auth login --url` is not affected,
+because it reads a token of its own.
 
 The stored token goes to its own server only. When a flag, variable or
 `config.toml` names another server, `pngx` stops before any request. Addresses

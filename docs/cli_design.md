@@ -155,7 +155,8 @@ and `PNGX_TIMEOUT`. The page size defaults to 20 and the timeout to 30
 seconds. The token comes from `PNGX_TOKEN` or the stored login and has no flag.
 
 A token is bound to its server. `PNGX_TOKEN` belongs to `PNGX_URL`, and
-without that variable to `--url` or the `url` in `config.toml`. The stored
+without that variable to the `url` in `config.toml`, or to `--url` when neither
+names a server. `--url` does not move the token to another server. The stored
 token belongs to the stored address. `PNGX_TOKEN` wins over it and is never
 sent to an address that only the stored login names. Without any other address
 the stored one is used. A mismatch ends before any request. Addresses are

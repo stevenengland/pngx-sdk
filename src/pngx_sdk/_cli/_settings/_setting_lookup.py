@@ -27,11 +27,7 @@ class SettingLookup:
         if self.flags.get(name) is not None:
             flag = f"--{name.replace('_', '-')}"
             return FoundSetting(self.flags[name], SettingSource.FLAG, flag)
-        from_environment = self.find_variable(name)
-        if from_environment or name not in self.entries:
-            return from_environment
-        label = f"{name} in config.toml"
-        return FoundSetting(self.entries[name], SettingSource.CONFIG_FILE, label)
+        return self.find_variable(name) or self.find_in_file(name)
 
     def source_of(self, name: str) -> SettingSource | None:
         """Name the strongest source that has the setting."""
@@ -45,3 +41,10 @@ class SettingLookup:
         if not text:
             return None
         return FoundSetting(text, SettingSource.ENVIRONMENT, env_name)
+
+    def find_in_file(self, name: str) -> FoundSetting | None:
+        """Return the setting from ``config.toml`` alone."""
+        if name not in self.entries:
+            return None
+        label = f"{name} in config.toml"
+        return FoundSetting(self.entries[name], SettingSource.CONFIG_FILE, label)

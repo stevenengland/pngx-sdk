@@ -102,10 +102,13 @@ class LoginLookup:
                 "PNGX_TOKEN needs the address of its server. Set PNGX_URL, use --url "
                 "or put url into config.toml. The address of a stored login does not count."
             )
-        owner = self.settings.find_variable(_URL)
+        # Only --url can name another server than the one the token is set up for.
+        owner = self.settings.find_variable(_URL) or self.settings.find_in_file(_URL)
         if owner and owner.parsed(ServerAddress.parse) != named:
             raise _refusal(
-                "PNGX_TOKEN belongs to the server in PNGX_URL, but another address is in use."
+                f"PNGX_TOKEN belongs to the server that {owner.label} names, and "
+                "--url names another one. Leave --url out, or set PNGX_URL next to "
+                "PNGX_TOKEN to the server the token is from."
             )
         return named
 

@@ -221,3 +221,73 @@ def test_the_variable_alone_is_told_what_it_needs_and_not_to_log_in(
     assert run.exit_code == 2
     assert "PNGX_URL" in run.envelope["error"]["message"]
     assert "auth login" not in run.envelope["error"]["message"]
+
+
+@pytest.mark.parametrize("command", [("auth", "status"), ("search",)])
+def test_the_variable_is_not_sent_to_another_server_than_config_toml_names(
+    pngx: Pngx,
+    paperless: StubPaperless,
+    other_server: StubPaperless,
+    config_file: pathlib.Path,
+    command: tuple[str, ...],
+) -> None:
+    config_file.write_text(f'url = "{paperless.url}"', encoding="utf-8")
+
+    run = pngx(*command, "--json", "--url", other_server.url)
+
+    error = run.envelope["error"]
+    assert (run.exit_code, error["code"]) == (2, "not_configured")
+    for named in ("url in config.toml", "--url", "PNGX_URL"):
+        assert named in error["message"]
+    assert paperless.authorizations == other_server.authorizations == []
+
+
+@pytest.mark.parametrize(
+    ("configured", "flag"),
+    [
+        ("https://Paperless.Example.com:443/", "HTTPS://paperless.example.com"),
+        ("https://paperless.example.com/dms/", "https://paperless.example.com/dms"),
+    ],
+)
+def test_the_flag_may_repeat_the_address_of_config_toml_in_another_spelling(
+    pngx: Pngx,
+    monkeypatch: pytest.MonkeyPatch,
+    config_file: pathlib.Path,
+    configured: str,
+    flag: str,
+) -> None:
+    config_file.write_text(f'url = "{configured}"', encoding="utf-8")
+    # Refused after the comparison, so no request leaves this test.
+    monkeypatch.setenv("PNGX_TOKEN", "not a token")
+
+    run = pngx("auth", "status", "--url", flag)
+
+    assert "does not look like an API token" in run.stderr
+
+
+def test_the_variable_for_the_address_overrides_config_toml(
+    pngx: Pngx,
+    paperless: StubPaperless,
+    monkeypatch: pytest.MonkeyPatch,
+    config_file: pathlib.Path,
+) -> None:
+    config_file.write_text('url = "https://paperless.example.com"', encoding="utf-8")
+    monkeypatch.setenv("PNGX_URL", paperless.url)
+
+    run = pngx("auth", "status")
+
+    assert run.exit_code == 0
+    assert paperless.authorizations == ["Token stub-credential"]
+
+
+def test_a_login_takes_its_own_token_to_another_server(
+    log_in: Callable[..., FinishedRun],
+    paperless: StubPaperless,
+    config_file: pathlib.Path,
+) -> None:
+    config_file.write_text('url = "https://paperless.example.com"', encoding="utf-8")
+
+    run = log_in(paperless.url, "typed-credential")
+
+    assert run.exit_code == 0
+    assert paperless.authorizations == ["Token typed-credential"]
