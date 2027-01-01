@@ -11,13 +11,17 @@ from pngx_sdk._cli._edit._change_step import ChangeStep
 from pngx_sdk._cli._edit._edited_document import EditedDocument
 from pngx_sdk._cli._master_data._noun import Noun
 
+type _Request = tuple[ChangeStep, list[EditedDocument]]
+"""What is sent, and for which documents."""
+
 
 class EditRun:
     """The requests of one run.
 
-    A failure stops further requests for exactly the documents it is about: one
-    document, all documents of a bulk call, or every document when no request
-    can succeed any more.
+    Each document is sent only what changes on it. Those that need the same from
+    a step share a bulk call. A failure stops further requests for exactly the
+    documents it is about: one document, all documents of a bulk call, or every
+    document when no request can succeed any more.
     """
 
     def __init__(
@@ -44,7 +48,9 @@ class EditRun:
             limit_seconds: How long to wait until they do.
         """
         requests = [
-            (step, group) for step in self._steps for group in self._groups(step)
+            request
+            for place in range(len(self._steps))
+            for request in self._requests(place)
         ]
         if not requests:
             return
@@ -55,16 +61,19 @@ class EditRun:
         typer.echo(f"Waiting for the server, {limit_seconds} s at most.", err=True)
         await wait_until(self._is_everything_shown, limit_seconds)
 
-    def _groups(self, step: ChangeStep) -> Sequence[Sequence[EditedDocument]]:
-        """Return the documents that need a step, by the requests to send."""
-        needy = [
-            edited
-            for edited in self._edited
-            if step in edited.needed and not edited.refused
-        ]
-        if step.in_bulk:
-            return [needy] if needy else []
-        return [[edited] for edited in needy]
+    def _requests(self, place: int) -> Sequence[_Request]:
+        """Return the requests of the step at this place."""
+        requests: list[_Request] = []
+        for edited in self._edited:
+            part = edited.needed.get(place)
+            if part is None or edited.refused:
+                continue
+            same = [group for sent, group in requests if sent == part]
+            if part.in_bulk and same:
+                same[0].append(edited)
+            else:
+                requests.append((part, [edited]))
+        return requests
 
     async def _send(self, step: ChangeStep, group: Sequence[EditedDocument]) -> None:
         going_on = [edited for edited in group if not edited.refused]

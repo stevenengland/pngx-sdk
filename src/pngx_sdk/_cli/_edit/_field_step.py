@@ -26,7 +26,7 @@ class FieldStep:
 
     @property
     def in_bulk(self) -> bool:
-        """One request takes all documents."""
+        """One request takes all documents that need the same."""
         return True
 
     @property
@@ -48,6 +48,23 @@ class FieldStep:
         }
         return replace(state, fields={**self.assign, **kept})
 
+    def narrowed_to(self, state: DocumentState) -> "FieldStep":
+        """Return the step with only the fields that change on this document.
+
+        The server writes whatever it is sent, and a document link that is
+        written again may come back in another order.
+        """
+        after = self.applied_to(state)
+        changed = [
+            field_id
+            for field_id in self.definitions
+            if _held(state, field_id) != _held(after, field_id)
+        ]
+        return FieldStep(
+            definitions={each: self.definitions[each] for each in changed},
+            assign={each: self.assign[each] for each in changed if each in self.assign},
+        )
+
     def changes(
         self, before: DocumentState, after: DocumentState, names: DocumentNames
     ) -> list[FieldChange]:
@@ -63,7 +80,7 @@ class FieldStep:
         return {}
 
     async def send(self, documents: DocumentsPort, ids: Sequence[int]) -> None:
-        """Send one request for all documents."""
+        """Send one request for the documents in ``ids``."""
         remove = [each for each in self.definitions if each not in self.assign]
         await documents.modify_fields(ids, assign=self.assign, remove=remove)
 

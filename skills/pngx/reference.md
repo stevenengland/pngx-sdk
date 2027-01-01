@@ -753,10 +753,12 @@ run too. The other documents are changed.
 #### What happens with `--apply`
 
 Tags and custom fields go out first, in one request for all documents. The server
-adds and removes single entries, so the ones that somebody else added stay. Title,
-date, correspondent and type follow, with one request for each document. Then
-`pngx` reads the documents again until they show the change. A few hundred
-documents take less than a minute on a small server.
+adds and removes single entries, so the ones that somebody else added stay. Of the
+custom fields, a document gets only what changes on it, so documents that need
+different things get a request for each kind. Title, date, correspondent and type
+follow, with one request for each document. Then `pngx` reads the documents again
+until they show the change. A few hundred documents take less than a minute on a
+small server.
 
 When the server answers a change with an error of its own, or not at all, the change
 may still have been made. `pngx` reads the document back. The error of a document

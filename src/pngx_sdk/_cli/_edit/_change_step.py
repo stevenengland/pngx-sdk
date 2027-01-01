@@ -18,13 +18,20 @@ class ChangeStep(Protocol):
 
     @property
     def in_bulk(self) -> bool:
-        """Whether one request takes all documents."""
+        """Whether one request can take many documents."""
         ...
 
     def applied_to(self, state: DocumentState) -> DocumentState:
         """Return the document as it is after this step.
 
         A document that has the wanted state comes back equal.
+        """
+        ...
+
+    def narrowed_to(self, state: DocumentState) -> "ChangeStep":
+        """Return what of this step is to be sent for one document.
+
+        Documents with equal results can share a request.
         """
         ...
 

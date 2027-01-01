@@ -35,6 +35,10 @@ class TagStep:
         kept = state.tags - self.tree.with_descendants(self.remove)
         return replace(state, tags=kept | self.tree.with_ancestors(self.add))
 
+    def narrowed_to(self, state: DocumentState) -> "TagStep":
+        """Return the whole step. The server only adds and removes what differs."""
+        return self
+
     def changes(
         self, before: DocumentState, after: DocumentState, names: DocumentNames
     ) -> list[FieldChange]:

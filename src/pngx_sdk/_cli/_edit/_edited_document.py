@@ -20,7 +20,7 @@ class EditedDocument:
     Attributes:
         before: The document as the run found it.
         now: The document as it was read last.
-        needed: The steps that change something on it.
+        needed: What is to be sent for it, by the place of the step in the run.
         sent: The steps that the server accepted or may have accepted.
         refused: Why no more steps are sent for this document.
         doubt: Why it is unknown whether the server made a change.
@@ -30,7 +30,11 @@ class EditedDocument:
         """Plan the steps for a document that nothing was sent for."""
         self.before = before
         self.now = before
-        self.needed = [step for step in steps if not is_settled(step, before)]
+        self.needed = {
+            place: step.narrowed_to(before)
+            for place, step in enumerate(steps)
+            if not is_settled(step, before)
+        }
         self.sent: list[ChangeStep] = []
         self.refused: BackendError | None = None
         self.doubt: BackendError | None = None
@@ -52,7 +56,7 @@ class EditedDocument:
             return Outcome.FAILED
         if not self.needed:
             return Outcome.UNCHANGED
-        if all(is_settled(step, self.now) for step in self.needed):
+        if all(is_settled(step, self.now) for step in self.needed.values()):
             return Outcome.CHANGED
         if self.refused:
             return Outcome.FAILED
@@ -66,7 +70,9 @@ class EditedDocument:
     def references(self) -> list[References]:
         """Return the entries that the output may name."""
         states = (self.before, self.planned, self.now)
-        return [step.references(state) for step in self.needed for state in states]
+        return [
+            step.references(state) for step in self.needed.values() for state in states
+        ]
 
     def as_changed(self, names: DocumentNames) -> ChangedItem:
         """Return what the output shows.
@@ -86,14 +92,16 @@ class EditedDocument:
         )
 
     def _finished(self, state: DocumentState) -> DocumentState:
-        return reduce(lambda found, step: step.applied_to(found), self.needed, state)
+        return reduce(
+            lambda found, step: step.applied_to(found), self.needed.values(), state
+        )
 
     def _changes(
         self, before: DocumentState, after: DocumentState, names: DocumentNames
     ) -> list[FieldChange]:
         return [
             change
-            for step in self.needed
+            for step in self.needed.values()
             for change in step.changes(before, after, names)
         ]
 

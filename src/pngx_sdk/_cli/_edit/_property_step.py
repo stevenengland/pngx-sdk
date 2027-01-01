@@ -26,6 +26,10 @@ class PropertyStep:
         """Return the document with its new properties."""
         return replace(state, **self.properties)
 
+    def narrowed_to(self, state: DocumentState) -> "PropertyStep":
+        """Return the whole step. A value that is set again stays as it is."""
+        return self
+
     def changes(
         self, before: DocumentState, after: DocumentState, names: DocumentNames
     ) -> list[FieldChange]:
