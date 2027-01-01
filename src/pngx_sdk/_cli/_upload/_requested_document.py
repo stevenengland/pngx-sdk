@@ -1,6 +1,6 @@
 """From the options of ``upload`` to the metadata of the new document."""
 
-from collections.abc import Collection, Sequence
+from collections.abc import Sequence
 from dataclasses import replace
 
 from pngx_sdk._backend._custom_field_type import CustomFieldType
@@ -58,10 +58,9 @@ async def look_up_document(
     Raises:
         CliFailure: When a name or a value is wrong.
     """
-    sender = single_value(options.correspondent)
-    kind = single_value(options.document_type)
-    senders = await catalogue.correspondents.by_name(_given(sender))
-    kinds = await catalogue.document_types.by_name(_given(kind))
+    senders, kinds = catalogue.correspondents, catalogue.document_types
+    sender = await senders.id_by_name(single_value(options.correspondent))
+    kind = await kinds.id_by_name(single_value(options.document_type))
     tags = await catalogue.tags.by_name(options.tags or ())
     assigned = await look_up_assignments(
         options.set_fields or (), catalogue.custom_fields
@@ -70,8 +69,8 @@ async def look_up_document(
     _refuse_links(assigned)
     return replace(
         known,
-        correspondent=next((sender.id for sender in senders), None),
-        document_type=next((kind.id for kind in kinds), None),
+        correspondent=sender,
+        document_type=kind,
         tags=[tag.id for tag in tags],
         fields={each.field.id: each.stored for each in assigned},
     )
@@ -91,7 +90,3 @@ def _refuse_links(assigned: Sequence[FieldAssignment]) -> None:
             "Paperless-ngx would not add the link back. Upload the file first and "
             "set the link with edit --set-field.",
         )
-
-
-def _given(name: str | None) -> Collection[str]:
-    return () if name is None else (name,)

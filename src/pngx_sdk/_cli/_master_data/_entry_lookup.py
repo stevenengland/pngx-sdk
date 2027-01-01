@@ -64,24 +64,59 @@ class EntryLookup[Entry: MasterDataEntry]:
         return {each: readable.get(each) or self._unnamed(each) for each in wanted}
 
     async def by_name(self, names: Collection[str]) -> Sequence[Entry]:
-        """Find entries by what a user wrote, a name or an id.
+        """Find the entries that a list of names stands for.
 
         Args:
-            names: What the user wrote. Without any, nothing is requested.
+            names: What the user wrote, names or ids. Without any, nothing is
+                requested.
 
         Returns:
-            The entries in the order of ``names``, each one once.
+            The entries in the order of ``names``, each one once. A caller that
+            pairs the names with something else needs ``each_by_name``.
 
         Raises:
             CliFailure: When a name fits no entry, or several.
             BackendError: Also when the token may not read the kind. A name
                 could then be checked against nothing.
         """
+        found = await self.each_by_name(names)
+        return list({entry.id: entry for entry in found}.values())
+
+    async def each_by_name(self, names: Collection[str]) -> Sequence[Entry]:
+        """Find the entry behind each name.
+
+        Args:
+            names: What the user wrote, names or ids. Without any, nothing is
+                requested.
+
+        Returns:
+            One entry for each name, in their order.
+
+        Raises:
+            CliFailure: When a name fits no entry, or several.
+            BackendError: Also when the token may not read the kind.
+        """
         if not names:
             return ()
         entries = await self.all_entries()
-        found = [find_entry(name, entries, self._kind) for name in names]
-        return list({entry.id: entry for entry in found}.values())
+        return [find_entry(name, entries, self._kind) for name in names]
+
+    async def id_by_name(self, name: str | None) -> int | None:
+        """Find the id behind a name that may not have been given.
+
+        Args:
+            name: What the user wrote, or ``None``. Then nothing is requested.
+
+        Returns:
+            The id, or ``None`` without a name.
+
+        Raises:
+            CliFailure: When the name fits no entry, or several.
+            BackendError: Also when the token may not read the kind.
+        """
+        if name is None:
+            return None
+        return find_entry(name, await self.all_entries(), self._kind).id
 
     async def all_entries(self) -> Sequence[Entry]:
         """Return every entry the token may read.

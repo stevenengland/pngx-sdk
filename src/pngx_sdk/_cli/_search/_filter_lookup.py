@@ -10,7 +10,7 @@ from pngx_sdk._cli._date_input import parse_date
 from pngx_sdk._cli._master_data._catalogue import Catalogue
 from pngx_sdk._cli._search._condition_input import look_up_conditions
 from pngx_sdk._cli._search._search_options import SearchOptions
-from pngx_sdk._cli._single_value import refuse_repeated_options
+from pngx_sdk._cli._single_value import refuse_repeated_options, single_value
 from pngx_sdk._cli._text_input import refuse_undecodable
 
 
@@ -98,14 +98,15 @@ async def look_up_filters(
         All filters.
     """
     tags = await catalogue.tags.by_name(options.tags or ())
-    senders = await catalogue.correspondents.by_name(options.correspondents or ())
-    kinds = await catalogue.document_types.by_name(options.document_types or ())
+    senders, kinds = catalogue.correspondents, catalogue.document_types
+    sender = await senders.id_by_name(single_value(options.correspondents))
+    kind = await kinds.id_by_name(single_value(options.document_types))
     fields = catalogue.custom_fields
     return replace(
         dates,
         tags=[tag.id for tag in tags],
-        correspondent=next((sender.id for sender in senders), None),
-        document_type=next((kind.id for kind in kinds), None),
+        correspondent=sender,
+        document_type=kind,
         field_conditions=await look_up_conditions(options.conditions or (), fields),
         empty_fields=await fields.by_name(options.empty_fields or ()),
     )

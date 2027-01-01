@@ -1,6 +1,6 @@
 """From the options of ``edit`` to the steps of the change."""
 
-from collections.abc import Collection, Sequence
+from collections.abc import Sequence
 
 from pngx_sdk._backend._document_properties import DocumentProperties
 from pngx_sdk._cli._cli_error_code import CliErrorCode
@@ -74,12 +74,13 @@ async def look_up_steps(
         CliFailure: When a name or a value is wrong, or named twice.
     """
     named = DocumentProperties(**properties)
-    sender_name = single_value(options.correspondent)
-    for sender in await catalogue.correspondents.by_name(_given(sender_name)):
-        named["correspondent"] = sender.id
-    kind_name = single_value(options.document_type)
-    for kind in await catalogue.document_types.by_name(_given(kind_name)):
-        named["document_type"] = kind.id
+    senders, kinds = catalogue.correspondents, catalogue.document_types
+    sender = await senders.id_by_name(single_value(options.correspondent))
+    if sender is not None:
+        named["correspondent"] = sender
+    kind = await kinds.id_by_name(single_value(options.document_type))
+    if kind is not None:
+        named["document_type"] = kind
     steps: list[ChangeStep] = []
     if options.add_tags or options.remove_tags:
         steps.append(await _tag_step(options, catalogue))
@@ -133,10 +134,6 @@ async def _field_step(options: EditOptions, catalogue: Catalogue) -> FieldStep:
         definitions={field.id: field for field in fields},
         assign={each.field.id: each.stored for each in assigned},
     )
-
-
-def _given(name: str | None) -> Collection[str]:
-    return () if name is None else (name,)
 
 
 def _usage(message: str) -> CliFailure:

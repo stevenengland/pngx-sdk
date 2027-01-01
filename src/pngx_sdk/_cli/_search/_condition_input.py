@@ -50,9 +50,7 @@ async def look_up_conditions(
         CliFailure: When a name, a sign or a value is wrong.
     """
     parts = list(map(_parts_of, given))
-    fields = [
-        field for name, _, _ in parts for field in await custom_fields.by_name([name])
-    ]
+    fields = await custom_fields.each_by_name([name for name, _, _ in parts])
     return [
         _condition(field, sign, wanted)
         for field, (_, sign, wanted) in zip(fields, parts, strict=True)

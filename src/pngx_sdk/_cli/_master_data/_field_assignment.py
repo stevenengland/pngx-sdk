@@ -39,9 +39,7 @@ async def look_up_assignments(
         CliFailure: When a name or a value is wrong.
     """
     pairs = list(map(_name_and_text, given))
-    fields = [
-        field for name, _ in pairs for field in await custom_fields.by_name([name])
-    ]
+    fields = await custom_fields.each_by_name([name for name, _ in pairs])
     texts = [text for _, text in pairs]
     return list(map(_assignment, fields, texts))
 
