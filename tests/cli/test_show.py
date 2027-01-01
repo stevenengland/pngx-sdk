@@ -39,6 +39,7 @@ def archive(paperless: StubPaperless, logged_in: None) -> None:
             document_type=4,
             tags=[8, 3],
             archive_serial_number=77,
+            page_count=3,
             archived_file_name="2026-11-03 Stadtwerke Heating advance.pdf",
             custom_fields=[
                 {"field": 1, "value": "R-0815"},
@@ -69,6 +70,7 @@ def test_json_has_all_metadata_with_names_next_to_ids(
                 "document_type": {"id": 4, "name": "Invoice"},
                 "tags": [{"id": 8, "name": "Tax 2026"}, {"id": 3, "name": "Flat"}],
                 "archive_serial_number": 77,
+                "page_count": 3,
                 "added": "2026-11-04T09:12:31.250000+00:00",
                 "modified": "2026-11-05T10:00:00+00:00",
                 "original_file_name": "scan.pdf",
@@ -102,6 +104,7 @@ def test_the_text_form_has_a_table_for_the_custom_fields(
         "Document type  Invoice (4)",
         "Tags           Tax 2026 (8), Flat (3)",
         "Serial number  77",
+        "Pages          3",
         "Added          2026-11-04 09:12:31+00:00",
         "Modified       2026-11-05 10:00:00+00:00",
         "Original file  scan.pdf",
@@ -134,6 +137,18 @@ def test_a_bare_document_asks_for_no_names(
         canned.CUSTOM_FIELDS,
     ):
         assert paperless.queries_for(path) == []
+
+
+def test_an_unknown_number_of_pages_is_null_and_an_empty_cell(
+    pngx: Pngx, paperless: StubPaperless
+) -> None:
+    paperless.answer(canned.DOCUMENT, canned.full_document(page_count=None))
+
+    run = pngx("show", "1423")
+    item = pngx("show", "1423", "--json").item
+
+    assert "Pages" in run.stdout.splitlines()
+    assert item["page_count"] is None
 
 
 @pytest.mark.parametrize("wrong", ["heating", "0", "-1", "1.5"])
