@@ -4,6 +4,7 @@ from http import HTTPStatus
 from types import MappingProxyType
 
 import httpx
+from pypaperless.const import EndpointPath
 from pypaperless.exceptions import (
     AuthError,
     ForbiddenError,
@@ -51,16 +52,28 @@ def _kind_of(error: Exception) -> ErrorKind:
         case ForbiddenError():
             return ErrorKind.FORBIDDEN
         case httpx.HTTPStatusError():
-            return _kind_of_refusal(error.response.status_code)
+            return _kind_of_refusal(error.response)
         case _:
             return _kind_of_cause(error.__cause__)
 
 
-def _kind_of_refusal(status: int) -> ErrorKind:
+def _kind_of_refusal(response: httpx.Response) -> ErrorKind:
     # A 400 while connecting says nothing about a value the user gave.
-    if status == HTTPStatus.BAD_REQUEST:
-        return ErrorKind.INVALID_REQUEST
-    return _kind_of_status(status)
+    if response.status_code != HTTPStatus.BAD_REQUEST:
+        return _kind_of_status(response.status_code)
+    if _is_failed_bulk_edit(response):
+        return ErrorKind.SERVER_ERROR
+    return ErrorKind.INVALID_REQUEST
+
+
+def _is_failed_bulk_edit(response: httpx.Response) -> bool:
+    # A refused value comes as JSON. A text says that the server failed while it
+    # carried the edit out, for example because its message broker is down.
+    content_type = response.headers.get("content-type", "")
+    path = response.request.url.path
+    return path.endswith(EndpointPath.DOCUMENTS_BULK_EDIT) and not (
+        content_type.startswith("application/json")
+    )
 
 
 def _kind_of_cause(cause: BaseException | None) -> ErrorKind:

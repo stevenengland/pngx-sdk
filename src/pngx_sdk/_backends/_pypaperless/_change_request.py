@@ -92,8 +92,12 @@ def read_change[Answer](response: httpx.Response, shape: TypeAdapter[Answer]) ->
 
 def _failure_of_change(error: Exception) -> BackendError:
     failure = translate_error(error)
+    # A server that failed at a change may have made a part of it.
+    failed = failure.kind is ErrorKind.SERVER_ERROR
     return BackendError(
-        failure.kind, str(failure), may_have_written=not _wrote_nothing(error)
+        failure.kind,
+        str(failure),
+        may_have_written=failed or not _wrote_nothing(error),
     )
 
 

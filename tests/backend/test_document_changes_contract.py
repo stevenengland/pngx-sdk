@@ -248,3 +248,33 @@ async def test_a_failure_tells_whether_the_change_may_have_been_made(
     assert (error.kind, error.may_have_written) == (kind, may_have_written)
     assert len(paperless.changes_for(path)) == 1
     assert _TOKEN not in "".join(traceback.format_exception(error))
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "change",
+    [
+        lambda backend: backend.documents.modify_tags([7], add=[3], remove=[]),
+        lambda backend: backend.documents.modify_fields(
+            [7], assign={1: "R-1"}, remove=[]
+        ),
+    ],
+    ids=["tags", "fields"],
+)
+async def test_a_bulk_edit_that_the_server_could_not_carry_out_is_its_failure(
+    paperless: StubPaperless, change: Change
+) -> None:
+    """Paperless-ngx says so with a text. Version 3.0 has written by then."""
+    paperless.answer(
+        BULK_EDIT,
+        b"Error performing bulk edit, check logs for more detail.",
+        method="POST",
+        status=400,
+        headers={"Content-Type": "text/html; charset=utf-8"},
+    )
+
+    with pytest.raises(BackendError) as caught:
+        await _with_backend(paperless, change)
+
+    error = caught.value
+    assert (error.kind, error.may_have_written) == (ErrorKind.SERVER_ERROR, True)

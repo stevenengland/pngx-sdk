@@ -303,3 +303,23 @@ def test_a_change_that_is_seen_after_a_failure_has_no_reason_to_give(
 
     assert (run.exit_code, run.item["outcome"]) == (0, "changed")
     assert "error" not in run.item
+
+
+def test_a_server_that_cannot_carry_out_a_bulk_edit_is_not_a_wrong_value(
+    pngx: Pngx, paperless: StubPaperless
+) -> None:
+    paperless.answer(
+        BULK_EDIT,
+        b"Error performing bulk edit, check logs for more detail.",
+        method="POST",
+        status=400,
+        headers={"Content-Type": "text/html"},
+    )
+
+    run = pngx("edit", "7", *_TAG, *_AT_ONCE)
+
+    assert (run.exit_code, run.item["outcome"]) == (18, "unconfirmed")
+    assert run.item["error"]["message"].startswith(
+        "The server failed to handle the request."
+    )
+    assert run.envelope["applied"] is True
