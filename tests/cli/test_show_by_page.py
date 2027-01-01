@@ -256,7 +256,8 @@ def test_a_file_that_takes_longer_than_a_minute_is_given_up(
     pngx: Pngx, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     defaults = read_pages.__kwdefaults__
-    assert defaults == {"seconds": 60}
+    assert defaults is not None
+    assert defaults["seconds"] == 60
     monkeypatch.setitem(defaults, "seconds", 0)
 
     error = _unreadable(pngx(*_BY_PAGE, "--json"))

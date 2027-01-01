@@ -1,6 +1,7 @@
 """A few kilobytes of a PDF cannot fill the memory with text."""
 
 import zlib
+from itertools import chain
 
 import pytest
 
@@ -71,3 +72,38 @@ def test_the_text_of_a_very_long_document_is_read() -> None:
     found = read_pages(raw)
 
     assert sum(len(page.text) for page in found.pages) == 9_000_000
+
+
+def _with_large_tables(count: int) -> bytes:
+    """A font for each table of 30 MB that says nothing, and no text."""
+    places = range(6, 6 + 2 * count, 2)
+    fonts = b" ".join(b"/F%d %d 0 R" % (place, place) for place in places)
+    table = built.stream(b" " * 30_000_000)
+    return built.pdf_with_objects(
+        built.stream(b""),
+        b"/Font<<%s>>" % fonts,
+        *chain.from_iterable(
+            (built.mapped_font(table=place + 1), table) for place in places
+        ),
+    )
+
+
+@pytest.mark.timeout(60)
+@pytest.mark.parametrize(
+    "raw",
+    [
+        pytest.param(_with_large_tables(8), id="fonts"),
+        pytest.param(
+            # A comment, which the library passes over fastest.
+            built.pdf_with(
+                *(built.stream(b"%%%s\n" % (b" " * 70_000_000)) for _ in range(3))
+            ),
+            id="pages",
+        ),
+    ],
+)
+def test_streams_that_unpack_to_too_much_end_the_read(raw: bytes) -> None:
+    with pytest.raises(PdfError) as refused:
+        read_pages(raw)
+
+    assert str(refused.value) == "It unpacks to more than 200,000,000 bytes."

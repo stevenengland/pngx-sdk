@@ -25,8 +25,9 @@ _CHILD = """
 import sys
 from pngx_sdk._pdf._pdf_error import PdfError
 from pngx_sdk._pdf._read_pages import read_pages
+limits = {name: float(value) for name, value in (a.split("=") for a in sys.argv[1:])}
 try:
-    print(read_pages(sys.stdin.buffer.read(), seconds=float(sys.argv[1])))
+    print(read_pages(sys.stdin.buffer.read(), **limits))
 except PdfError as error:
     print(error)
 """
@@ -36,9 +37,9 @@ def _texts(found: PdfText) -> list[tuple[int, str]]:
     return [(page.number, page.text) for page in found.pages]
 
 
-def _read_in_a_child(raw: bytes, seconds: float) -> tuple[int, str, str]:
+def _read_in_a_child(raw: bytes, limit: str) -> tuple[int, str, str]:
     finished = subprocess.run(
-        [sys.executable, "-c", _CHILD, str(seconds)],
+        [sys.executable, "-c", _CHILD, limit],
         input=raw,
         capture_output=True,
         check=False,
@@ -172,16 +173,23 @@ def test_random_damage_ends_in_pages_or_in_the_one_error() -> None:
 
 @pytest.mark.timeout(60)
 def test_the_limit_ends_the_process_while_the_fonts_are_still_loading() -> None:
-    finished = _read_in_a_child(pdf_with_slow_fonts(), seconds=0.5)
+    finished = _read_in_a_child(pdf_with_slow_fonts(), "seconds=0.5")
 
     assert finished == (0, "Reading it takes longer than 0.5 seconds.", "")
+
+
+@pytest.mark.timeout(60)
+def test_the_memory_is_watched_while_the_fonts_are_still_loading() -> None:
+    finished = _read_in_a_child(pdf_with_slow_fonts(), "blocks=1000000")
+
+    assert finished == (0, "It needs too much memory.", "")
 
 
 @pytest.mark.timeout(60)
 def test_the_library_stays_silent_about_a_flaw_it_can_repair() -> None:
     raw = b"Garten\n%s" % pdf_of("Keller")
 
-    exit_code, shown, stderr = _read_in_a_child(raw, seconds=30)
+    exit_code, shown, stderr = _read_in_a_child(raw, "seconds=30")
 
     assert (exit_code, stderr) == (0, "")
     assert "page_count=1" in shown

@@ -16,12 +16,15 @@ from pngx_sdk._pdf._dropped_forms import DroppedForms
 from pngx_sdk._pdf._pdf_error import PdfError
 from pngx_sdk._pdf._pdf_page import PdfPage
 from pngx_sdk._pdf._pdf_text import PdfText
+from pngx_sdk._pdf._resource_limit import run_within
 from pngx_sdk._pdf._stored_content import is_content_whole
 from pngx_sdk._pdf._text_budget import TextBudget
-from pngx_sdk._pdf._time_limit import run_within
 
 # Control and format characters and the separators of lines and paragraphs.
 _UNSEEN = frozenset(("Cc", "Cf", "Zl", "Zp"))
+# The memory blocks of one read. Real documents took up to 3.5 million, and
+# this many are about 1 GB.
+_MOST_BLOCKS = 10_000_000
 # A file may have other bytes before its header, but no more than this.
 _HEADER_RANGE = 1024
 _HEADER = b"%PDF-"
@@ -32,7 +35,12 @@ logging.getLogger("pypdf").addHandler(logging.NullHandler())
 
 
 def read_pages(
-    raw: bytes, first: int = 1, last: int | None = None, *, seconds: float = 60
+    raw: bytes,
+    first: int = 1,
+    last: int | None = None,
+    *,
+    seconds: float = 60,
+    blocks: int = _MOST_BLOCKS,
 ) -> PdfText:
     """Read the text of a PDF, or of some of its pages.
 
@@ -41,18 +49,21 @@ def read_pages(
         first: The first page to read, from 1.
         last: The last page to read. ``None`` means the last one of the file.
         seconds: How long the whole read may take.
+        blocks: How many memory blocks it may take.
 
     Returns:
         The chosen pages, none when the file does not have all of them.
 
     Raises:
-        PdfError: When the file or a chosen page cannot be read in time. No
-            other exception leaves this function.
+        PdfError: When the file or a chosen page cannot be read within these
+            limits. No other exception leaves this function.
     """
     try:
-        return run_within(seconds, partial(_read, raw, first, last))
+        return run_within(seconds, blocks, partial(_read, raw, first, last))
     except TimeoutError:
         raise PdfError(f"Reading it takes longer than {seconds} seconds.") from None
+    except MemoryError:
+        raise PdfError("It needs too much memory.") from None
 
 
 def _read(raw: bytes, first: int, last: int | None) -> PdfText:

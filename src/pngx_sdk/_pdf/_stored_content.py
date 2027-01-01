@@ -5,13 +5,12 @@ part of the text can be gone. The checksum of the stream shows it.
 """
 
 import zlib
-from collections.abc import Iterator, Sequence
-from itertools import chain
+from collections.abc import Iterator
 
 from pypdf import PageObject
-from pypdf.generic import ArrayObject, PdfObject, StreamObject
+from pypdf.generic import PdfObject, StreamObject
 
-from pngx_sdk._pdf._page_parts import entry, fonts_of, forms_of
+from pngx_sdk._pdf._page_parts import resolved, streams_of
 
 _FLATE = ("/FlateDecode", "/Fl")
 _HEADER_SIZE = 2
@@ -40,37 +39,17 @@ def is_content_whole(page: PageObject) -> bool:
         ``False`` when a stream is cut off or has other bytes than its writer
         put there.
     """
-    return all(map(_is_whole, _compressed(_text_streams(page))))
-
-
-def _text_streams(page: PageObject) -> Iterator[PdfObject | None]:
-    """Return the content of a page and of all that its text comes from."""
-    yield from _resolved(page.get("/Contents"))
-    yield from forms_of(page)
-    yield from chain.from_iterable(map(_font_streams, fonts_of(page)))
-
-
-def _font_streams(font: PdfObject) -> Iterator[PdfObject | None]:
-    yield entry(font, "/ToUnicode")
-    yield entry(entry(font, "/FontDescriptor"), "/FontFile")
+    return all(map(_is_whole, _compressed(streams_of(page))))
 
 
 def _compressed(streams: Iterator[PdfObject | None]) -> Iterator[bytes]:
     for part in streams:
         if not isinstance(part, StreamObject):
             continue
-        filters = map(str, _resolved(part.get("/Filter")))
+        filters = map(str, resolved(part.get("/Filter")))
         if next(filters, None) in _FLATE:
             # The base class returns the stored bytes. The subclass unpacks them.
             yield StreamObject.get_data(part)
-
-
-def _resolved(entry: PdfObject | None) -> Sequence[PdfObject | None]:
-    """Return what an entry holds, which can be one object or an array of them."""
-    found = entry.get_object() if entry else None
-    if isinstance(found, ArrayObject):
-        return [each.get_object() for each in found]
-    return [found]
 
 
 def _is_header(header: bytes) -> bool:
