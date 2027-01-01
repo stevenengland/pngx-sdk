@@ -6,12 +6,13 @@ from pngx_sdk._cli._cli_failure import CliFailure
 _LONGEST = 128
 
 
-def checked_text(given: str, what: str) -> str:
+def checked_text(given: str, what: str, longest: int = _LONGEST) -> str:
     """Return a name, a title or a short text the way it is stored.
 
     Args:
         given: What the user wrote.
         what: What to call it in a message, such as ``--title``.
+        longest: How many characters the server keeps.
 
     Returns:
         The text without spaces around it.
@@ -22,9 +23,9 @@ def checked_text(given: str, what: str) -> str:
     text = given.strip()
     if not text:
         raise CliFailure(CliErrorCode.USAGE, f"{what} is empty.")
-    if len(text) > _LONGEST:
+    if len(text) > longest:
         raise CliFailure(
             CliErrorCode.INVALID_VALUE,
-            f"{what} has {len(text)} characters. Paperless-ngx allows {_LONGEST}.",
+            f"{what} has {len(text)} characters. Paperless-ngx allows {longest}.",
         )
     return text

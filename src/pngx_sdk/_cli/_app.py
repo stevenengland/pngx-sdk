@@ -17,6 +17,7 @@ from pngx_sdk._cli._output._failure import Failure, failure_of
 from pngx_sdk._cli._output._run_report import RunReport
 from pngx_sdk._cli._search._search_command import search_command
 from pngx_sdk._cli._show._show_command import show_command
+from pngx_sdk._cli._upload._upload_command import upload_command
 from pngx_sdk._cli._version import exit_with_version
 
 app = typer.Typer(
@@ -30,6 +31,7 @@ app.command("search")(search_command)
 app.command("show")(show_command)
 app.command("download")(download_command)
 app.command("edit")(edit_command)
+app.command("upload")(upload_command)
 add_master_data_groups(app)
 
 

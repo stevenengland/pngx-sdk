@@ -14,6 +14,7 @@ from socketserver import ThreadingTCPServer
 from typing import Any
 from urllib.parse import parse_qsl, urlsplit
 
+from tests.backend._sent_form import SentForm, read_form
 from tests.backend._stub_route import StubRoute
 
 # The default of half a second is what every shutdown would wait.
@@ -72,6 +73,17 @@ class StubPaperless:
             json.loads(seen.sent)
             for seen in self.requests
             if seen.method in _CHANGES and seen.path == path
+        ]
+
+    def forms_for(self, path: str) -> list[SentForm]:
+        """The form of each upload to ``path``, in order.
+
+        A request without a body only asks for a right.
+        """
+        return [
+            read_form(seen.sent)
+            for seen in self.requests
+            if seen.path == path and seen.sent
         ]
 
     def respond_to(self, method: str, target: str, sent: bytes) -> StubRoute:

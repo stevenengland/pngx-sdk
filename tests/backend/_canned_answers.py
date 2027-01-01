@@ -11,6 +11,8 @@ TAGS = "/api/tags/"
 DOCUMENT = f"{DOCUMENTS}1423/"
 BULK_EDIT = f"{DOCUMENTS}bulk_edit/"
 DOWNLOAD = f"{DOCUMENT}download/"
+UPLOAD = f"{DOCUMENTS}post_document/"
+TASKS = "/api/tasks/"
 
 FULL_TEXT = "Dear tenant, this text must stay on the server."
 
@@ -81,6 +83,24 @@ def description(*actions: str) -> dict[str, Any]:
         {"actions": {action: {} for action in actions}} if actions else {}
     )
     return {"name": "Document", "renders": ["application/json"], **offered}
+
+
+def task(status: str, result: dict[str, Any] | None = None) -> dict[str, Any]:
+    """An upload as the list of tasks shows it."""
+    return {
+        "id": 5,
+        "task_id": "a1b2",
+        "task_type": "consume_file",
+        "status": status,
+        "input_data": {"filename": "bill.pdf", "mime_type": "application/pdf"},
+        "result_data": result,
+        "related_document_ids": [],
+    }
+
+
+def added(document_id: int, **changes: Any) -> dict[str, Any]:
+    """A document as it is read after its upload."""
+    return {**editable(document_id), "duplicate_documents": [], **changes}
 
 
 def file_headers(name: str) -> dict[str, str]:

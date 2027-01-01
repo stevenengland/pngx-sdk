@@ -8,6 +8,7 @@ from dataclasses import dataclass, field
 from pngx_sdk._backend._document_state import DocumentState
 from pngx_sdk._backend._entry_kind import EntryKind
 from pngx_sdk._backend._master_data_entry import MasterDataEntry
+from pngx_sdk._backend._new_document import NewDocument
 from pngx_sdk._cli._changes._field_change import ChangedValue
 from pngx_sdk._cli._master_data._catalogue import Catalogue
 
@@ -33,12 +34,15 @@ class DocumentNames:
         entries = [self.entry(EntryKind.TAGS, each) for each in ids]
         return sorted(entries, key=lambda tag: (tag.name.casefold(), tag.id))
 
-    def properties(self, document: DocumentState) -> dict[str, ChangedValue]:
+    def properties(
+        self, document: DocumentState | NewDocument
+    ) -> dict[str, ChangedValue]:
         """Return what a document has once, as a change shows it."""
+        created = document.created
         sender, kind = document.correspondent, document.document_type
         return {
             "title": document.title,
-            "created": document.created.isoformat(),
+            "created": created.isoformat() if created else None,
             "correspondent": sender and self.entry(EntryKind.CORRESPONDENTS, sender),
             "document_type": kind and self.entry(EntryKind.DOCUMENT_TYPES, kind),
         }

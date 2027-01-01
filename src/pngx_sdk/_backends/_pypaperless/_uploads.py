@@ -1,0 +1,66 @@
+"""The operations that add a file, on top of ``pypaperless``."""
+
+from dataclasses import fields
+from http import HTTPMethod
+from typing import BinaryIO
+
+from pydantic import TypeAdapter
+from pypaperless.const import EndpointPath
+from pypaperless.transport import PaperlessTransport
+
+from pngx_sdk._backend._added_document import AddedDocument
+from pngx_sdk._backend._new_document import NewDocument
+from pngx_sdk._backend._upload_task import UploadTask
+from pngx_sdk._backends._pypaperless._added_document_answer import (
+    AddedDocumentAnswer,
+)
+from pngx_sdk._backends._pypaperless._answer_reader import fetch, read_answer
+from pngx_sdk._backends._pypaperless._change_request import (
+    answer_to_change,
+    read_change,
+)
+from pngx_sdk._backends._pypaperless._page_answer import PageAnswer
+from pngx_sdk._backends._pypaperless._task_answer import TaskAnswer
+from pngx_sdk._backends._pypaperless._upload_form import UploadForm
+
+_ADDED = TypeAdapter(AddedDocumentAnswer)
+_ADDED_KEYS = ",".join(key.name for key in fields(AddedDocumentAnswer))
+_TASKS = TypeAdapter(PageAnswer[TaskAnswer])
+_TASK_ID = TypeAdapter(str)
+
+
+class PypaperlessUploads:
+    """Sends files and reads their tasks through the transport of an open client."""
+
+    def __init__(self, transport: PaperlessTransport) -> None:
+        """Use a connection whose lifetime belongs to the caller."""
+        self._transport = transport
+
+    async def send(self, new: NewDocument, raw: BinaryIO) -> str:
+        """Send a file in small portions and return the id of its task."""
+        form = UploadForm.of(new, raw)
+        response = await answer_to_change(
+            self._transport.request_raw(
+                HTTPMethod.POST,
+                EndpointPath.DOCUMENTS_POST,
+                content=form.portions(),
+                headers=form.headers,
+            )
+        )
+        return read_change(response, _TASK_ID)
+
+    async def task(self, task_id: str) -> UploadTask | None:
+        """Return the task, or ``None`` when the token sees no upload with this id."""
+        query = {"task_id": task_id, "task_type": "consume_file"}
+        response = await fetch(self._transport, EndpointPath.TASKS, query)
+        tasks = read_answer(response, _TASKS).entries
+        return tasks[0].as_task() if tasks else None
+
+    async def added(self, document_id: int) -> AddedDocument:
+        """Return a document that a task has stored."""
+        response = await fetch(
+            self._transport,
+            EndpointPath.DOCUMENTS_SINGLE.format(pk=document_id),
+            {"fields": _ADDED_KEYS},
+        )
+        return read_answer(response, _ADDED).as_added()

@@ -22,7 +22,7 @@ class ChangedItem:
     """
 
     id: int | None
-    labels: Mapping[str, str]
+    labels: Mapping[str, str | None]
     changes: Sequence[FieldChange]
     outcome: Outcome = Outcome.PLANNED
     error: Failure | None = None
@@ -47,7 +47,7 @@ class ChangedItem:
         """
         entry = {
             "ID": "" if self.id is None else str(self.id),
-            "Title": self.labels.get("title", ""),
+            "Title": self.labels.get("title") or "",
             "Outcome": str(self.outcome),
         }
         cells = [change.as_cells() for change in self.changes]

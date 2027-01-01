@@ -5,6 +5,7 @@ from typing import Protocol
 from pngx_sdk._backend._documents_port import DocumentsPort
 from pngx_sdk._backend._master_data_port import MasterDataPort
 from pngx_sdk._backend._server_info import ServerInfo
+from pngx_sdk._backend._uploads_port import UploadsPort
 
 
 class Backend(Protocol):
@@ -22,6 +23,11 @@ class Backend(Protocol):
     @property
     def master_data(self) -> MasterDataPort:
         """The operations on master data."""
+        ...
+
+    @property
+    def uploads(self) -> UploadsPort:
+        """The operations that add a file."""
         ...
 
     async def server_info(self) -> ServerInfo:

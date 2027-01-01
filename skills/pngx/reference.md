@@ -1066,4 +1066,5 @@ never changes the exit code.
 | `unconfirmed_token` | The server answered without confirming the token |
 | `token_stays_valid` | The login was removed, but the token still works on the server |
 | `token_variable_set` | `PNGX_TOKEN` is set and wins over a stored login |
+| `unread_document` | The document was created, but its metadata could not be read. `changes` is the plan. |
 | `unreadable_name` | The token may not read a name. The id stands for it. |

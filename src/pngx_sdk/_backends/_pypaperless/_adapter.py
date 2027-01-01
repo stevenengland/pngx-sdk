@@ -12,6 +12,7 @@ from pngx_sdk._backend._server_info import ServerInfo
 from pngx_sdk._backends._pypaperless._documents import PypaperlessDocuments
 from pngx_sdk._backends._pypaperless._error_translation import translate_error
 from pngx_sdk._backends._pypaperless._master_data import PypaperlessMasterData
+from pngx_sdk._backends._pypaperless._uploads import PypaperlessUploads
 
 
 class PypaperlessBackend:
@@ -22,6 +23,7 @@ class PypaperlessBackend:
         self._client = client
         self.documents = PypaperlessDocuments(client.runtime.transport)
         self.master_data = PypaperlessMasterData(client.runtime.transport)
+        self.uploads = PypaperlessUploads(client.runtime.transport)
 
     async def server_info(self) -> ServerInfo:
         """Return the versions the client read while it was initialized."""
