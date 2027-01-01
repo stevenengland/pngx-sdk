@@ -12,7 +12,7 @@ from tests.backend._canned_answers import (
 )
 from tests.backend._stub_server import StubPaperless
 from tests.cli._finished_run import FinishedRun
-from tests.pdf._built_pdf import pdf_of
+from tests.pdf._built_pdf import UNREADABLE_PAGE, page_with, pdf_of, pdf_with
 
 Pngx = Callable[..., FinishedRun]
 Store = Callable[[bytes], None]
@@ -31,6 +31,11 @@ def store(paperless: StubPaperless, logged_in: None) -> Store:
     paperless.answer(DOCUMENT, full_document(page_count=None))
     put(pdf_of("Garten\nTreppe", "", "Keller"))
     return put
+
+
+def _numbers(run: FinishedRun) -> list[int]:
+    assert run.exit_code == 0
+    return [page["number"] for page in run.item["pages"]]
 
 
 def _only_warning(run: FinishedRun) -> tuple[str, str]:
@@ -117,3 +122,83 @@ def test_a_document_cannot_imitate_a_page_line(pngx: Pngx, store: Store) -> None
     assert len(lines) > 1
     assert all(line.startswith("    ") for line in lines[1:])
     assert "\x1b" not in shown
+
+
+@pytest.mark.parametrize(
+    ("pages", "numbers", "warned"), [("3", [3], False), ("2-3", [2, 3], True)]
+)
+def test_only_the_chosen_pages_are_read_and_checked(
+    pngx: Pngx, store: Store, pages: str, numbers: list[int], warned: bool
+) -> None:
+    store(pdf_with(UNREADABLE_PAGE, page_with(""), page_with("Keller")))
+
+    run = pngx(*_BY_PAGE, "--pages", pages, "--json")
+
+    assert _numbers(run) == numbers
+    assert bool(run.envelope["warnings"]) is warned
+    assert run.item["text_length"] == len("Keller")
+
+
+@pytest.mark.parametrize("pages", ["0", "4", "2-4", "3-2"])
+def test_a_page_the_file_lacks_is_a_wrong_value(pngx: Pngx, pages: str) -> None:
+    run = pngx(*_BY_PAGE, "--pages", pages, "--json")
+
+    error = run.envelope["error"]
+    assert (run.exit_code, error["code"], error["retry"]) == (4, "invalid_value", False)
+    assert "1 to 3" in error["message"]
+    assert "pages" not in run.item
+
+
+@pytest.mark.parametrize(
+    ("limit", "texts", "extent"),
+    [
+        ("3", ["Gar"], "shortened to the first 3 of 12 characters, up to page 1"),
+        ("6", ["Garten"], "shortened to the first 6 of 12 characters, up to page 1"),
+        (
+            "7",
+            ["Garten", "", "K"],
+            "shortened to the first 7 of 12 characters, up to page 3",
+        ),
+        ("12", ["Garten", "", "Keller", ""], "12 characters"),
+    ],
+)
+def test_a_limit_counts_over_the_pages_and_leaves_out_the_rest(
+    pngx: Pngx, store: Store, limit: str, texts: list[str], extent: str
+) -> None:
+    store(pdf_of("Garten", "", "Keller", ""))
+
+    run = pngx(*_BY_PAGE, "--max-chars", limit, "--json")
+    shown = pngx(*_BY_PAGE, "--max-chars", limit).stdout
+
+    assert [page["text"] for page in run.item["pages"]] == texts
+    assert run.item["text_length"] == 12
+    assert run.item["text_shortened"] is (len(texts) < 4)
+    assert "Pages without text: 2, 4." in _only_warning(run)[1]
+    assert f"\n\nText by page from the PDF, {extent}:\nPage 1:\n" in shown
+
+
+@pytest.mark.parametrize(
+    ("flags", "named"),
+    [
+        (("--by-page",), "--by-page needs --text"),
+        (("--text", "--pages", "3"), "--pages needs --by-page"),
+        (("--pages", "3"), "--pages needs --by-page"),
+        (
+            ("--text", "--by-page", "--sparse-text-limit", "0"),
+            "--sparse-text-limit does not go with --by-page",
+        ),
+        (("--text", "--by-page", "--pages", "3-"), "3-5"),
+        (("--text", "--by-page", "--pages", "1,3"), "3-5"),
+        (("--text", "--by-page", "--pages", "last"), "3-5"),
+        (("--text", "--by-page", "--pages", ""), "3-5"),
+    ],
+)
+def test_flags_without_a_meaning_are_a_usage_error(
+    pngx: Pngx, paperless: StubPaperless, flags: tuple[str, ...], named: str
+) -> None:
+    run = pngx("show", "1423", *flags, "--json")
+
+    assert run.exit_code == 2
+    assert run.envelope["error"]["code"] == "usage"
+    assert named in run.envelope["error"]["message"]
+    assert paperless.requests == []

@@ -6,6 +6,7 @@ from typing import Annotated
 import typer
 
 from pngx_sdk._cli._options import DocumentIdArgument, SharedOptions
+from pngx_sdk._cli._show._page_range import PageRange
 
 
 @dataclass(frozen=True, slots=True)
@@ -39,3 +40,12 @@ class ShowOptions(SharedOptions):
             "--by-page", help="Read the text page by page from the PDF. Needs --text."
         ),
     ] = False
+    pages: Annotated[
+        list[PageRange] | None,
+        typer.Option(
+            "--pages",
+            parser=PageRange.parse,
+            metavar="N|N-M",
+            help="Read only this page or these pages. Needs --by-page.",
+        ),
+    ] = None

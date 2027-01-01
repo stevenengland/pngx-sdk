@@ -29,12 +29,14 @@ def show_document(ctx: typer.Context, options: ShowOptions) -> None:
     settings = load_settings(flags, os.environ, report.warn)
     shown, pdf = asyncio.run(fetch_document(settings.connection(), options, report))
     document = shown.document
+    max_chars = single_value(options.max_chars)
     excerpt: PagesExcerpt | TextExcerpt | None = None
     if pdf:
-        excerpt = PagesExcerpt(read_by_page(document.id, pdf, report.warn))
+        pages = read_by_page(document.id, pdf, single_value(options.pages), report.warn)
+        excerpt = PagesExcerpt(pages, max_chars)
     elif options.with_text:
         warn_about_sparse_text(document, settings.sparse_text_limit(), report.warn)
-        excerpt = TextExcerpt(document.text or "", single_value(options.max_chars))
+        excerpt = TextExcerpt(document.text or "", max_chars)
     if excerpt:
         entry = {**shown.as_item(), **excerpt.as_item()}
         text = "\n\n".join((shown.as_text(), excerpt.as_text()))
