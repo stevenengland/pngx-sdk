@@ -30,7 +30,8 @@ classifiers = [
 ]
 requires-python = ">=3.12"
 dependencies = [
-    "cryptography>=51.0.1,<52",
+    # 48 is the last major with wheels for Intel Macs and 32-bit Windows.
+    "cryptography>=48.0.1,<52",
     "keyring>=25.7.0,<26",
     "pypaperless>=6.0.5,<7",
     "pypdf[crypto]>=7.4.2,<8",

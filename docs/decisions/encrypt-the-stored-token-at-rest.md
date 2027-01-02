@@ -100,4 +100,6 @@ warning, one message for every failed decryption, and the migration at the next 
 - A run that uses the login waits up to 30 seconds for a locked keyring.
 - Whoever can write the file can replace it with a login of their own. The encryption
   does not prevent that, and the access rights of the directory do.
-- `keyring` and `cryptography` are direct dependencies.
+- `keyring` and `cryptography` are direct dependencies. The lower bound of
+  `cryptography` is 48.0.1, because later versions have no wheels for Intel Macs and
+  32-bit Windows.
