@@ -44,10 +44,14 @@ token gives `unexpected_response`.
 The text names the file:
 
 ```text
-Logged in to https://paperless.example.com. The token is stored in /home/user/.config/pngx/credentials.json.
+Logged in to https://paperless.example.com. The encrypted token is stored in /home/user/.config/pngx/credentials.json.
 ```
 
-With `--json` the item has `url` and `login_file`:
+The token is encrypted when there is a master password or a keyring. Otherwise it is
+stored unencrypted, with the warning `unencrypted_login`. The
+[conventions](conventions.md#the-stored-login) say where the key comes from.
+
+With `--json` the item has `url`, `login_file` and `login_encrypted`:
 
 ```json
 {
@@ -57,7 +61,8 @@ With `--json` the item has `url` and `login_file`:
   "items": [
     {
       "url": "https://paperless.example.com",
-      "login_file": "/home/user/.config/pngx/credentials.json"
+      "login_file": "/home/user/.config/pngx/credentials.json",
+      "login_encrypted": true
     }
   ],
   "warnings": []
@@ -78,7 +83,8 @@ pngx auth logout
 ```
 
 With nothing stored it succeeds and says so. It does not read the file, so it
-also removes a damaged one. With `--json` the item has `login_file` and
+also removes a damaged one and one that cannot be unlocked. A key in the keyring
+stays there, because another settings directory may use it. With `--json` the item has `login_file` and
 `removed`:
 
 ```json
@@ -144,6 +150,7 @@ The same run with `--json`:
       "url_source": "environment",
       "token_source": "environment",
       "login_file": "/home/user/.config/pngx/credentials.json",
+      "login_encrypted": null,
       "token_accepted": true
     }
   ],
@@ -159,10 +166,13 @@ The item has these keys:
 | `url_source` | `flag`, `environment`, `config_file`, `stored_login` or `null` |
 | `token_source` | `environment`, `stored_login` or `null` |
 | `login_file` | Where a stored login belongs. The file need not exist. |
+| `login_encrypted` | `true` or `false` for the token in that file. `null` when there is no such file or it is damaged. |
 | `token_accepted` | `true`, `false` after a rejection, `null` when nobody knows |
 
 `stored_login` says that the value comes from the file of the stored login. The
-source is also named when that file is refused.
+source is also named when that file is refused. `login_encrypted` is known even when
+the file cannot be unlocked. The table then has the line `Login encrypted` with `yes`
+or `no`.
 
 ### `search`
 

@@ -21,6 +21,9 @@ _FACTORY = "pngx_sdk._backends._factory"
 _CONTRACT = "pngx_sdk._backend"
 _PDF_LIBRARY = "pypdf"
 _PDF_READER = "pngx_sdk._pdf"
+_ENCRYPTION_LIBRARIES = {"cryptography", "keyring"}
+_ENCRYPTION = "pngx_sdk._encryption"
+_TEST_KEYRINGS = "tests._keyring_backends"
 _IMPORT_CALLS = {"import_module", "__import__"}
 
 
@@ -110,6 +113,29 @@ def test_the_pdf_package_depends_on_nothing_else_of_the_package() -> None:
         for names in imports.values()
         for name in names
         if _within(name, "pngx_sdk") and not _within(name, _PDF_READER)
+    }
+
+    assert imports
+    assert reached == set()
+
+
+@pytest.mark.parametrize("library", sorted(_ENCRYPTION_LIBRARIES))
+def test_only_the_encryption_package_imports_its_libraries(library: str) -> None:
+    importers = _importers_of(library, _imports_by_module("src", "tests"))
+
+    outside = {name for name in importers if not _within(name, _ENCRYPTION)}
+    assert importers - outside, "the sweep no longer finds the encryption package"
+    assert outside <= {_TEST_KEYRINGS}
+
+
+def test_the_encryption_package_depends_on_nothing_else_of_the_package() -> None:
+    imports = _imports_by_module("src/pngx_sdk/_encryption")
+
+    reached = {
+        name
+        for names in imports.values()
+        for name in names
+        if _within(name, "pngx_sdk") and not _within(name, _ENCRYPTION)
     }
 
     assert imports

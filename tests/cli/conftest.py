@@ -12,6 +12,7 @@ from importlib import metadata
 
 import pytest
 
+from tests._keyring_backends import WorkingKeyring
 from tests.backend._stub_server import StubPaperless
 from tests.cli._finished_run import FinishedRun
 
@@ -101,3 +102,16 @@ def log_in(
         return pngx("auth", "login", "--token-stdin", "--url", url)
 
     return run
+
+
+@pytest.fixture
+def use_keyring(monkeypatch: pytest.MonkeyPatch) -> Callable[[str], None]:
+    """Choose a backend out of ``_keyring_backends``. Its entries are empty."""
+    WorkingKeyring.entries.clear()
+    WorkingKeyring.requests.clear()
+
+    def use(name: str) -> None:
+        backend = f"{WorkingKeyring.__module__}.{name}"
+        monkeypatch.setenv("PYTHON_KEYRING_BACKEND", backend)
+
+    return use

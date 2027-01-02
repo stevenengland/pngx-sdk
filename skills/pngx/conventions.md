@@ -69,14 +69,40 @@ directory gets mode 0700 and the file mode 0600. This also applies to a
 directory that `PNGX_CONFIG_DIR` names. A new login replaces the file in one
 step.
 
-The file is not encrypted. Whoever can read it has the token. On Windows `pngx`
-sets no permissions. There the access rights of the user's profile directory
-apply.
+On Windows `pngx` sets no permissions. There the access rights of the user's
+profile directory apply.
+
+`auth login` encrypts the token when it has a key. It takes the first source that
+has one:
+
+1. `PNGX_MASTER_PASSWORD`, used exactly as it is set. An empty variable counts as
+   unset. It has no flag and no place in `config.toml`.
+2. The keyring of the system: the macOS Keychain, the Windows Credential Manager, or
+   the Secret Service or KWallet on Linux. The first login makes a random key there,
+   under the name `pngx`.
+
+Without a key the token is stored unencrypted, and `auth login` gives the warning
+`unencrypted_login`. Whoever can read such a file has the token. A keyring that is
+missing, locked or broken counts as no source. `pngx` waits 30 seconds for an answer
+of the keyring.
+
+The file says which source has its key. A login that was stored with the master
+password needs that variable in every run that uses it. Without the right key the run
+ends with `not_configured` before any request. The ways out are to provide the key or
+to log in again. The server address in the file is readable, but a changed one is
+refused as well.
+
+An unencrypted file from an earlier version keeps working. The next `auth login`
+encrypts it. The encryption protects the token in backups and on a lost disk. It does
+not protect it from a program that runs under the account of the user.
+
+`auth logout` deletes the file and leaves the key in the keyring. The key opens nothing
+without the file, and another settings directory may use the same key.
 
 A run needs the file only when the variables, flags and `config.toml` do not
 give it everything. It then refuses a file that other users can read, and names
 the command that repairs it. It refuses a damaged file and asks for a new
-login.
+login. With the address and the token in variables, a run never asks the keyring.
 
 ## JSON format
 
@@ -112,6 +138,7 @@ id. A failed item there has an `error` and no `outcome`.
       "url_source": "environment",
       "token_source": "environment",
       "login_file": "/home/user/.config/pngx/credentials.json",
+      "login_encrypted": null,
       "token_accepted": false
     }
   ],
@@ -199,6 +226,7 @@ never changes the exit code.
 |---|---|
 | `unknown_setting` | `config.toml` has a key that `pngx` does not know |
 | `unencrypted_token` | The token goes over `http://` to another machine |
+| `unencrypted_login` | The token was stored without encryption, because there is no key |
 | `unconfirmed_token` | The server answered without confirming the token |
 | `token_stays_valid` | The login was removed, but the token still works on the server |
 | `token_variable_set` | `PNGX_TOKEN` is set and wins over a stored login |

@@ -1,5 +1,6 @@
 """The item ``auth status`` shows."""
 
+from collections.abc import Sequence
 from dataclasses import asdict, dataclass
 from typing import Self
 
@@ -19,6 +20,8 @@ class AuthStatus:
         url_source: Where the address comes from.
         token_source: Where the token comes from.
         login_file: Where a stored login is kept, whether or not it exists.
+        login_encrypted: Whether the token in that file is encrypted. ``None``
+            when there is no such file or it is damaged.
         token_accepted: What the server said about the token.
     """
 
@@ -26,6 +29,7 @@ class AuthStatus:
     url_source: SettingSource | None
     token_source: SettingSource | None
     login_file: str
+    login_encrypted: bool | None
     token_accepted: bool | None = None
 
     @classmethod
@@ -36,6 +40,7 @@ class AuthStatus:
             url_source=logins.url_source,
             token_source=logins.token_source,
             login_file=str(logins.stored.path),
+            login_encrypted=logins.stored.is_encrypted(),
         )
 
     def as_item(self) -> dict[str, object]:
@@ -51,5 +56,11 @@ class AuthStatus:
                 ("Address", self.url or "none", self.url_source or ""),
                 ("Token", verdict[self.token_accepted], self.token_source or ""),
                 ("Login file", self.login_file, ""),
+                *self._encryption_row(),
             ),
         )
+
+    def _encryption_row(self) -> Sequence[tuple[str, str, str]]:
+        if self.login_encrypted is None:
+            return ()
+        return (("Login encrypted", "yes" if self.login_encrypted else "no", ""),)

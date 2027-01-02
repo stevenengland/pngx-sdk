@@ -40,6 +40,7 @@ internal. It may change without notice. No Python API is promised yet.
 | `_cli/_changes/_common_reason.py` | The one reason behind a run in which nothing succeeded. `edit` and `download` use it. |
 | `_cli/_auth/` | The `auth` group: the `login`, `status` and `logout` commands, what `login` asks, and the one request to the server. |
 | `_cli/_settings/` | Flags, environment and `config.toml`, the settings directory, the stored login, and the binding of a token to its server. |
+| `_cli/_settings/_login_entries.py` | The format of `credentials.json`, with and without encryption. |
 | `_cli/_output/` | The run report, the table, the error object, the warning codes, the exit code table and the removal of control characters. |
 | `_cli/_output/_field_cell.py` | The value of a custom field as a table shows it. |
 | `_cli/_cli_failure.py` | `CliFailure`, the error for a failure that no server answered. |
@@ -81,6 +82,11 @@ internal. It may change without notice. No Python API is promised yet.
 | `_pdf/_text_budget.py` | `TextBudget`, which ends a read that unpacks more, or collects more text, than any real document holds. |
 | `_pdf/_stored_content.py` | `is_content_whole`, which compares the compressed streams behind the text of a page with their checksums: the content, the form objects and the tables of the fonts. |
 | `_pdf/_resource_limit.py` | `run_within`, the limit of time and memory around the whole read. |
+| `_encryption/_secret_box.py` | `SecretBox`, which encrypts a secret together with the readable entries of its file, and decrypts it. It chooses the source of the key. |
+| `_encryption/_password_key.py` | From the master password to a key, with Argon2id. |
+| `_encryption/_keyring_key.py` | `KeyringKey`, which takes every failure of the keyring, and a wait that is too long, for a missing key. |
+| `_encryption/_system_keyring.py` | The random key in the keyring of the system. Loaded only when a run needs it. |
+| `_encryption/_key_source.py`, `_unlock_error.py` | The sources of a key, and `UnlockError`, the one error that leaves the package. |
 
 ## Direction of dependencies
 
@@ -88,7 +94,8 @@ internal. It may change without notice. No Python API is promised yet.
 _cli ──> _backends/_factory ──> _backends/_pypaperless ──> pypaperless, httpx
   │  │                                    │
   │  └───────────> _backend <─────────────┘
-  └──> _pdf ──> pypdf
+  ├──> _pdf ──> pypdf
+  └──> _encryption ──> cryptography, keyring
 ```
 
 - `_cli` uses the types and the protocol of `_backend`. It gets an open
@@ -100,6 +107,9 @@ _cli ──> _backends/_factory ──> _backends/_pypaperless ──> pypaperle
   `_cli` calls it with the bytes of a file. It is no operation of the backend, because
   reading a PDF is no request to the server. A replacement for `pypaperless` does not
   have to rebuild it.
+- `_encryption` is the only code that imports `cryptography` and `keyring`. It imports
+  nothing else of `pngx_sdk`. `_cli/_settings` calls it with the token and the entries of
+  the file.
 
 The tests in `tests/architecture/` hold these rules.
 
@@ -164,7 +174,8 @@ A command follows these steps:
 `Settings.connection()` calls `Settings.check()`, takes the login from
 `LoginLookup` and builds the connection with `Settings.connection_with()`.
 `LoginLookup` binds the token to its server. It reads the stored login only
-when the environment leaves a gap.
+when the environment leaves a gap. A run without that gap therefore never asks the
+keyring.
 
 `auth login` brings a login of its own, which is not stored yet. It is the only
 caller of `Settings.connection_with()` from outside `Settings`. It calls

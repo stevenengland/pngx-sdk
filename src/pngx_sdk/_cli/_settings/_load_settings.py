@@ -13,6 +13,7 @@ from pngx_sdk._cli._settings._login_lookup import LoginLookup
 from pngx_sdk._cli._settings._setting_lookup import SettingLookup, flag_of
 from pngx_sdk._cli._settings._settings import Settings
 from pngx_sdk._cli._single_value import refuse_repeated_options, single_value
+from pngx_sdk._encryption._secret_box import SecretBox
 
 
 def load_settings(
@@ -41,7 +42,9 @@ def load_settings(
     system = platform.system()
     directory = config_directory(environ, system, pathlib.Path.home())
     stored = CredentialsFile(
-        directory / "credentials.json", has_modes=system != "Windows"
+        directory / "credentials.json",
+        has_modes=system != "Windows",
+        box=SecretBox(environ.get("PNGX_MASTER_PASSWORD") or None),
     )
     try:
         entries, refusal = read_config_file(directory / "config.toml", warn), None

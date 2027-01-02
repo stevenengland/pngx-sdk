@@ -11,31 +11,51 @@ from dataclasses import dataclass
 from pngx_sdk._cli._cli_error_code import CliErrorCode
 from pngx_sdk._cli._cli_failure import CliFailure
 from pngx_sdk._cli._settings._login import Login
-from pngx_sdk._cli._settings._parse import parse_token
-from pngx_sdk._cli._settings._server_address import ServerAddress
+from pngx_sdk._cli._settings._login_entries import (
+    are_encrypted,
+    entries_of,
+    login_in,
+    parse_entries,
+)
+from pngx_sdk._encryption._secret_box import SecretBox
+from pngx_sdk._encryption._unlock_error import UnlockError
 
 _ONLY_THE_OWNER = 0o700
-_VERSION = 1
 
 
 @dataclass(frozen=True, slots=True)
 class CredentialsFile:
     """The one stored login.
 
-    Its access rights are its only protection. It is not encrypted.
+    The token in it is encrypted when there is a key for it. Without one, the
+    access rights of the file are its only protection.
 
     Attributes:
         path: Where the file belongs, whether or not it exists.
         has_modes: Whether the system knows POSIX file modes. Windows does
             not. There the rights of the user's profile directory apply.
+        box: Encrypts and decrypts the token.
     """
 
     path: pathlib.Path
     has_modes: bool
+    box: SecretBox
 
     def exists(self) -> bool:
         """Whether something is stored, usable or not."""
         return os.path.lexists(self.path)
+
+    def is_encrypted(self) -> bool | None:
+        """Look at the file without unlocking it. This never fails.
+
+        Returns:
+            Whether the stored token is encrypted. ``None`` when nothing is
+            stored or the file is damaged.
+        """
+        try:
+            return are_encrypted(parse_entries(self.path.read_text(encoding="utf-8")))
+        except (OSError, ValueError):
+            return None
 
     def load(self) -> Login | None:
         """Read the stored login.
@@ -44,12 +64,19 @@ class CredentialsFile:
             The login, or ``None`` when nothing is stored.
 
         Raises:
-            CliFailure: When other users can read the file or it is damaged.
+            CliFailure: When other users can read the file, or it is damaged or
+                cannot be unlocked.
         """
         try:
-            return _login_in(self._read_private())
+            return login_in(parse_entries(self._read_private()), self.box)
         except FileNotFoundError:
             return None
+        except UnlockError as locked:
+            raise CliFailure(
+                CliErrorCode.NOT_CONFIGURED,
+                f"{self.path} is encrypted and cannot be unlocked. {locked} "
+                "You can also log in again with `pngx auth login`.",
+            ) from None
         except (OSError, ValueError, KeyError):
             # The original message can quote the file, and with it the token.
             raise CliFailure(
@@ -57,23 +84,27 @@ class CredentialsFile:
                 f"{self.path} holds no usable login. Log in again with `pngx auth login`.",
             ) from None
 
-    def save(self, login: Login) -> None:
+    def save(self, login: Login) -> bool:
         """Replace the stored login in one step.
 
         Args:
             login: What to store.
 
+        Returns:
+            Whether the stored token is encrypted.
+
         Raises:
             CliFailure: When the file cannot be written. An earlier login is
                 then still there.
         """
-        entries = {"version": _VERSION, "url": login.address.url, "token": login.token}
+        entries = entries_of(login, self.box)
         try:
             self._replace_with(json.dumps(entries, indent=2))
         except OSError:
             raise CliFailure(
                 CliErrorCode.LOCAL_FILE, f"{self.path} cannot be written."
             ) from None
+        return are_encrypted(entries)
 
     def delete(self) -> bool:
         """Remove the stored login, usable or not.
@@ -117,14 +148,3 @@ class CredentialsFile:
             temporary.write(text)
             temporary.close()
             os.replace(temporary.name, self.path)
-
-
-def _login_in(text: str) -> Login:
-    entries = json.loads(text)
-    if not isinstance(entries, dict) or entries.get("version") != _VERSION:
-        raise ValueError("no login of a known version")
-    url, token = entries["url"], entries["token"]
-    # A conversion would make a token of "null" and send it.
-    if not isinstance(url, str) or not isinstance(token, str):
-        raise ValueError("a login of another type than text")
-    return Login(ServerAddress.parse(url), parse_token(token))

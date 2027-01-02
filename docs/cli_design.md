@@ -215,10 +215,16 @@ followed. A token that goes over `http://` to another machine draws a warning.
 `auth login` reads the token by hidden input or from standard input. It stores
 a token only when the server confirms it. No other command asks a question.
 
-File permissions protect the stored token. It is not encrypted. The directory
-has mode 0700 and the file mode 0600. A file that others can read is refused.
-On Windows `pngx` sets and checks no permissions, and the access rights of the
-user's profile directory apply.
+The stored token is encrypted when there is a key for it. The key comes from
+`PNGX_MASTER_PASSWORD`, otherwise from a random key in the keyring of the system. The
+first login makes that random key. Without either, the token is stored unencrypted and
+`auth login` warns, so that automation goes on working. A login that cannot be
+unlocked ends the run with `not_configured`. The
+[decision record](decisions/encrypt-the-stored-token-at-rest.md) gives the reasons.
+
+File permissions protect the file as well. The directory has mode 0700 and the
+file mode 0600. A file that others can read is refused. On Windows `pngx` sets and
+checks no permissions, and the access rights of the user's profile directory apply.
 
 ## Later
 
