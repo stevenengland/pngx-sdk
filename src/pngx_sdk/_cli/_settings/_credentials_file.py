@@ -8,6 +8,7 @@ from pngx_sdk._cli._cli_failure import CliFailure
 from pngx_sdk._cli._settings._login_replacement import LoginReplacement
 from pngx_sdk._cli._settings._private_file import PrivateFile
 from pngx_sdk._cli._settings._stored_login import StoredLogin
+from pngx_sdk._cli._settings._stored_state import StoredState
 from pngx_sdk._encryption._secret_box import SecretBox
 
 
@@ -46,16 +47,20 @@ class CredentialsFile:
             Whether there was one.
 
         Raises:
-            CliFailure: When the file cannot be deleted.
+            CliFailure: When the file cannot be locked or deleted.
         """
-        removed = self.look().entries
-        try:
-            self.path.unlink()
-        except FileNotFoundError:
+        # A directory without a login may be one that allows no lock.
+        if self.look().state is StoredState.ABSENT:
             return False
-        except OSError:
-            raise CliFailure(
-                CliErrorCode.LOCAL_FILE, f"{self.path} cannot be deleted."
-            ) from None
-        self.box.retire_key(removed)
+        with self.private_file.changing():
+            removed = self.look()
+            try:
+                self.path.unlink()
+            except FileNotFoundError:
+                return False
+            except OSError:
+                raise CliFailure(
+                    CliErrorCode.LOCAL_FILE, f"{self.path} cannot be deleted."
+                ) from None
+        self.box.retire_key(removed.entries)
         return True

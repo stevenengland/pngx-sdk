@@ -15,6 +15,8 @@ from mockito import when
 from tests.backend._stub_server import StubPaperless
 from tests.cli._finished_run import FinishedRun
 
+_OWN_FILES = ["credentials.json", "credentials.lock"]
+
 Pngx = Callable[..., FinishedRun]
 
 _needs_modes = pytest.mark.skipif(
@@ -42,6 +44,7 @@ def test_only_the_owner_can_open_the_directory_and_the_file(
 
     assert _mode(credentials_file.parent) == 0o700
     assert _mode(credentials_file) == 0o600
+    assert _mode(credentials_file.with_suffix(".lock")) == 0o600
 
 
 def test_a_new_login_moves_a_new_file_into_place(
@@ -65,7 +68,7 @@ def test_a_new_login_moves_a_new_file_into_place(
         "url": paperless.url,
         "token": "second-credential",
     }
-    assert os.listdir(credentials_file.parent) == ["credentials.json"]
+    assert sorted(os.listdir(credentials_file.parent)) == _OWN_FILES
 
 
 def test_a_file_that_cannot_be_written_leaves_the_earlier_login(
@@ -82,7 +85,7 @@ def test_a_file_that_cannot_be_written_leaves_the_earlier_login(
     assert str(credentials_file) in run.stderr
     assert "sesame" not in run.stdout + run.stderr
     assert credentials_file.read_bytes() == earlier
-    assert os.listdir(credentials_file.parent) == ["credentials.json"]
+    assert sorted(os.listdir(credentials_file.parent)) == _OWN_FILES
 
 
 @_needs_modes

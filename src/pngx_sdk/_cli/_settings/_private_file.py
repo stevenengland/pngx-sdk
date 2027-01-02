@@ -4,8 +4,10 @@ import os
 import pathlib
 import stat
 import tempfile
+from contextlib import AbstractContextManager
 from dataclasses import dataclass
 
+from pngx_sdk._cli._settings._login_lock import only_one_run
 from pngx_sdk._cli._settings._private_text import PrivateText
 
 _ONLY_THE_OWNER = 0o700
@@ -46,19 +48,35 @@ class PrivateFile:
         is_shared = self.has_modes and bool(mode & (stat.S_IRWXG | stat.S_IRWXO))
         return PrivateText(raw.decode("utf-8"), is_shared)
 
+    def make_directory(self) -> None:
+        """Make the place of the file, which belongs to the owner alone as well.
+
+        Raises:
+            OSError: When that fails.
+        """
+        directory = self.path.parent
+        directory.mkdir(mode=_ONLY_THE_OWNER, parents=True, exist_ok=True)
+        if self.has_modes:
+            directory.chmod(_ONLY_THE_OWNER)
+
+    def changing(self) -> AbstractContextManager[None]:
+        """Keep other runs from changing the file. Reading needs no lock.
+
+        The directory has to exist. Everything that decides about a change has
+        to be read inside the block. The block must not wait for a person, the
+        network or the keyring.
+        """
+        return only_one_run(self.path.with_suffix(".lock"))
+
     def replace_with(self, text: str) -> None:
         """Put a new file in the place of the earlier one in one step.
 
         Raises:
             OSError: When that fails. The earlier file is then still there.
         """
-        directory = self.path.parent
-        directory.mkdir(mode=_ONLY_THE_OWNER, parents=True, exist_ok=True)
-        if self.has_modes:
-            directory.chmod(_ONLY_THE_OWNER)
         # A temporary file has mode 0600 from the start.
         with tempfile.NamedTemporaryFile(
-            "w", encoding="utf-8", dir=directory, delete_on_close=False
+            "w", encoding="utf-8", dir=self.path.parent, delete_on_close=False
         ) as temporary:
             temporary.write(text)
             temporary.close()

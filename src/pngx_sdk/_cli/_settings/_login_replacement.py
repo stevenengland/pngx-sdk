@@ -68,23 +68,33 @@ class LoginReplacement:
 
         Raises:
             CliFailure: When a login in the clear may not replace the stored
-                one, or when the file cannot be written. An earlier login is
-                then still there.
+                one, or when the file cannot be locked or written. An earlier
+                login is then still there.
         """
         text = json.dumps(entries_of(login, self.box, self._key), indent=2)
-        replaced = self._look_at_the_replaced()
-        # Set first. A stop in the middle then leaves a key without a login, and
-        # never a login without its key.
-        self._may_be_stored = True
         try:
-            self.private_file.replace_with(text)
+            replaced = self._replace_with(text)
         except OSError:
-            self._may_be_stored = False
             raise CliFailure(
                 CliErrorCode.LOCAL_FILE, f"{self.private_file.path} cannot be written."
             ) from None
+        # The keyring can take long, so the lock is free again by now.
         self.box.retire_key(replaced.entries)
         return self._key.source if self._key else None
+
+    def _replace_with(self, text: str) -> StoredLogin:
+        self.private_file.make_directory()
+        with self.private_file.changing():
+            replaced = self._look_at_the_replaced()
+            # Set first. A stop in the middle then leaves a key without a login,
+            # and never a login without its key.
+            self._may_be_stored = True
+            try:
+                self.private_file.replace_with(text)
+            except OSError:
+                self._may_be_stored = False
+                raise
+        return replaced
 
     def _look_at_the_replaced(self) -> StoredLogin:
         replaced = StoredLogin.read_from(self.private_file)
