@@ -23,7 +23,7 @@ _PDF_LIBRARY = "pypdf"
 _PDF_READER = "pngx_sdk._pdf"
 _ENCRYPTION_LIBRARIES = {"cryptography", "keyring"}
 _ENCRYPTION = "pngx_sdk._encryption"
-_TEST_KEYRINGS = "tests._keyring_backends"
+_ENCRYPTION_FAKES = {"tests._keyring_backends", "tests._failing_argon2"}
 _IMPORT_CALLS = {"import_module", "__import__"}
 
 
@@ -125,7 +125,7 @@ def test_only_the_encryption_package_imports_its_libraries(library: str) -> None
 
     outside = {name for name in importers if not _within(name, _ENCRYPTION)}
     assert importers - outside, "the sweep no longer finds the encryption package"
-    assert outside <= {_TEST_KEYRINGS}
+    assert outside <= _ENCRYPTION_FAKES
 
 
 def test_the_encryption_package_depends_on_nothing_else_of_the_package() -> None:

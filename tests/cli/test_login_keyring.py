@@ -220,16 +220,20 @@ def test_the_log_of_the_library_stays_out_of_the_output(
 ) -> None:
     """Python prints what no handler takes. The test process has handlers."""
     use_keyring("ChattyKeyring")
-    repository = str(pathlib.Path(__file__).parents[2])
+    import_paths = (
+        str(pathlib.Path(__file__).parents[2]),
+        os.environ.get("PYTHONPATH", ""),
+    )
     login = ("auth", "login", "--token-stdin", "--url", paperless.url)
 
     run = subprocess.run(
         [sys.executable, "-m", "pngx_sdk", *login],
         input=_TOKEN,
-        env={**os.environ, "PYTHONPATH": repository},
+        env={**os.environ, "PYTHONPATH": os.pathsep.join(import_paths)},
         capture_output=True,
         text=True,
         encoding="utf-8",
+        errors="replace",
         check=True,
     )
 

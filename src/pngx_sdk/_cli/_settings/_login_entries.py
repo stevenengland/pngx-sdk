@@ -32,7 +32,10 @@ def parse_entries(text: str) -> Mapping[str, object]:
     Raises:
         ValueError: When the text is anything else.
     """
-    entries = json.loads(text)
+    try:
+        entries = json.loads(text)
+    except RecursionError:
+        raise ValueError("no login, but deeply nested entries") from None
     if not isinstance(entries, dict):
         raise ValueError("no login")
     if entries.get(_VERSION) not in (_PLAIN, _ENCRYPTED):

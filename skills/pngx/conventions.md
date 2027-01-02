@@ -87,6 +87,9 @@ Without a key the token is stored unencrypted, and `auth login` gives the warnin
 missing, locked or broken counts as no source. `pngx` waits 30 seconds for an answer
 of the keyring.
 
+A master password takes 64 MiB of memory. A machine that cannot use the password gives
+`not_configured`, and the token is not stored.
+
 The file says which source has its key. A login that was stored with the master
 password needs that variable in every run that uses it. Without the right key the run
 ends with `not_configured` before any request. The ways out are to provide the key or
@@ -103,7 +106,7 @@ without the file, and another settings directory may use the same key.
 A run needs the file only when the variables, flags and `config.toml` do not
 give it everything. It then refuses a file that other users can read, and names
 the command that repairs it. It refuses a damaged file and asks for a new
-login. With the address and the token in variables, a run never asks the keyring.
+login. A file over 64 KiB and one that is no regular file count as damaged. With the address and the token in variables, a run never asks the keyring.
 
 ## JSON format
 

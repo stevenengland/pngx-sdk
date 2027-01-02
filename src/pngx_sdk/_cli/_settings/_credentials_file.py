@@ -4,8 +4,7 @@ import json
 import os
 import pathlib
 import shlex
-import stat
-import tempfile
+from collections.abc import Mapping
 from dataclasses import dataclass
 
 from pngx_sdk._cli._cli_error_code import CliErrorCode
@@ -17,10 +16,9 @@ from pngx_sdk._cli._settings._login_entries import (
     login_in,
     parse_entries,
 )
+from pngx_sdk._cli._settings._private_file import PrivateFile
 from pngx_sdk._encryption._secret_box import SecretBox
-from pngx_sdk._encryption._unlock_error import UnlockError
-
-_ONLY_THE_OWNER = 0o700
+from pngx_sdk._encryption._secret_box_error import SecretBoxError
 
 
 @dataclass(frozen=True, slots=True)
@@ -31,15 +29,17 @@ class CredentialsFile:
     access rights of the file are its only protection.
 
     Attributes:
-        path: Where the file belongs, whether or not it exists.
-        has_modes: Whether the system knows POSIX file modes. Windows does
-            not. There the rights of the user's profile directory apply.
+        private_file: The file itself.
         box: Encrypts and decrypts the token.
     """
 
-    path: pathlib.Path
-    has_modes: bool
+    private_file: PrivateFile
     box: SecretBox
+
+    @property
+    def path(self) -> pathlib.Path:
+        """Where the file belongs, whether or not it exists."""
+        return self.private_file.path
 
     def exists(self) -> bool:
         """Whether something is stored, usable or not."""
@@ -52,10 +52,8 @@ class CredentialsFile:
             Whether the stored token is encrypted. ``None`` when nothing is
             stored or the file is damaged.
         """
-        try:
-            return are_encrypted(parse_entries(self.path.read_text(encoding="utf-8")))
-        except (OSError, ValueError):
-            return None
+        entries = self._entries_if_usable()
+        return are_encrypted(entries) if entries else None
 
     def load(self) -> Login | None:
         """Read the stored login.
@@ -68,10 +66,10 @@ class CredentialsFile:
                 cannot be unlocked.
         """
         try:
-            return login_in(parse_entries(self._read_private()), self.box)
+            return login_in(parse_entries(_private_text(self.private_file)), self.box)
         except FileNotFoundError:
             return None
-        except UnlockError as locked:
+        except SecretBoxError as locked:
             raise CliFailure(
                 CliErrorCode.NOT_CONFIGURED,
                 f"{self.path} is encrypted and cannot be unlocked. {locked} "
@@ -94,12 +92,12 @@ class CredentialsFile:
             Whether the stored token is encrypted.
 
         Raises:
-            CliFailure: When the file cannot be written. An earlier login is
-                then still there.
+            CliFailure: When the token cannot be encrypted or the file cannot
+                be written. An earlier login is then still there.
         """
-        entries = entries_of(login, self.box)
+        entries = _sealed(login, self.box)
         try:
-            self._replace_with(json.dumps(entries, indent=2))
+            self.private_file.replace_with(json.dumps(entries, indent=2))
         except OSError:
             raise CliFailure(
                 CliErrorCode.LOCAL_FILE, f"{self.path} cannot be written."
@@ -125,26 +123,28 @@ class CredentialsFile:
             ) from None
         return True
 
-    def _read_private(self) -> str:
-        with self.path.open(encoding="utf-8") as stored:
-            mode = os.fstat(stored.fileno()).st_mode
-            if self.has_modes and mode & (stat.S_IRWXG | stat.S_IRWXO):
-                raise CliFailure(
-                    CliErrorCode.NOT_CONFIGURED,
-                    "Other users can read the stored login. "
-                    f"Repair it with: chmod 600 {shlex.quote(str(self.path))}",
-                )
-            return stored.read()
+    def _entries_if_usable(self) -> Mapping[str, object] | None:
+        try:
+            return parse_entries(self.private_file.read())
+        except (OSError, ValueError):
+            return None
 
-    def _replace_with(self, text: str) -> None:
-        directory = self.path.parent
-        directory.mkdir(mode=_ONLY_THE_OWNER, parents=True, exist_ok=True)
-        if self.has_modes:
-            directory.chmod(_ONLY_THE_OWNER)
-        # A temporary file has mode 0600 from the start.
-        with tempfile.NamedTemporaryFile(
-            "w", encoding="utf-8", dir=directory, delete_on_close=False
-        ) as temporary:
-            temporary.write(text)
-            temporary.close()
-            os.replace(temporary.name, self.path)
+
+def _private_text(stored: PrivateFile) -> str:
+    if stored.is_shared():
+        raise CliFailure(
+            CliErrorCode.NOT_CONFIGURED,
+            "Other users can read the stored login. "
+            f"Repair it with: chmod 600 {shlex.quote(str(stored.path))}",
+        )
+    return stored.read()
+
+
+def _sealed(login: Login, box: SecretBox) -> Mapping[str, object]:
+    try:
+        return entries_of(login, box)
+    except SecretBoxError as failed:
+        raise CliFailure(
+            CliErrorCode.NOT_CONFIGURED,
+            f"The token cannot be encrypted. Nothing was stored. {failed}",
+        ) from None

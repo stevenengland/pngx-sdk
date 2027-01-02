@@ -30,13 +30,14 @@ the keyring and the memory of `pngx` as well.
    random key of 32 bytes in the keyring of the system. The file names the source.
    Setting the variable later does not lock out a login with a key in the keyring.
 3. The costs of Argon2id belong to the code: three passes, four lanes and 64 MiB, the
-   second recommendation of RFC 9106. A changed file cannot ask for more.
+   second recommendation of RFC 9106. A changed file cannot ask for more. When a machine
+   has too little memory or no Argon2id, nothing is stored.
 4. Without a key the token is stored in the clear, with the warning
    `unencrypted_login`. Scripts on machines without a keyring go on working.
 5. A file that cannot be unlocked ends the run with `not_configured`. It is never
    read as an unencrypted one. A wrong key, a change and damage give the same message.
 6. Reading never creates a key and never rewrites a file. An unencrypted file is
-   encrypted by the next login.
+   encrypted by the next login. Only a regular file of up to 64 KiB is read.
 7. A keyring that is missing, locked, broken or silent for 30 seconds counts as no
    source.
 8. `pngx` uses the keyrings of the systems only: the macOS Keychain, the Windows

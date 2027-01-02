@@ -12,7 +12,7 @@ from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from pngx_sdk._encryption._key_source import KeySource
 from pngx_sdk._encryption._keyring_key import KeyringKey
 from pngx_sdk._encryption._password_key import key_from_password
-from pngx_sdk._encryption._unlock_error import UnlockError
+from pngx_sdk._encryption._secret_box_error import SecretBoxError
 
 _SALT_BYTES = 16
 _NONCE_BYTES = 12
@@ -66,14 +66,14 @@ class SecretBox:
             The secret.
 
         Raises:
-            UnlockError: When the source of the key has none, or when the
+            SecretBoxError: When the source of the key has none, or when the
                 secret cannot be opened. The second case has one message for
                 every reason.
         """
         try:
             return self._opened(entries)
         except (InvalidTag, KeyError, ValueError):
-            raise UnlockError(
+            raise SecretBoxError(
                 "The password or the key is wrong, or the file was changed."
             ) from None
 
@@ -97,14 +97,14 @@ class SecretBox:
         if source is KeySource.KEYRING:
             return self._keyring_key()
         if self.master_password is None:
-            raise UnlockError(
+            raise SecretBoxError(
                 "Set PNGX_MASTER_PASSWORD to the password it was stored with."
             )
         return key_from_password(self.master_password, _bytes_in(entries, "salt"))
 
     def _keyring_key(self) -> bytes:
         if self.keyring.existing is None:
-            raise UnlockError(
+            raise SecretBoxError(
                 "Its key is in the keyring of the system. That keyring is missing "
                 "or locked, or it does not have the key."
             )

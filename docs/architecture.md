@@ -40,6 +40,7 @@ internal. It may change without notice. No Python API is promised yet.
 | `_cli/_changes/_common_reason.py` | The one reason behind a run in which nothing succeeded. `edit` and `download` use it. |
 | `_cli/_auth/` | The `auth` group: the `login`, `status` and `logout` commands, what `login` asks, and the one request to the server. |
 | `_cli/_settings/` | Flags, environment and `config.toml`, the settings directory, the stored login, and the binding of a token to its server. |
+| `_cli/_settings/_private_file.py` | `PrivateFile`, which reads a small regular file, knows its access rights and replaces it in one step. |
 | `_cli/_settings/_login_entries.py` | The format of `credentials.json`, with and without encryption. |
 | `_cli/_output/` | The run report, the table, the error object, the warning codes, the exit code table and the removal of control characters. |
 | `_cli/_output/_field_cell.py` | The value of a custom field as a table shows it. |
@@ -86,7 +87,7 @@ internal. It may change without notice. No Python API is promised yet.
 | `_encryption/_password_key.py` | From the master password to a key, with Argon2id. |
 | `_encryption/_keyring_key.py` | `KeyringKey`, which takes every failure of the keyring, and a wait that is too long, for a missing key. |
 | `_encryption/_system_keyring.py` | The random key in the keyring of the system. Loaded only when a run needs it. |
-| `_encryption/_key_source.py`, `_unlock_error.py` | The sources of a key, and `UnlockError`, the one error that leaves the package. |
+| `_encryption/_key_source.py`, `_secret_box_error.py` | The sources of a key, and `SecretBoxError`, the one error that leaves the package. |
 
 ## Direction of dependencies
 

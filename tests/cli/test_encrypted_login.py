@@ -6,6 +6,7 @@ from collections.abc import Callable
 
 import pytest
 
+from tests._failing_argon2 import ARGON2_FAILURES, fail_argon2
 from tests.backend._stub_server import StubPaperless
 from tests.cli._finished_run import FinishedRun
 
@@ -180,6 +181,38 @@ def test_status_shows_the_encryption_also_of_a_locked_login(
     assert locked.exit_code == 2
     assert locked.item["login_encrypted"] is True
     assert locked.item["token_source"] == "stored_login"
+
+
+@pytest.mark.parametrize("reason", sorted(ARGON2_FAILURES))
+def test_a_machine_that_cannot_use_the_password_opens_no_login(
+    pngx: Pngx, paperless: StubPaperless, encrypted_login: None, reason: str
+) -> None:
+    fail_argon2(reason)
+
+    run = pngx("auth", "status", "--json")
+
+    _assert_locked(run, paperless, reason)
+
+
+@pytest.mark.parametrize("reason", sorted(ARGON2_FAILURES))
+def test_a_machine_that_cannot_use_the_password_stores_nothing(
+    log_in: Pngx,
+    paperless: StubPaperless,
+    credentials_file: pathlib.Path,
+    master_password: None,
+    reason: str,
+) -> None:
+    """A password is set, so the token must not end up in the clear."""
+    fail_argon2(reason)
+
+    run = log_in(paperless.url, _TOKEN)
+
+    assert run.exit_code == 2
+    assert "Error (not_configured)" in run.stderr
+    assert reason in run.stderr
+    assert "Nothing was stored" in run.stderr
+    assert "sesame" not in run.stdout + run.stderr
+    assert not credentials_file.exists()
 
 
 @pytest.mark.parametrize("content", ["", "[]", '{"version": 3}'])
