@@ -1,12 +1,14 @@
 """The stored login is encrypted when there is a key for it."""
 
 import json
+import os
 import pathlib
 from collections.abc import Callable
 
 import pytest
 
-from tests._failing_argon2 import ARGON2_FAILURES, fail_argon2
+from tests._failing_argon2 import ARGON2_FAILURES, count_argon2, fail_argon2
+from tests._file_opening import watched
 from tests.backend._stub_server import StubPaperless
 from tests.cli._finished_run import FinishedRun
 
@@ -311,3 +313,38 @@ def test_a_file_of_the_first_encrypted_format_can_still_be_opened(
 
     assert run.envelope["error"]["code"] == "unreachable"
     assert run.item["url"] == _FIRST_FORMAT["url"]
+
+
+@pytest.mark.parametrize("password", ["walnut-harbour", "walnut-garden"])
+def test_status_reads_and_unlocks_the_login_only_once(
+    pngx: Pngx,
+    credentials_file: pathlib.Path,
+    monkeypatch: pytest.MonkeyPatch,
+    encrypted_login: None,
+    password: str,
+) -> None:
+    """Also when that fails. Two looks could also show two different logins."""
+    monkeypatch.setenv("PNGX_MASTER_PASSWORD", password)
+    # Python may report one opening with an opener of its own twice.
+    with watched(credentials_file) as by_one_look:
+        with open(credentials_file, "rb", opener=os.open) as opened:
+            assert opened.readable()
+    derivations = count_argon2()
+
+    with watched(credentials_file) as by_status:
+        run = pngx("auth", "status", "--json")
+
+    assert run.item["login_encrypted"] is True
+    assert by_status.openings == by_one_look.openings
+    assert len(derivations) == 1
+
+
+def test_status_of_the_variables_unlocks_nothing(
+    pngx: Pngx, encrypted_login: None, logged_in: None
+) -> None:
+    derivations = count_argon2()
+
+    run = pngx("auth", "status", "--json")
+
+    assert run.item["login_encrypted"] is True
+    assert derivations == []

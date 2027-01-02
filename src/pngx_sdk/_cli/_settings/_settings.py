@@ -37,7 +37,7 @@ class Settings:
     @property
     def stored_login(self) -> CredentialsFile:
         """The file ``auth login`` writes and ``auth logout`` deletes."""
-        return self.logins.stored
+        return self.logins.snapshot.credentials
 
     def page_size(self) -> int:
         """Return how many entries a page of a list holds.

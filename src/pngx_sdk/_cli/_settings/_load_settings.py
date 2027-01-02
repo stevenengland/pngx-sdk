@@ -10,6 +10,7 @@ from pngx_sdk._cli._settings._config_directory import config_directory
 from pngx_sdk._cli._settings._config_file import read_config_file
 from pngx_sdk._cli._settings._credentials_file import CredentialsFile
 from pngx_sdk._cli._settings._login_lookup import LoginLookup
+from pngx_sdk._cli._settings._login_snapshot import LoginSnapshot
 from pngx_sdk._cli._settings._private_file import PrivateFile
 from pngx_sdk._cli._settings._setting_lookup import SettingLookup, flag_of
 from pngx_sdk._cli._settings._settings import Settings
@@ -51,4 +52,4 @@ def load_settings(
     except CliFailure as error:
         entries, refusal = {}, error
     lookup = SettingLookup(chosen, environ, entries)
-    return Settings(lookup, LoginLookup(lookup, stored), warn, refusal)
+    return Settings(lookup, LoginLookup(lookup, LoginSnapshot(stored)), warn, refusal)

@@ -38,13 +38,14 @@ class AuthStatus:
     @classmethod
     def before_the_request(cls, logins: LoginLookup) -> Self:
         """Describe what is known without asking the server."""
+        stored = logins.snapshot.stored
         return cls(
             url=logins.url,
             url_source=logins.url_source,
             token_source=logins.token_source,
-            login_file=str(logins.stored.path),
-            login_encrypted=logins.stored.look().is_encrypted,
-            key_source=logins.stored.look().key_source,
+            login_file=str(stored.path),
+            login_encrypted=stored.is_encrypted,
+            key_source=stored.key_source,
         )
 
     def as_item(self) -> dict[str, object]:
