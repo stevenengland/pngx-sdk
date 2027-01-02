@@ -40,6 +40,15 @@ def _page_that_draws_a_form(*forms: bytes) -> bytes:
         pytest.param(
             b"x\x00%s" % zlib.compress(built.drawing_of("Garten"))[2:], id="header"
         ),
+        # Both headers are well formed, and zlib refuses what they ask for.
+        pytest.param(
+            b"x\xbb%s" % zlib.compress(built.drawing_of("Garten"))[2:],
+            id="header-that-needs-a-dictionary",
+        ),
+        pytest.param(
+            b"\x88\x1c%s" % zlib.compress(built.drawing_of("Garten"))[2:],
+            id="header-with-too-large-a-window",
+        ),
     ],
 )
 def test_a_page_the_library_would_repair_is_refused(packed: bytes) -> None:
