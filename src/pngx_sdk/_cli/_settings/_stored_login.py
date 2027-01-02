@@ -66,6 +66,11 @@ class StoredLogin:
         """Where the key comes from, ``None`` without an encrypted token."""
         return KeySource.named_in(self.entries) if self.is_encrypted else None
 
+    @property
+    def way_to_read(self) -> str:
+        """What to do about a file that cannot be read, as a sentence."""
+        return f"Make it readable, on Linux and macOS with `{self._chmod}`."
+
     def unlocked(self, box: SecretBox) -> Login | None:
         """Return the login itself.
 
@@ -84,7 +89,7 @@ class StoredLogin:
         if self.is_shared:
             raise _refusal(
                 "Other users can read the stored login. "
-                f"Repair it with: chmod 600 {shlex.quote(str(self.path))}"
+                f"Repair it with: {self._chmod}"
             )
         try:
             return login_in(self.entries, box)
@@ -95,22 +100,23 @@ class StoredLogin:
             ) from None
         except (ValueError, KeyError):
             # The original message can quote the file, and with it the token.
-            raise _refusal(f"{self.path} {_unusable(self.state)}") from None
+            raise _refusal(f"{self.path} {self._defect}") from None
+
+    @property
+    def _chmod(self) -> str:
+        return f"chmod 600 {shlex.quote(str(self.path))}"
+
+    @property
+    def _defect(self) -> str:
+        new_login = "run `pngx auth logout` and then `pngx auth login`."
+        if self.state is StoredState.UNREADABLE:
+            return f"cannot be read. {self.way_to_read} Or {new_login}"
+        return f"holds no usable login. To replace it, {new_login}"
 
 
 def _state_without_a_file(path: pathlib.Path) -> StoredState:
     """Tell an empty place from a link to a file that is out of reach."""
     return StoredState.UNREADABLE if os.path.islink(path) else StoredState.ABSENT
-
-
-def _unusable(state: StoredState) -> str:
-    unreadable = state is StoredState.UNREADABLE
-    reason = (
-        "cannot be read. Repair its access rights."
-        if unreadable
-        else "holds no usable login."
-    )
-    return f"{reason} Or remove it with `pngx auth logout` and run `pngx auth login`."
 
 
 def _refusal(message: str) -> CliFailure:

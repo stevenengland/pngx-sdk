@@ -145,18 +145,43 @@ def _store(credentials_file: pathlib.Path, content: str) -> None:
         "sesame-lantern",
         "[]",
         '{"version": 1, "url": "https://paperless.example.com"}',
-        '{"version": 1, "url": "sesame", "token": "sesame-lantern"}',
         '{"version": 3, "url": "https://paperless.example.com", "token": "sesame"}',
     ],
 )
+@pytest.mark.parametrize("password", ["", "walnut-harbour"])
 def test_a_damaged_file_is_refused_until_the_next_login(
     pngx: Pngx,
     log_in: Pngx,
     paperless: StubPaperless,
     credentials_file: pathlib.Path,
+    monkeypatch: pytest.MonkeyPatch,
     content: str,
+    password: str,
 ) -> None:
+    """Without a key it has to go first, because it may have been encrypted."""
     _store(credentials_file, content)
+    monkeypatch.setenv("PNGX_MASTER_PASSWORD", password)
+
+    refused = pngx("auth", "status")
+    if not password:
+        pngx("auth", "logout")
+    log_in(paperless.url)
+    repaired = pngx("auth", "status")
+
+    assert refused.exit_code == 2
+    assert "pngx auth login" in refused.stderr
+    assert "sesame" not in refused.stdout + refused.stderr
+    assert repaired.exit_code == 0
+
+
+def test_a_login_in_the_clear_with_a_wrong_address_is_replaced_without_a_key(
+    pngx: Pngx,
+    log_in: Pngx,
+    paperless: StubPaperless,
+    store_login: Callable[..., None],
+) -> None:
+    """It has a token in the clear, so a new one protects it no less."""
+    store_login("sesame", "sesame-lantern")
 
     refused = pngx("auth", "status")
     log_in(paperless.url)

@@ -7,6 +7,8 @@ import sys
 from collections.abc import Callable, Generator
 from contextlib import contextmanager
 
+from mockito import when
+
 
 class WatchedFile:
     """Counts the openings of one file.
@@ -59,3 +61,11 @@ def watched(
         yield _watched[-1]
     finally:
         _watched.pop()
+
+
+def forbid_reading(path: pathlib.Path) -> None:
+    """Take the right to read a file away, also from root, whom no mode stops."""
+    path.chmod(0o200)
+    really_open = os.open
+    when(os).open(...).thenAnswer(really_open)
+    when(os).open(os.fspath(path), ...).thenRaise(PermissionError("sesame"))

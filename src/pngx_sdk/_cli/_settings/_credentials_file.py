@@ -13,6 +13,7 @@ from pngx_sdk._cli._settings._login_entries import (
     entries_of,
 )
 from pngx_sdk._cli._settings._private_file import PrivateFile
+from pngx_sdk._cli._settings._replacement_policy import check_login_in_the_clear
 from pngx_sdk._cli._settings._stored_login import StoredLogin
 from pngx_sdk._encryption._key_source import KeySource
 from pngx_sdk._encryption._secret_box import SecretBox
@@ -49,8 +50,9 @@ class CredentialsFile:
         Raises:
             CliFailure: When the new login could only be stored in the clear.
         """
-        if _claims_encryption(self.look().entries) and not self.box.has_a_key_source():
-            raise _weaker_login(self.path)
+        stored = self.look()
+        if not self.box.has_a_key_source():
+            check_login_in_the_clear(stored)
 
     def save(self, login: Login) -> KeySource | None:
         """Replace the stored login in one step.
@@ -68,9 +70,9 @@ class CredentialsFile:
                 cannot be written. An earlier login is then still there.
         """
         entries = _sealed(login, self.box)
-        replaced = self.look().entries
-        if _claims_encryption(replaced) and not are_encrypted(entries):
-            raise _weaker_login(self.path)
+        replaced = self.look()
+        if not are_encrypted(entries):
+            check_login_in_the_clear(replaced)
         try:
             self.private_file.replace_with(json.dumps(entries, indent=2))
         except OSError:
@@ -78,7 +80,7 @@ class CredentialsFile:
             raise CliFailure(
                 CliErrorCode.LOCAL_FILE, f"{self.path} cannot be written."
             ) from None
-        self._forget_key_of(replaced)
+        self._forget_key_of(replaced.entries)
         return KeySource.named_in(entries)
 
     def delete(self) -> bool:
@@ -115,15 +117,6 @@ def _sealed(login: Login, box: SecretBox) -> Mapping[str, object]:
             CliErrorCode.NOT_CONFIGURED,
             f"The token cannot be encrypted. Nothing was stored. {failed}",
         ) from None
-
-
-def _weaker_login(path: pathlib.Path) -> CliFailure:
-    return CliFailure(
-        CliErrorCode.NOT_CONFIGURED,
-        f"{path} is encrypted, and there is no key to encrypt a new login. "
-        "Unlock the keyring or set PNGX_MASTER_PASSWORD. To store the token "
-        "without encryption, run `pngx auth logout` first.",
-    )
 
 
 def _claims_encryption(entries: Mapping[str, object]) -> bool:
