@@ -5,10 +5,9 @@ again and again. The library has no limit for its text and builds the text of a
 shown string at once.
 """
 
-from pypdf import PageObject
-from pypdf.generic import ArrayObject, DictionaryObject
+from pypdf.generic import ArrayObject, DictionaryObject, PdfObject
 
-from pngx_sdk._pdf._page_parts import entry
+from pngx_sdk._pdf._entries import entry
 from pngx_sdk._pdf._pdf_error import PdfError
 
 # Far above any real document: thousands of full pages.
@@ -35,44 +34,30 @@ class TextBudget:
         """Count a shown code as the longest name that any font so far has for one.
 
         Args:
-            font: A font of the next page.
+            font: A font that the library is about to load.
         """
         names = entry(entry(font, "/Encoding"), "/Differences")
         if isinstance(names, ArrayObject):
             longest = max(map(len, map(str, names)), default=0)
             self._per_code = max(self._per_code, longest + _LONGEST_MAPPING)
 
-    def read(self, page: PageObject) -> str:
-        """Return the text of the next page.
-
-        Args:
-            page: The page to read.
-
-        Returns:
-            Its text.
+    def expect(self, operator: bytes, operands: list[PdfObject]) -> None:
+        """Count the codes that an operator is about to show.
 
         Raises:
             PdfError: When the pages hold more text than any real document.
         """
-        text = page.extract_text(
-            visitor_operand_before=self._before, visitor_text=self._collect
-        )
-        # The library goes on when this is raised within a form.
-        self._check()
-        return text
-
-    def _before(
-        self, operator: bytes, operands: list[object], *matrices: object
-    ) -> None:
         if operator in _SHOWING:
             self._codes += sum(map(_length, operands))
-        self._check()
+        self.check()
 
-    def _collect(self, text: str, *state: object) -> None:
+    def collect(self, text: str, *state: object) -> None:
+        """Count a text that the library has put together from the shown codes."""
         self._collected += len(text)
         self._codes = 0
 
-    def _check(self) -> None:
+    def check(self) -> None:
+        """Raise the error of ``expect``, also for the text that came last."""
         if self._collected + self._codes * self._per_code > _MOST_CHARACTERS:
             raise PdfError(
                 f"It holds more than {_MOST_CHARACTERS:,} characters of text."

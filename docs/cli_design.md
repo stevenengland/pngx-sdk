@@ -110,26 +110,35 @@ largest files tried took 19 MB unpacked and a third of the blocks. One code, `un
 stands for every file that cannot be read by page.
 
 The unpacked bytes are those behind the text of the chosen pages and those of the structure of
-the file: its index and the streams that hold other objects. `pypdf` unpacks the structure by
-itself, so `--pages` does not always help. Two things do not count. When the index is damaged,
-`pypdf` unpacks the structure of the whole file once more to build a new one. It keeps nothing of
-that, so this costs time and little memory. The other one is a font file that `pypdf` reads only
-when `fontTools` is installed too. `pngx` does not install it.
+the file: its index and the streams that hold other objects. A form object counts when a chosen
+page draws it. The tables of a font count when a chosen page or such a form only lists the
+font, because `pypdf` loads them all. `pypdf` unpacks the structure by itself, so `--pages` does
+not always help. Two things do not count. When the index is damaged, `pypdf` unpacks the
+structure of the whole file once more to build a new one. It keeps nothing of that, so this costs
+time and little memory. The other one is a font file that `pypdf` reads only when `fontTools` is
+installed too. `pngx` does not install it.
 
 `pypdf` also passes over a page that it cannot find, and the pages after it would get numbers
 that are too low. A file with fewer pages than its page tree counts is therefore damaged.
 
 `pypdf` repairs a damaged page as far as it can and says nothing, so a part of the text can be
 gone. `pngx` therefore compares the compressed streams behind the text of each page with their
-checksums: the content, everything that the page can draw and that is no image, such as a form
+checksums: the content, everything that the page draws and that is no image, such as a form
 object, which can hold a whole text layer, and the tables and font files that say which
-characters the codes of a font stand for. A page with a stream that does not fit counts as
-unreadable. So does a page where `pypdf` leaves out a form object, because it cannot read it
-or because the page draws more than 5000. Only its log tells that.
+characters the codes of the fonts it selects stand for. A page with a stream that does not fit
+counts as unreadable. So does a page where `pypdf` leaves out a form object, because it cannot
+read it or because the page draws more than 5000. Only its log tells that.
+
+A merged document often has one list of form objects and fonts for all pages. Damage in a part
+that no chosen page uses does not matter, so `--pages` can leave out the page that uses it. One
+case remains. When `pypdf` cannot unpack a table at all, every page that lists the font is
+unreadable.
+
 A stream can go through several filters, such as a text encoding around the compression. Every
 compressed step is checked then, and what each step unpacks to counts for the limit. `pypdf`
 leaves out the last filters when only the first ones have settings. Such a page counts as
 unreadable too.
+
 In a trial with 1000 damaged variants of one page, this found every variant whose compressed
 content was damaged. On intact files from Paperless-ngx, LibreOffice, Chrome and other programs
 it gave no false alarm. A checksum that is missing at the end is accepted, because the text is

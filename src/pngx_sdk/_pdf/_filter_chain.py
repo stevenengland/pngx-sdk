@@ -15,7 +15,7 @@ from pypdf.generic import (
     StreamObject,
 )
 
-from pngx_sdk._pdf._page_parts import resolved
+from pngx_sdk._pdf._entries import resolved
 
 _FILTER = NameObject("/Filter")
 _SETTINGS = NameObject("/DecodeParms")

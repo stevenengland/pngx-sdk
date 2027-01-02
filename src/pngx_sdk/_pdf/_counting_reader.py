@@ -5,7 +5,7 @@ import io
 from pypdf import PdfReader
 from pypdf.generic import PdfObject, StreamObject
 
-from pngx_sdk._pdf._page_parts import entry
+from pngx_sdk._pdf._entries import entry
 from pngx_sdk._pdf._unpacked_bytes import UnpackedBytes
 
 # Streams that hold other objects, or the index of the file.

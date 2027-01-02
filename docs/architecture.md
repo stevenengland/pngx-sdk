@@ -78,7 +78,9 @@ internal. It may change without notice. No Python API is promised yet.
 | `_pdf/_pdf_error.py` | `PdfError`, the one error that leaves the package. |
 | `_pdf/_dropped_forms.py` | `DroppedForms`, which hears from the log of `pypdf` that it left a form object out of a page. |
 | `_pdf/_page_reader.py` | `PageReader`, which reads one page after the other and refuses a page that is damaged or too much. |
-| `_pdf/_page_parts.py` | `PageParts`, which hands out the streams and fonts that the text of a page comes from, each once per read. |
+| `_pdf/_drawn_page.py` | `DrawnPage`, which follows what `pypdf` draws of a page and looks at each form object and font before `pypdf` uses it. |
+| `_pdf/_page_parts.py` | `PageParts`, which counts the streams and fonts behind the text and knows the damaged ones, each looked at once per read. |
+| `_pdf/_entries.py` | Looks up what the objects of a file refer to. |
 | `_pdf/_counting_reader.py` | `CountingReader`, the reader of `pypdf` with a count of the streams that hold the structure of a file. |
 | `_pdf/_unpacked_bytes.py` | `UnpackedBytes`, which ends a read that unpacks more than any real document holds. |
 | `_pdf/_text_budget.py` | `TextBudget`, which ends a read that collects more text than any real document holds. |

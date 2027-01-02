@@ -106,6 +106,32 @@ def pdf_with_objects(content: bytes, resources: bytes, *objects: bytes) -> bytes
     )
 
 
+def pdf_with_shared_resources(
+    resources: bytes, contents: Sequence[bytes], *objects: bytes
+) -> bytes:
+    """A PDF with one page for each content, and all pages have the same resources.
+
+    Object 4 is a plain font and ``objects`` are numbered from 5.
+    """
+    places = range(5 + len(objects), 5 + len(objects) + 2 * len(contents), 2)
+    kids = b" ".join(b"%d 0 R" % place for place in places)
+    pages = [
+        b"<</Type/Page/Parent 2 0 R/MediaBox[0 0 612 792]/Contents %d 0 R"
+        b"/Resources 3 0 R>>" % (place + 1)
+        for place in places
+    ]
+    return _written(
+        [
+            _CATALOG,
+            b"<</Type/Pages/Kids[%s]/Count %d>>" % (kids, len(contents)),
+            b"<<%s>>" % resources,
+            _FONT,
+            *objects,
+            *chain.from_iterable(zip(pages, contents, strict=True)),
+        ]
+    )
+
+
 def pdf_with_page_in_parts(*parts: bytes) -> bytes:
     """A PDF with one page whose content is a list of streams."""
     places = b" ".join(b"%d 0 R" % place for place in range(5, 5 + len(parts)))
