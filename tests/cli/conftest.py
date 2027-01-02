@@ -91,6 +91,23 @@ def pipe_in(monkeypatch: pytest.MonkeyPatch) -> Callable[[str], None]:
     return pipe
 
 
+class _UnreadInput(io.RawIOBase):
+    """A standard input that nobody may read."""
+
+    def readable(self) -> bool:
+        return True
+
+    def readinto(self, buffer: object) -> int:
+        raise AssertionError("the token was read")
+
+
+@pytest.fixture
+def unread_input(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A token is on standard input, and reading it is a failure."""
+    unread = io.TextIOWrapper(io.BufferedReader(_UnreadInput()), encoding="utf-8")
+    monkeypatch.setitem(sys.__dict__, "stdin", unread)
+
+
 @pytest.fixture
 def log_in(
     pngx: Callable[..., FinishedRun], pipe_in: Callable[[str], None]

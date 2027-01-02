@@ -3,6 +3,7 @@
 import base64
 import contextlib
 import getpass
+import io
 import json
 import os
 import pathlib
@@ -327,11 +328,6 @@ def _stop_at_the_prompt(pngx: Pngx, paperless: StubPaperless) -> FinishedRun:
     return pngx("auth", "login", "--url", paperless.url)
 
 
-def _give_no_token(pngx: Pngx, paperless: StubPaperless) -> FinishedRun:
-    when(sys.stdin).isatty().thenReturn(False)
-    return pngx("auth", "login", "--url", paperless.url)
-
-
 def _give_a_refused_token(pngx: Pngx, paperless: StubPaperless) -> FinishedRun:
     when(getpass).getpass(...).thenReturn(_TOKEN)
     when(sys.stdin).isatty().thenReturn(True)
@@ -341,7 +337,7 @@ def _give_a_refused_token(pngx: Pngx, paperless: StubPaperless) -> FinishedRun:
 
 @pytest.mark.parametrize(
     ("attempt", "exit_code"),
-    [(_stop_at_the_prompt, 130), (_give_no_token, 2), (_give_a_refused_token, 12)],
+    [(_stop_at_the_prompt, 130), (_give_a_refused_token, 12)],
 )
 def test_a_login_that_ends_early_leaves_no_key_behind(
     pngx: Pngx,
@@ -362,11 +358,45 @@ def test_a_login_that_ends_early_leaves_no_key_behind(
     assert credentials_file.read_bytes() == stored
 
 
+@pytest.mark.parametrize(
+    ("arguments", "stdin", "code"),
+    [
+        (("--url", "https://paperless.example.com"), io.StringIO(_TOKEN), "usage"),
+        (("--url", "https://paperless.example.com"), None, "usage"),
+        (("--token-stdin",), io.StringIO(_TOKEN), "not_configured"),
+        (
+            ("--token-stdin", "--url", "https://paperless.example.com"),
+            None,
+            "usage",
+        ),
+        (("--token-stdin", "--url", "paperless"), io.StringIO(_TOKEN), "usage"),
+    ],
+    ids=["no-terminal", "closed", "no-address", "stdin-closed", "wrong-address"],
+)
+def test_what_needs_no_key_is_checked_before_the_keyring_is_asked(
+    pngx: Pngx,
+    monkeypatch: pytest.MonkeyPatch,
+    use_keyring: UseKeyring,
+    arguments: tuple[str, ...],
+    stdin: io.StringIO | None,
+    code: str,
+) -> None:
+    """A locked keyring would first hold the run for half a minute."""
+    use_keyring("WorkingKeyring")
+    monkeypatch.setitem(sys.__dict__, "stdin", stdin)
+
+    run = pngx("auth", "login", "--json", *arguments)
+
+    assert (run.exit_code, run.envelope["error"]["code"]) == (2, code)
+    assert WorkingKeyring.requests == []
+
+
 def test_a_stop_right_after_the_key_was_made_leaves_none_behind(
     pngx: Pngx,
     paperless: StubPaperless,
     credentials_file: pathlib.Path,
     keyring_login: None,
+    unread_input: None,
 ) -> None:
     """Ctrl-C comes at the first look at the stored login, before any question."""
     earlier = _keys()

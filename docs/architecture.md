@@ -195,7 +195,7 @@ keyring.
 `auth login` brings a login of its own, which is not stored yet. It is the only
 caller of `Settings.connection_with()` from outside `Settings`. It follows this order:
 
-1. It calls `Settings.check()`.
+1. It calls `Settings.check()` and checks that there is a place to get the token from.
 2. `LoginReplacement` makes the key and asks the policy. Both can end the run.
 3. It asks for the token, and the server has to confirm it.
 4. `LoginReplacement.commit()` takes the lock, reads the stored login again, asks the

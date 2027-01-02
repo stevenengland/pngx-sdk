@@ -1,9 +1,7 @@
 """With ``require_encryption`` a login in the clear is never written."""
 
-import io
 import json
 import pathlib
-import sys
 from collections.abc import Callable
 
 import pytest
@@ -18,16 +16,6 @@ _KEY = "require_encryption in config.toml"
 
 Pngx = Callable[..., FinishedRun]
 Configure = Callable[[str | None, str | None], None]
-
-
-class _UnreadInput(io.RawIOBase):
-    """A standard input that nobody may read."""
-
-    def readable(self) -> bool:
-        return True
-
-    def readinto(self, buffer: object) -> int:
-        raise AssertionError("the token was read")
 
 
 @pytest.fixture
@@ -57,9 +45,9 @@ def configure(monkeypatch: pytest.MonkeyPatch, config_file: pathlib.Path) -> Con
 def test_without_a_key_the_login_is_refused_before_the_token_is_read(
     pngx: Pngx,
     paperless: StubPaperless,
-    monkeypatch: pytest.MonkeyPatch,
     config_file: pathlib.Path,
     configure: Configure,
+    unread_input: None,
     in_file: str | None,
     variable: str | None,
     flags: tuple[str, ...],
@@ -67,8 +55,6 @@ def test_without_a_key_the_login_is_refused_before_the_token_is_read(
 ) -> None:
     """The message names the strongest place that asks for it."""
     configure(in_file, variable)
-    unread = io.TextIOWrapper(io.BufferedReader(_UnreadInput()), encoding="utf-8")
-    monkeypatch.setitem(sys.__dict__, "stdin", unread)
     earlier = sorted(config_file.parent.iterdir())
 
     run = pngx(

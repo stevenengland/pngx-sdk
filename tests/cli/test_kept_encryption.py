@@ -52,13 +52,14 @@ def test_without_any_key_an_encrypted_login_is_not_replaced(
     credentials_file: pathlib.Path,
     use_keyring: UseKeyring,
     password_login: None,
+    unread_input: None,
     backend: str,
 ) -> None:
-    """The refusal comes before the question. There is no token to read here."""
+    """The refusal comes before the token is read."""
     use_keyring(backend)
     stored = credentials_file.read_bytes()
 
-    run = pngx("auth", "login", "--json", "--url", paperless.url)
+    run = pngx("auth", "login", "--token-stdin", "--json", "--url", paperless.url)
 
     error = run.envelope["error"]
     ways_out = ("nlock the keyring", "PNGX_MASTER_PASSWORD", "`pngx auth logout`")
@@ -74,12 +75,13 @@ def test_a_login_that_cannot_be_read_is_not_replaced_by_one_in_the_clear(
     paperless: StubPaperless,
     credentials_file: pathlib.Path,
     password_login: None,
+    unread_input: None,
 ) -> None:
     """Nobody can tell whether it is encrypted, and replacing it would succeed."""
     stored = credentials_file.read_bytes()
     forbid_reading(credentials_file)
 
-    run = pngx("auth", "login", "--json", "--url", paperless.url)
+    run = pngx("auth", "login", "--token-stdin", "--json", "--url", paperless.url)
 
     unstub()
     credentials_file.chmod(0o600)

@@ -23,9 +23,11 @@ def log_in(ctx: typer.Context, options: LoginOptions) -> None:
     settings = load_settings(options.login_flags(), os.environ, report.warn)
     settings.check()
     stored = settings.stored_login
-    read_login = login_from_stdin if options.token_stdin else login_from_terminal
+    # Before the key, because a locked keyring holds the run for half a minute.
+    login_from = login_from_stdin if options.token_stdin else login_from_terminal
+    read_login = login_from(settings.logins.named_address())
     with stored.replacement(settings.replacement_policy()) as replacement:
-        login = read_login(settings.logins.named_address())
+        login = read_login()
         if not confirms_token(settings.connection_with(login)):
             raise BackendError(
                 ErrorKind.UNEXPECTED_RESPONSE,
