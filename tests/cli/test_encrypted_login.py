@@ -174,7 +174,7 @@ def test_status_shows_the_encryption_also_of_a_locked_login(
 
     assert "encrypted" in login.stdout
     for shown in (table, locked_table):
-        assert ["Login", "encrypted", "yes"] in [
+        assert ["Login", "encrypted", "yes", "password"] in [
             line.split() for line in shown.stdout.splitlines()
         ]
     assert opened.item["login_encrypted"] is True

@@ -59,7 +59,12 @@ def test_a_login_from_stdin_works_without_any_variable(
     login_file = str(config_file.with_name("credentials.json"))
     assert login.exit_code == 0
     assert login.envelope["items"] == [
-        {"url": paperless.url, "login_file": login_file, "login_encrypted": False}
+        {
+            "url": paperless.url,
+            "login_file": login_file,
+            "login_encrypted": False,
+            "key_source": None,
+        }
     ]
     assert [entry["code"] for entry in login.envelope["warnings"]] == [
         "unencrypted_login"
@@ -71,6 +76,7 @@ def test_a_login_from_stdin_works_without_any_variable(
         "token_source": "stored_login",
         "login_file": login_file,
         "login_encrypted": False,
+        "key_source": None,
         "token_accepted": True,
     }
     assert paperless.authorizations == [f"Token {_TOKEN}", f"Token {_TOKEN}"]

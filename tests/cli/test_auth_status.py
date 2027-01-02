@@ -42,6 +42,7 @@ def test_json_names_the_server_the_sources_and_the_verdict(
                 "token_source": "environment",
                 "login_file": _login_file(),
                 "login_encrypted": None,
+                "key_source": None,
                 "token_accepted": True,
             }
         ],

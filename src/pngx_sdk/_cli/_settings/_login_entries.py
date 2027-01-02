@@ -6,6 +6,7 @@ from collections.abc import Mapping
 from pngx_sdk._cli._settings._login import Login
 from pngx_sdk._cli._settings._parse import parse_token
 from pngx_sdk._cli._settings._server_address import ServerAddress
+from pngx_sdk._encryption._key_source import KeySource
 from pngx_sdk._encryption._secret_box import SecretBox
 
 _VERSION = "version"
@@ -46,6 +47,11 @@ def parse_entries(text: str) -> Mapping[str, object]:
 def are_encrypted(entries: Mapping[str, object]) -> bool:
     """Whether the token among the entries is encrypted."""
     return entries[_VERSION] == _ENCRYPTED
+
+
+def key_source_of(entries: Mapping[str, object]) -> KeySource | None:
+    """Return where the key comes from, ``None`` without encryption."""
+    return KeySource.named_in(entries) if are_encrypted(entries) else None
 
 
 def login_in(entries: Mapping[str, object], box: SecretBox) -> Login:

@@ -34,6 +34,12 @@ _ACCEPTED = (
 logging.getLogger("keyring").addHandler(logging.NullHandler())
 
 
+def answer_once() -> bool:
+    """Ask for an entry that does not exist, which fails for a locked keyring."""
+    _open_keyring().get_password(_service_of("none"), _ENTRY)
+    return True
+
+
 def create_key() -> tuple[str, bytes] | None:
     """Store a new random key under a new random id.
 

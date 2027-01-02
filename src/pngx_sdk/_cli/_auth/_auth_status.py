@@ -7,6 +7,7 @@ from typing import Self
 from pngx_sdk._cli._output._table import format_table
 from pngx_sdk._cli._settings._login_lookup import LoginLookup
 from pngx_sdk._cli._settings._setting_source import SettingSource
+from pngx_sdk._encryption._key_source import KeySource
 
 _UNKNOWN = "unknown"
 
@@ -22,6 +23,7 @@ class AuthStatus:
         login_file: Where a stored login is kept, whether or not it exists.
         login_encrypted: Whether the token in that file is encrypted. ``None``
             when there is no such file or it is damaged.
+        key_source: Where the key of an encrypted token comes from.
         token_accepted: What the server said about the token.
     """
 
@@ -30,6 +32,7 @@ class AuthStatus:
     token_source: SettingSource | None
     login_file: str
     login_encrypted: bool | None
+    key_source: KeySource | None
     token_accepted: bool | None = None
 
     @classmethod
@@ -41,6 +44,7 @@ class AuthStatus:
             token_source=logins.token_source,
             login_file=str(logins.stored.path),
             login_encrypted=logins.stored.is_encrypted(),
+            key_source=logins.stored.key_source(),
         )
 
     def as_item(self) -> dict[str, object]:
@@ -63,4 +67,5 @@ class AuthStatus:
     def _encryption_row(self) -> Sequence[tuple[str, str, str]]:
         if self.login_encrypted is None:
             return ()
-        return (("Login encrypted", "yes" if self.login_encrypted else "no", ""),)
+        encrypted = "yes" if self.login_encrypted else "no"
+        return (("Login encrypted", encrypted, self.key_source or ""),)

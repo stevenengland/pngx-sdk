@@ -34,6 +34,10 @@ class SecretBox:
     master_password: str | None = field(repr=False)
     keyring: KeyringKeys = field(default_factory=KeyringKeys)
 
+    def has_a_key_source(self) -> bool:
+        """Whether ``seal`` can expect a key. This asks the keyring, if need be."""
+        return self.master_password is not None or self.keyring.is_open()
+
     def seal(
         self, secret: str, context: Mapping[str, object]
     ) -> Mapping[str, object] | None:

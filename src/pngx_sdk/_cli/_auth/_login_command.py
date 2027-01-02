@@ -1,6 +1,7 @@
 """``auth login``: check a token and store it."""
 
 import os
+import pathlib
 from typing import Annotated
 
 import typer
@@ -13,6 +14,7 @@ from pngx_sdk._cli._options import JsonOption, TimeoutOption, UrlOption
 from pngx_sdk._cli._output._run_report import report_of
 from pngx_sdk._cli._output._warning_code import WarningCode
 from pngx_sdk._cli._settings._load_settings import load_settings
+from pngx_sdk._encryption._key_source import KeySource
 
 
 def log_in(
@@ -31,6 +33,8 @@ def log_in(
     report = report_of(ctx)
     settings = load_settings({"url": url, "timeout": timeout}, os.environ, report.warn)
     settings.check()
+    stored = settings.stored_login
+    stored.check_replaceable()
     read_login = login_from_stdin if token_stdin else login_from_terminal
     login = read_login(settings.logins.named_address())
     if not confirms_token(settings.connection_with(login)):
@@ -38,9 +42,8 @@ def log_in(
             ErrorKind.UNEXPECTED_RESPONSE,
             "The server answered without confirming the token. Nothing was stored.",
         )
-    stored = settings.stored_login
-    encrypted = stored.save(login)
-    if not encrypted:
+    key_source = stored.save(login)
+    if key_source is None:
         report.warn(
             WarningCode.UNENCRYPTED_LOGIN,
             "The token is stored without encryption, because there is no usable keyring. "
@@ -52,10 +55,18 @@ def log_in(
             {
                 "url": login.address.url,
                 "login_file": str(stored.path),
-                "login_encrypted": encrypted,
+                "login_encrypted": key_source is not None,
+                "key_source": key_source,
             }
         ],
-        f"Logged in to {login.address.url}. "
-        f"The {'encrypted ' if encrypted else ''}token is stored in {stored.path}.",
+        f"Logged in to {login.address.url}. {_stored_in(stored.path, key_source)}",
     )
     report.print_success()
+
+
+def _stored_in(path: pathlib.Path, key_source: KeySource | None) -> str:
+    if key_source is None:
+        return f"The token is stored in {path}."
+    from_keyring = key_source is KeySource.KEYRING
+    place = "the keyring" if from_keyring else "PNGX_MASTER_PASSWORD"
+    return f"The encrypted token is stored in {path}. Its key comes from {place}."
