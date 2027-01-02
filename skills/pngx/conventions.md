@@ -27,13 +27,16 @@ when no flag, variable or `config.toml` names one. Its token counts when
 | `url` | `PNGX_URL` | `--url` | none |
 | `timeout` | `PNGX_TIMEOUT` | `--timeout` | 30 seconds |
 | `page_size` | `PNGX_PAGE_SIZE` | `--page-size` | 20 |
+| `require_encryption` | `PNGX_REQUIRE_ENCRYPTION` | `--require-encryption` | `false` |
 | `sparse_text_limit` | `PNGX_SPARSE_TEXT_LIMIT` | `--sparse-text-limit` | 750 |
 
 The timeout counts for each phase of a request: connecting, sending and
 receiving. `page_size` is the number of documents on a page of `search`.
 `sparse_text_limit` is the number of characters per page below which `show --text`
-warns. It is a whole number, and 0 switches the warning off. A command that talks
-to the server refuses a wrong value of any setting, also of one it does not use.
+warns. It is a whole number, and 0 switches the warning off. `require_encryption` is
+`true` or `false` and concerns [`auth login`](#the-stored-login) only. Its flag takes no
+value. To switch the setting off for one run, set the variable to `false`. A command that
+talks to the server refuses a wrong value of any setting, also of one it does not use.
 
 The token comes from `PNGX_TOKEN` or from the stored login. It has no flag and
 no place in `config.toml`. A file with a token key is refused.
@@ -92,6 +95,13 @@ is damaged or cannot be read, because it may be encrypted. Without a key, `auth 
 ends with `not_configured` and leaves the file as it was. It does so before it asks for the
 token. Unlock the keyring or set `PNGX_MASTER_PASSWORD`. To store the token without
 encryption, run `pngx auth logout` first.
+
+With `require_encryption`, `auth login` never stores a token unencrypted. Without a key it
+ends with `not_configured`. It does so before it reads the token and before any request,
+and writes nothing. Unlock the keyring or set `PNGX_MASTER_PASSWORD`. The setting concerns
+only the writing of a login. A login that is already stored unencrypted keeps working, and
+`pngx` does not rewrite it. The setting guards against mistakes. Whoever can edit
+`config.toml` can switch it off.
 
 `auth login` and `auth logout` change the file one run at a time. They lock the file
 `credentials.lock` next to it, which is empty and stays there. A run that waits ten seconds

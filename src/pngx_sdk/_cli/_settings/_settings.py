@@ -12,8 +12,10 @@ from pngx_sdk._cli._settings._login_lookup import LoginLookup
 from pngx_sdk._cli._settings._parse import (
     parse_page_size,
     parse_sparse_text_limit,
+    parse_switch,
     parse_timeout,
 )
+from pngx_sdk._cli._settings._replacement_policy import ReplacementPolicy
 from pngx_sdk._cli._settings._setting_lookup import SettingLookup
 
 _DEFAULT_PAGE_SIZE = 20
@@ -65,6 +67,19 @@ class Settings:
             return _DEFAULT_SPARSE_TEXT_LIMIT
         return found.parsed(parse_sparse_text_limit)
 
+    def replacement_policy(self) -> ReplacementPolicy:
+        """Return when a new login may be stored in the clear.
+
+        Returns:
+            The policy. It knows which setting requires encryption, if one does.
+
+        Raises:
+            CliFailure: When the setting is refused.
+        """
+        found = self.lookup.find("require_encryption")
+        is_required = found is not None and found.parsed(parse_switch)
+        return ReplacementPolicy(found.label if found and is_required else None)
+
     def connection(self) -> Connection:
         """Check all settings and return the way to the server.
 
@@ -87,6 +102,7 @@ class Settings:
             raise self.config_refusal
         self.page_size()
         self.sparse_text_limit()
+        self.replacement_policy()
         self._timeout()
 
     def connection_with(self, login: Login) -> Connection:

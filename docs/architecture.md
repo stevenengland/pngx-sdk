@@ -42,7 +42,7 @@ internal. It may change without notice. No Python API is promised yet.
 | `_cli/_settings/` | Flags, environment and `config.toml`, the settings directory, the stored login, and the binding of a token to its server. |
 | `_cli/_settings/_credentials_file.py` | `CredentialsFile`, which looks at the stored login, starts its replacement and deletes it together with its key. |
 | `_cli/_settings/_login_replacement.py` | `LoginReplacement`, the way of a new login into the file: the key first, the change under the lock, and the key taken back when nothing was stored. |
-| `_cli/_settings/_replacement_policy.py` | The one place that says when a login may be stored in the clear. |
+| `_cli/_settings/_replacement_policy.py` | `ReplacementPolicy`, the one place that says when a login may be stored in the clear. It knows the stored login and whether encryption is required. |
 | `_cli/_settings/_login_lock.py` | The lock that lets one run at a time change the login, on every system. |
 | `_cli/_settings/_stored_login.py`, `_stored_state.py` | `StoredLogin`, one look at the file, and what it shows without a key. |
 | `_cli/_settings/_login_snapshot.py` | `LoginSnapshot`, the one look and the one unlocking of a run. |

@@ -9,7 +9,7 @@ from pngx_sdk._cli._cli_failure import CliFailure
 from pngx_sdk._cli._settings._login import Login
 from pngx_sdk._cli._settings._login_entries import entries_of
 from pngx_sdk._cli._settings._private_file import PrivateFile
-from pngx_sdk._cli._settings._replacement_policy import check_login_in_the_clear
+from pngx_sdk._cli._settings._replacement_policy import ReplacementPolicy
 from pngx_sdk._cli._settings._stored_login import StoredLogin
 from pngx_sdk._encryption._key_source import KeySource
 from pngx_sdk._encryption._sealing_key import SealingKey
@@ -27,10 +27,12 @@ class LoginReplacement:
     Attributes:
         private_file: The file to replace.
         box: Makes the key and encrypts the token.
+        policy: Decides about a login in the clear.
     """
 
     private_file: PrivateFile
     box: SecretBox
+    policy: ReplacementPolicy
     _key: SealingKey | None = field(default=None, init=False)
     _may_be_stored: bool = field(default=False, init=False)
 
@@ -39,7 +41,7 @@ class LoginReplacement:
 
         Raises:
             CliFailure: When the password cannot be used, or when there is no
-                key and a login in the clear may not replace the stored one.
+                key and the policy refuses a login in the clear.
         """
         try:
             self._key = self.box.new_key()
@@ -67,9 +69,9 @@ class LoginReplacement:
             token is not encrypted.
 
         Raises:
-            CliFailure: When a login in the clear may not replace the stored
-                one, or when the file cannot be locked or written. An earlier
-                login is then still there.
+            CliFailure: When the policy refuses a login in the clear, or when
+                the file cannot be locked or written. An earlier login is then
+                still there.
         """
         text = json.dumps(entries_of(login, self.box, self._key), indent=2)
         try:
@@ -99,5 +101,5 @@ class LoginReplacement:
     def _look_at_the_replaced(self) -> StoredLogin:
         replaced = StoredLogin.read_from(self.private_file)
         if self._key is None:
-            check_login_in_the_clear(replaced)
+            self.policy.check_login_in_the_clear(replaced)
         return replaced

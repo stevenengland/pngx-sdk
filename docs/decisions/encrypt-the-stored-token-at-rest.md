@@ -29,8 +29,8 @@ the keyring and the memory of `pngx` as well.
 
 ## Decision
 
-`auth login` encrypts the token when it has a key. It fails for the lack of one only when
-it would replace a login that is encrypted or may be.
+`auth login` encrypts the token when it has a key. It fails for the lack of one when it
+would replace a login that is encrypted or may be, and when the user requires encryption.
 
 1. The cipher is AES-256-GCM with a new nonce for every login. Every other entry of
    the file is authenticated with the token. Nobody can change the server address in
@@ -120,9 +120,18 @@ failed decryption, and the migration at the next write.
 - **`argon2-cffi`.** `cryptography` offers Argon2id, and `pypdf` needs that library
   anyway.
 
+14. The setting `require_encryption` is off by default. With it, `auth login` never stores
+    a token in the clear. It refuses before it asks for the token, so automation fails
+    before anything is written. The policy of point 4 then has a second reason to ask for
+    a key, and the message names the setting. It concerns only the writing of a login. A
+    login that is stored in the clear keeps working, and nothing rewrites it.
+
+The setting is the choice of the owner of the project. It is a guard against mistakes.
+Whoever can edit `config.toml` can switch it off, so it stops no attacker.
+
 ## Alternatives
 
-- **Refuse to store a token without a key.** This is the stricter choice. It would break
+- **Require encryption from everybody.** This is the stricter choice. It would break
   every script on a server without a keyring.
 - **Put the token itself into the keyring.** This needs no cipher. Machines without a
   keyring would need a second way of storing, and the file would still have to hold

@@ -73,7 +73,8 @@ access rights of your profile directory protect it. `pngx auth logout` removes i
 system, such as the macOS Keychain or the Windows Credential Manager. On a machine
 without a keyring, set `PNGX_MASTER_PASSWORD` before you log in and for every later
 run. With neither of them the token is stored unencrypted, and `pngx` warns you. It
-never replaces an encrypted token by an unencrypted one. The encryption protects the
+never replaces an encrypted token by an unencrypted one. With `--require-encryption`,
+`pngx auth login` stores nothing when it has no key. The encryption protects the
 token in backups and on a lost disk. It does not stop a program that runs under your own
 account. To make old copies of the file useless, remove the token in Paperless-ngx.
 

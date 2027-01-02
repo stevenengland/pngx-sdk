@@ -17,6 +17,7 @@ commands then need no variable.
 |---|---|---|
 | `--url ADDRESS` | Address of the server | `PNGX_URL` |
 | `--token-stdin` | Read the token from standard input and ask nothing | none |
+| `--require-encryption` | Store nothing when there is no key to encrypt the token | `PNGX_REQUIRE_ENCRYPTION` |
 | `--timeout SECONDS` | Seconds to wait for the server | `PNGX_TIMEOUT` |
 | `--json` | Print one JSON object instead of text | none |
 
@@ -50,7 +51,7 @@ Logged in to https://paperless.example.com. The encrypted token is stored in /ho
 The token is encrypted when there is a master password or a keyring. Otherwise it is
 stored unencrypted, with the warning `unencrypted_login`. When an encrypted login is
 already stored, or a file that may be one, the command ends with `not_configured` instead
-and asks nothing. The
+and asks nothing. With `--require-encryption` it does so whenever there is no key. The
 [conventions](conventions.md#the-stored-login) say where the key comes from.
 
 With `--json` the item has `url`, `login_file`, `login_encrypted` and `key_source`. The

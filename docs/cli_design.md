@@ -213,15 +213,15 @@ stored login. `pngx auth login` writes it and `pngx auth logout` deletes it.
 The directory is `$XDG_CONFIG_HOME/pngx`, otherwise `~/.config/pngx`. On
 Windows it is `%APPDATA%\pngx`. `PNGX_CONFIG_DIR` names another one.
 
-`config.toml` knows `url`, `page_size`, `sparse_text_limit` and `timeout`. An
-unknown key gives a warning. A token in this file is refused.
+`config.toml` knows `url`, `page_size`, `require_encryption`, `sparse_text_limit` and
+`timeout`. An unknown key gives a warning. A token in this file is refused.
 
 Each setting comes from the flag, the environment variable, `config.toml` or
 the default, in this order. A flag that takes one value counts only once, and
 a second one is a usage error. The variables are `PNGX_URL`, `PNGX_PAGE_SIZE`,
-`PNGX_SPARSE_TEXT_LIMIT` and `PNGX_TIMEOUT`. The page size defaults to 20 and the
+`PNGX_REQUIRE_ENCRYPTION`, `PNGX_SPARSE_TEXT_LIMIT` and `PNGX_TIMEOUT`. The page size defaults to 20 and the
 timeout to 30 seconds. The sparse text limit defaults to 750 characters per page,
-and 0 switches the warning off. The token comes from `PNGX_TOKEN` or the stored login and has no flag.
+and 0 switches the warning off. Encryption is not required by default. The token comes from `PNGX_TOKEN` or the stored login and has no flag.
 
 A token is bound to its server. `PNGX_TOKEN` belongs to `PNGX_URL`, and
 without that variable to the `url` in `config.toml`, or to `--url` when neither
@@ -242,7 +242,9 @@ login makes a random key of its own. The next login or `auth logout` deletes it.
 made before the token is asked for. Without either, the token is stored unencrypted and
 `auth login` warns, so that automation goes on working. It never replaces a login that way
 that is encrypted or may be, but ends with `not_configured`. Two runs never change the
-login at the same time. A login that cannot be unlocked ends the run with the same code. The
+login at the same time. With `--require-encryption`, its variable or its key in
+`config.toml`, `auth login` never stores a token unencrypted. It then refuses before it
+reads the token. A login that is already stored unencrypted keeps working. A login that cannot be unlocked ends the run with the same code. The
 [decision record](decisions/encrypt-the-stored-token-at-rest.md) gives the reasons.
 
 File permissions protect the file as well. The directory has mode 0700 and the

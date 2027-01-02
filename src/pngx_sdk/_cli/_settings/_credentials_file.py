@@ -7,6 +7,7 @@ from pngx_sdk._cli._cli_error_code import CliErrorCode
 from pngx_sdk._cli._cli_failure import CliFailure
 from pngx_sdk._cli._settings._login_replacement import LoginReplacement
 from pngx_sdk._cli._settings._private_file import PrivateFile
+from pngx_sdk._cli._settings._replacement_policy import ReplacementPolicy
 from pngx_sdk._cli._settings._stored_login import StoredLogin
 from pngx_sdk._cli._settings._stored_state import StoredState
 from pngx_sdk._encryption._secret_box import SecretBox
@@ -36,9 +37,9 @@ class CredentialsFile:
         """Read the file once. This never fails."""
         return StoredLogin.read_from(self.private_file)
 
-    def replacement(self) -> LoginReplacement:
+    def replacement(self, policy: ReplacementPolicy) -> LoginReplacement:
         """Prepare a new login in the place of this one."""
-        return LoginReplacement(self.private_file, self.box)
+        return LoginReplacement(self.private_file, self.box, policy)
 
     def delete(self) -> bool:
         """Remove the stored login, usable or not, and its key in the keyring.

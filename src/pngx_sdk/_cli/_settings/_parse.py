@@ -33,6 +33,14 @@ def parse_timeout(text: str) -> float:
     return seconds
 
 
+def parse_switch(text: str) -> bool:
+    """Read a yes or no. TOML gives ``True``, so the case does not count."""
+    switch = {"true": True, "false": False}.get(text.lower())
+    if switch is None:
+        raise ValueError("must be true or false")
+    return switch
+
+
 def parse_token(text: str) -> str:
     """Read an API token, without the line break a file may add."""
     token = text.strip()

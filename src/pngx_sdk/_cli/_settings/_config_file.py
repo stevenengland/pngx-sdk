@@ -8,7 +8,9 @@ from pngx_sdk._cli._cli_error_code import CliErrorCode
 from pngx_sdk._cli._cli_failure import CliFailure
 from pngx_sdk._cli._output._warning_code import WarningCode
 
-_KNOWN = frozenset(("url", "page_size", "sparse_text_limit", "timeout"))
+_KNOWN = frozenset(
+    ("url", "page_size", "require_encryption", "sparse_text_limit", "timeout")
+)
 
 
 def read_config_file(
