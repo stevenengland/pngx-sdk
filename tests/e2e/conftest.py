@@ -1,6 +1,7 @@
 """A real Paperless-ngx with its broker, shared by the whole tier."""
 
 import json
+import pathlib
 import secrets
 import time
 from collections.abc import Iterator
@@ -12,6 +13,7 @@ from testcontainers.core.container import DockerContainer
 from testcontainers.core.network import Network
 
 from pngx_sdk._backend._connection import Connection
+from tests.e2e._server_groups import FIRST_GROUP, GROUPS
 
 _PAPERLESS_IMAGE = "paperlessngx/paperless-ngx:3.6.3"
 _REDIS_IMAGE = "redis:8-alpine"
@@ -20,6 +22,14 @@ _ADMIN = "admin"
 _START_TIMEOUT_SECONDS = 180
 # Refused or cut off, not JSON, or JSON without a token: still starting.
 _NOT_READY = (OSError, HTTPException, ValueError, KeyError)
+
+
+def pytest_collection_modifyitems(items: list[pytest.Item]) -> None:
+    """Keep parallel workers from starting more servers than there are groups."""
+    for item in items:
+        if item.path.parent == pathlib.Path(__file__).parent:
+            group = GROUPS.get(item.path.name, FIRST_GROUP)
+            item.add_marker(pytest.mark.xdist_group(group))
 
 
 def _request_token(host: str, port: int) -> str:

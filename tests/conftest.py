@@ -1,5 +1,6 @@
 import os
 import pathlib
+import socket
 from collections.abc import Generator, Iterator
 
 import pytest
@@ -21,10 +22,34 @@ collect_ignore_glob = [
 
 
 @pytest.fixture
-def paperless() -> Iterator[StubPaperless]:
-    """A stub server that stands in for Paperless-ngx."""
+def paperless(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: pathlib.Path
+) -> Iterator[StubPaperless]:
+    """A stub server that stands in for Paperless-ngx.
+
+    It speaks plain HTTP. An empty directory of certificates spares every
+    client the loading of the usual ones, which takes far longer than a request.
+    """
+    monkeypatch.delenv("SSL_CERT_FILE", raising=False)
+    monkeypatch.setenv("SSL_CERT_DIR", str(tmp_path))
     with serve(StubPaperless()) as stub:
         yield stub
+
+
+@pytest.fixture
+def closed_port() -> Iterator[int]:
+    """A local port nobody listens on.
+
+    It belongs to the near end of an open connection. So the stub server of a
+    parallel worker cannot get it before the test is done. A socket that is only
+    bound would keep the port too, but macOS lets a client wait there.
+    """
+    loopback = ("127.0.0.1", 0)
+    with socket.create_server(loopback) as server:
+        with socket.create_connection(
+            server.getsockname(), source_address=loopback
+        ) as taken:
+            yield int(taken.getsockname()[1])
 
 
 @pytest.fixture(autouse=True)

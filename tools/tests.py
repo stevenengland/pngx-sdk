@@ -12,6 +12,10 @@ Flags (parsed and stripped from argv before pytest sees it):
 ``--no-cov``
     Disable coverage collection.
 
+A run without targets uses one worker per CPU (pytest-xdist), and ``--e2e``
+at most one for each group of servers. Pass ``-n 0`` to run it in one process,
+for example to read the output of a test live.
+
 Everything else in argv is forwarded to pytest unchanged.
 
 Targeted invocation
@@ -64,6 +68,12 @@ _ARTIFACT_TIER = Path(__file__).resolve().parent.parent / "tests" / "artifacts"
 # means "select everything" has to say so — the absence of a command-line ``-m``
 # leaves the config filter in force rather than lifting it.
 _EVERY_MARKER = "e2e or not e2e"
+
+# ``loadgroup`` keeps the E2E tests that share a server on one worker.
+_PARALLEL = ("-n", "auto", "--dist", "loadgroup")
+# More workers than groups in ``tests/e2e/_server_groups.py`` would only collect.
+_E2E_WORKERS = ("--maxprocesses", "3")
+_WORKER_FLAGS = ("-n", "--numprocesses")
 
 
 def _extract_no_cov(argv: list[str]) -> bool:
@@ -172,11 +182,22 @@ def _is_relevant_pytest_line(line: str) -> bool:
     return any((is_failure, is_test_result, is_coverage, is_error_detail, is_empty_run))
 
 
+def _parallel_args(argv: list[str]) -> list[str]:
+    """Return the worker flags, which a number of workers in ``argv`` overrides.
+
+    The limit has to go then, because xdist applies it to that number too.
+    """
+    own_number = any(arg.startswith(_WORKER_FLAGS) for arg in argv)
+    if "--e2e" in argv and not own_number:
+        return [*_PARALLEL, *_E2E_WORKERS]
+    return [*_PARALLEL]
+
+
 def _compose_cmd(argv: list[str], has_targets: bool) -> list[str]:
-    marker_args = _build_marker_args(argv, has_targets)
     base = ["python", "-m", "pytest"]
     if not has_targets:
-        base.append(".")
+        base.extend([".", *_parallel_args(argv)])
+    marker_args = _build_marker_args(argv, has_targets)
     return base + ["-rA"] + marker_args + argv
 
 

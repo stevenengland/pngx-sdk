@@ -1,5 +1,8 @@
 """CI installs and smokes the exact artifacts it builds and releases.
 
+A pull request builds twice: once in the required job, which smokes its own
+build, and once for the platform rows, which then need not wait for that job.
+
 The release builds in a job that installs nothing but the build tooling, so no
 development dependency runs where the published bytes are made. The checks,
 the tests and the artifact tier run in a separate job against the uploaded
@@ -88,16 +91,29 @@ def test_the_required_job_smokes_the_artifacts_it_builds():
     assert build < smoke
 
 
-def test_the_required_job_hands_the_smoked_artifacts_on():
+def test_the_required_job_waits_for_no_other_job():
+    """GitHub skips a job whose need failed, and a skipped check counts as passed."""
+    assert "needs" not in jobs("code_testing.yml")["check_and_coverage"]
+
+
+def test_one_job_builds_the_artifacts_of_every_platform_row():
     # given
-    steps = _steps("code_testing.yml", "check_and_coverage")
+    workflow_jobs = jobs("code_testing.yml")
+    steps = list(workflow_jobs["build"]["steps"])
 
     # when
-    smoke = _index(steps, _runs(SMOKE))
+    build = _index(steps, _runs(BUILD_COMMAND))
     upload = _index(steps, _uses_dist("upload-artifact"))
+    uploaders = [
+        job_id
+        for job_id, job in workflow_jobs.items()
+        if any(_uses_dist("upload-artifact")(step) for step in job["steps"])
+    ]
 
     # then
-    assert smoke < upload
+    assert build < upload
+    assert uploaders == ["build"]
+    assert workflow_jobs["platform_testing"]["needs"] == "build"
 
 
 def test_every_platform_row_smokes_the_same_artifacts():

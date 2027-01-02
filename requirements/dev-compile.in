@@ -16,6 +16,7 @@ pytest-cov
 pytest-env
 pytest-mock
 pytest-timeout
+pytest-xdist
 pyyaml
 shellcheck-py
 strip-ansi

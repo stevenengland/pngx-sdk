@@ -9,6 +9,8 @@ from typing import Iterator
 
 import pytest
 
+from tests.e2e._server_groups import FIRST_GROUP, GROUPS
+
 REPO_ROOT = Path(__file__).resolve().parents[2]
 E2E_TARGET = "tests/e2e/test_backend_against_paperless.py"
 
@@ -258,6 +260,55 @@ def test_compose_cmd_adds_root_when_no_targets():
     cmd = tests_runner._compose_cmd(argv, has_targets=False)
 
     assert "." in cmd
+
+
+def test_a_run_without_targets_uses_every_cpu():
+    cmd = tests_runner._compose_cmd([], has_targets=False)
+
+    assert cmd[cmd.index("-n") + 1] == "auto"
+    assert cmd[cmd.index("--dist") + 1] == "loadgroup"
+
+
+def test_an_e2e_run_starts_one_worker_for_each_group_of_servers():
+    cmd = tests_runner._compose_cmd(["--e2e"], has_targets=False)
+
+    groups = {FIRST_GROUP, *GROUPS.values()}
+    assert cmd[cmd.index("-n") + 1] == "auto"
+    assert cmd[cmd.index("--maxprocesses") + 1] == str(len(groups))
+
+
+def test_every_file_with_a_group_of_servers_exists():
+    missing = [name for name in GROUPS if not (REPO_ROOT / "tests/e2e" / name).exists()]
+
+    assert missing == []
+
+
+@pytest.mark.parametrize(
+    "argv",
+    [
+        pytest.param([], id="unit"),
+        pytest.param(["--all"], id="all"),
+        pytest.param(["--e2e", "-n", "8"], id="own-number"),
+        pytest.param(["--e2e", "-n8"], id="own-number-in-one-word"),
+        pytest.param(["--e2e", "--numprocesses=8"], id="own-number-in-long-form"),
+    ],
+)
+def test_other_runs_have_no_limit_on_the_workers(argv):
+    cmd = tests_runner._compose_cmd(argv, has_targets=False)
+
+    assert "--maxprocesses" not in cmd
+
+
+def test_a_run_of_targets_stays_in_one_process():
+    cmd = tests_runner._compose_cmd(["tests/unit/test_foo.py"], has_targets=True)
+
+    assert "-n" not in cmd
+
+
+def test_the_caller_has_the_last_word_on_the_number_of_workers():
+    cmd = tests_runner._compose_cmd(["-n", "0"], has_targets=False)
+
+    assert cmd[-2:] == ["-n", "0"]
 
 
 def test_build_marker_args_targets_also_set_artifact_collect():

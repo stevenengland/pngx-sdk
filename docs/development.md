@@ -106,6 +106,11 @@ python ./tools/tests.py               # Full pytest output
 
 The unit run needs 90% coverage. A run of single files skips that check.
 
+A run without a path uses one worker per CPU, through
+[pytest-xdist](https://pytest-xdist.readthedocs.io/). So a test must not depend on
+another one, nor on its order. Pass `-n 0` to run everything in one process. A run
+of single files always does.
+
 Most tests in `tests/cli/` run `pngx` in the test process, so that coverage and
 mockito see it. A test that needs a real process, for example to send a signal,
 starts one.
@@ -126,6 +131,10 @@ German, because the language decides what `--query` finds, and it refuses a file
 it already has. It reads only the first two pages of a scan, so that a test can show
 missing text.
 
+The files form three groups that run side by side. Each group starts servers of its
+own, which takes up to six of them and about 4 GB of memory. `tests/e2e/_server_groups.py`
+assigns the groups. Put a new file into the one that takes the least time.
+
 ### Artifact tier
 
 `tests/artifacts/` installs the built wheel and the built sdist into fresh
@@ -143,8 +152,10 @@ files. It runs only when you name a target inside `tests/artifacts`, so no
 other run creates virtual environments. The installs bypass pip's cache, so
 they never pick up a wheel from an earlier build.
 
-CI builds the package once. Every platform and Python version then tests that
-same build.
+In a pull request, one job builds the package for every platform and Python version.
+They all test that same build, and they start while `check_and_coverage` is still
+running. That job builds and tests a package of its own, because it is the only
+required check.
 
 ## The documentation contract
 
