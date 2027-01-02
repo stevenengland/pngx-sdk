@@ -40,12 +40,16 @@ def paperless(
 def closed_port() -> Iterator[int]:
     """A local port nobody listens on.
 
-    The socket stays bound, or the stub server of a parallel worker could get
-    the port before the test is done.
+    It belongs to the near end of an open connection. So the stub server of a
+    parallel worker cannot get it before the test is done. A socket that is only
+    bound would keep the port too, but macOS lets a client wait there.
     """
-    with socket.socket() as probe:
-        probe.bind(("127.0.0.1", 0))
-        yield int(probe.getsockname()[1])
+    loopback = ("127.0.0.1", 0)
+    with socket.create_server(loopback) as server:
+        with socket.create_connection(
+            server.getsockname(), source_address=loopback
+        ) as taken:
+            yield int(taken.getsockname()[1])
 
 
 @pytest.fixture(autouse=True)
