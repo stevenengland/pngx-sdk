@@ -38,9 +38,12 @@ the keyring and the memory of `pngx` as well.
 6. Reading never creates a key and never rewrites a file. An unencrypted file is
    encrypted by the next login.
 7. A keyring that is missing, locked, broken or silent for 30 seconds counts as no
-   source. So does one that the library does not recommend, because that stores
-   nothing or stores it in the clear.
-8. `auth logout` leaves the key in the keyring.
+   source.
+8. `pngx` uses the keyrings of the systems only: the macOS Keychain, the Windows
+   Credential Manager, the Secret Service and KWallet. Other plugins of the library can
+   store in the clear. Some ask for a password on the terminal. When `pngx` stops
+   waiting for such a one, the terminal stays without echo.
+9. `auth logout` leaves the key in the keyring.
 
 The file stays JSON. Version 2 looks like this:
 

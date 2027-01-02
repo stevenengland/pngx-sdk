@@ -10,11 +10,24 @@ import os
 
 import keyring
 from keyring.backend import KeyringBackend
+from keyring.backends import SecretService, Windows, chainer, kwallet, libsecret, macOS
 from keyring.errors import NoKeyringError
 
 _SERVICE = "pngx"
 _ENTRY = "stored login key"
 _KEY_BYTES = 32
+
+# The keyrings of the systems, and the backend that asks all of them. They ask a
+# person in a window of their own. Others may store in the clear. They may also ask
+# on the terminal, and leave it without echo when ``pngx`` stops waiting.
+_ACCEPTED = (
+    macOS.Keyring,
+    Windows.WinVaultKeyring,
+    SecretService.Keyring,
+    libsecret.Keyring,
+    kwallet.DBusKeyring,
+    chainer.ChainerBackend,
+)
 
 # Without a handler of its own, Python writes the warnings of the library and
 # the errors of its plugins to stderr.
@@ -42,20 +55,17 @@ def read_or_create_key() -> bytes | None:
 
 
 def _open_keyring() -> KeyringBackend:
-    keyring.core.init_backend(limit=_is_recommended)
+    # The library passes the limit on to the chainer.
+    keyring.core.init_backend(limit=_is_accepted)
     opened = keyring.get_keyring()
     # The limit does not hold for a backend that the user has configured.
-    if not _is_recommended(opened):
+    if not _is_accepted(opened):
         raise NoKeyringError
     return opened
 
 
-def _is_recommended(backend: KeyringBackend) -> bool:
-    """Leave out the backends that store nothing, or store it in the clear.
-
-    The library gives them a priority below 1.
-    """
-    return backend.priority >= 1
+def _is_accepted(backend: KeyringBackend) -> bool:
+    return isinstance(backend, _ACCEPTED)
 
 
 def _key_in(opened: KeyringBackend) -> bytes | None:

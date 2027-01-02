@@ -78,7 +78,8 @@ has one:
 1. `PNGX_MASTER_PASSWORD`, used exactly as it is set. An empty variable counts as
    unset. It has no flag and no place in `config.toml`.
 2. The keyring of the system: the macOS Keychain, the Windows Credential Manager, or
-   the Secret Service or KWallet on Linux. The first login makes a random key there,
+   the Secret Service or KWallet on Linux. Other plugins of the Python library
+   `keyring` are not used. The first login makes a random key there,
    under the name `pngx`.
 
 Without a key the token is stored unencrypted, and `auth login` gives the warning

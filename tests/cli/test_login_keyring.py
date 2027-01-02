@@ -2,6 +2,7 @@
 
 import base64
 import json
+import os
 import pathlib
 import subprocess
 import sys
@@ -12,7 +13,7 @@ import pytest
 from pngx_sdk._encryption._keyring_key import (  # private-import-allow: no command waits half a minute in a test
     KeyringKey,
 )
-from tests._keyring_backends import WorkingKeyring
+from tests._keyring_backends import ForeignKeyring, WorkingKeyring, offer
 from tests.backend._stub_server import StubPaperless
 from tests.cli._finished_run import FinishedRun
 
@@ -83,7 +84,7 @@ def test_a_password_set_later_does_not_lock_the_login_out(
 @pytest.mark.parametrize(
     "backend",
     [
-        "PlainFileKeyring",
+        "ForeignKeyring",
         "ForgetfulKeyring",
         "LockedKeyring",
         "ReadOnlyKeyring",
@@ -117,7 +118,7 @@ def test_a_login_without_a_usable_keyring_is_stored_in_the_clear_with_a_warning(
 
 
 @pytest.mark.parametrize(
-    "backend", ["PlainFileKeyring", "LockedKeyring", "MissingKeyring"]
+    "backend", ["ForeignKeyring", "LockedKeyring", "MissingKeyring"]
 )
 def test_a_login_whose_keyring_is_gone_stays_locked(
     pngx: Pngx,
@@ -136,6 +137,32 @@ def test_a_login_whose_keyring_is_gone_stays_locked(
     assert "pngx auth login" in error["message"]
     assert "sesame" not in run.stdout + run.stderr
     assert paperless.authorizations == []
+
+
+@pytest.mark.parametrize("chosen", [None, "keyring.backends.chainer.ChainerBackend"])
+def test_a_plugin_that_could_ask_on_the_terminal_is_never_used(
+    pngx: Pngx,
+    log_in: Pngx,
+    paperless: StubPaperless,
+    monkeypatch: pytest.MonkeyPatch,
+    use_keyring: UseKeyring,
+    chosen: str | None,
+) -> None:
+    """Neither on its own nor as a part of the chain of the library."""
+    use_keyring("WorkingKeyring")
+    monkeypatch.delenv("PYTHON_KEYRING_BACKEND")
+    if chosen:
+        monkeypatch.setenv("PYTHON_KEYRING_BACKEND", chosen)
+    offer(ForeignKeyring, WorkingKeyring)
+
+    login = log_in(paperless.url)
+    status = pngx("auth", "status", "--json")
+
+    assert login.stderr == ""
+    assert status.exit_code == 0
+    assert status.item["login_encrypted"] is True
+    assert ForeignKeyring.requests == []
+    assert WorkingKeyring.requests != []
 
 
 @pytest.mark.parametrize("entry", [None, "", "no key", "c2hvcnQ="])
@@ -187,6 +214,29 @@ def test_the_library_is_not_even_loaded_before_it_is_needed() -> None:
     assert answer.stdout.strip() == "False"
 
 
+@pytest.mark.timeout(30)
+def test_the_log_of_the_library_stays_out_of_the_output(
+    paperless: StubPaperless, use_keyring: UseKeyring
+) -> None:
+    """Python prints what no handler takes. The test process has handlers."""
+    use_keyring("ChattyKeyring")
+    repository = str(pathlib.Path(__file__).parents[2])
+    login = ("auth", "login", "--token-stdin", "--url", paperless.url)
+
+    run = subprocess.run(
+        [sys.executable, "-m", "pngx_sdk", *login],
+        input=_TOKEN,
+        env={**os.environ, "PYTHONPATH": repository},
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        check=True,
+    )
+
+    assert "encrypted token" in run.stdout
+    assert run.stderr == ""
+
+
 def test_a_keyring_that_never_answers_does_not_hold_a_run(
     use_keyring: UseKeyring,
 ) -> None:
@@ -196,4 +246,4 @@ def test_a_keyring_that_never_answers_does_not_hold_a_run(
     answers = (key.existing, key.existing_or_new())
 
     assert answers == (None, None)
-    assert KeyringKey().seconds <= 30
+    assert 10 <= KeyringKey().seconds <= 30, "a person types a password in it"

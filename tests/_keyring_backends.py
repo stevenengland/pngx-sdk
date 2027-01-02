@@ -1,41 +1,62 @@
-"""Keyrings for the tests. ``PYTHON_KEYRING_BACKEND`` chooses one of them."""
+"""Keyrings for the tests. ``PYTHON_KEYRING_BACKEND`` chooses one of them.
 
+``pngx`` accepts the keyrings of the system only. The fakes therefore derive
+from one of them and replace everything that would reach it.
+"""
+
+import logging
 import threading
 
+from keyring import backend, core
 from keyring.backend import KeyringBackend
+from keyring.backends import SecretService
 from keyring.compat import properties
-from keyring.errors import KeyringLocked
+from keyring.errors import KeyringLocked, PasswordDeleteError
+from mockito import when
 
 
-class _KeyringWithEntries(KeyringBackend):
+class _Entries:
     """Holds the entries of one test and a record of what was asked."""
 
     entries: dict[tuple[str, str], str] = {}
     requests: list[str] = []
 
+    def set_password(self, service: str, username: str, password: str) -> None:
+        self.answer("set")
+        self.entries[service, username] = password
+
+    def delete_password(self, service: str, username: str) -> None:
+        self.answer("delete")
+        if self.entries.pop((service, username), None) is None:
+            raise PasswordDeleteError(service)
+
+    def answer(self, request: str) -> None:
+        """Take a request. A subclass fails here or has another side effect."""
+        self.requests.append(request)
+
+
+class _ReadableEntries(_Entries):
     @properties.classproperty
     def priority(cls) -> float:
         return 5
 
-    def set_password(self, service: str, username: str, password: str) -> None:
-        self.requests.append("set")
-        self.entries[service, username] = password
-
-
-class WorkingKeyring(_KeyringWithEntries):
-    """Gives back what it was given."""
-
     def get_password(self, service: str, username: str) -> str | None:
-        self.requests.append("get")
+        self.answer("get")
         return self.entries.get((service, username))
 
 
-class PlainFileKeyring(WorkingKeyring):
-    """Stands for a backend that the library does not recommend."""
+class WorkingKeyring(_ReadableEntries, SecretService.Keyring):
+    """Gives back what it was given."""
+
+
+class ForeignKeyring(_ReadableEntries, KeyringBackend):
+    """A plugin that works well. It could still ask on the terminal."""
+
+    requests: list[str] = []
 
     @properties.classproperty
     def priority(cls) -> float:
-        return 0.5
+        return 9
 
 
 class ForgetfulKeyring(WorkingKeyring):
@@ -48,20 +69,34 @@ class ForgetfulKeyring(WorkingKeyring):
 class LockedKeyring(WorkingKeyring):
     """Stays locked, and its error quotes what it must not."""
 
-    def get_password(self, service: str, username: str) -> str | None:
+    def answer(self, request: str) -> None:
         raise KeyringLocked("sesame")
 
 
 class ReadOnlyKeyring(WorkingKeyring):
-    """Fails on a new entry with an error that is not one of the library."""
+    """Fails on a change with an error that is not one of the library."""
 
-    def set_password(self, service: str, username: str, password: str) -> None:
-        raise OSError(password)
+    def answer(self, request: str) -> None:
+        if request != "get":
+            raise OSError("sesame")
 
 
 class SilentKeyring(WorkingKeyring):
     """Waits for a person who never comes."""
 
-    def get_password(self, service: str, username: str) -> str | None:
+    def answer(self, request: str) -> None:
         threading.Event().wait()
-        return super().get_password(service, username)
+
+
+class ChattyKeyring(WorkingKeyring):
+    """Writes to the log of the library, as its own code and its plugins do."""
+
+    def answer(self, request: str) -> None:
+        logging.getLogger("keyring").error("sesame")
+
+
+def offer(*keyrings: type[KeyringBackend]) -> None:
+    """Let the library find these on the machine, and nothing it really has."""
+    installed = [found() for found in keyrings]
+    when(backend).get_all_keyring().thenReturn(installed)
+    when(core).load_config().thenReturn(None)
