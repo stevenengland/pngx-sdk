@@ -2,8 +2,8 @@
 #
 # Install everything a checkout needs for development.
 #
-#   tools/setup_dev.sh          into the Python on the PATH (container, cloud)
-#   tools/setup_dev.sh --venv   into .venv, created when missing (VM, laptop)
+#   tools/setup_dev.sh          into the Python on the PATH (dev container)
+#   tools/setup_dev.sh --venv   into .venv, created when missing (VM, laptop, cloud)
 #
 # The devcontainer, the dedicated VM and the cloud environment all run this
 # one script, so an install step has a single home. Running it again is safe.
