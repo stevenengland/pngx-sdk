@@ -238,10 +238,11 @@ a token only when the server confirms it. No other command asks a question.
 
 The stored token is encrypted when there is a key for it. The key comes from
 `PNGX_MASTER_PASSWORD`, otherwise from a random key in the keyring of the system. Every
-login makes a random key of its own. The next login or `auth logout` deletes it. Without
-either, the token is stored unencrypted and `auth login` warns, so that automation goes
-on working. It never replaces an encrypted login that way, but ends with
-`not_configured`. A login that cannot be unlocked ends the run with the same code. The
+login makes a random key of its own. The next login or `auth logout` deletes it. The key is
+made before the token is asked for. Without either, the token is stored unencrypted and
+`auth login` warns, so that automation goes on working. It never replaces a login that way
+that is encrypted or may be, but ends with `not_configured`. Two runs never change the
+login at the same time. A login that cannot be unlocked ends the run with the same code. The
 [decision record](decisions/encrypt-the-stored-token-at-rest.md) gives the reasons.
 
 File permissions protect the file as well. The directory has mode 0700 and the

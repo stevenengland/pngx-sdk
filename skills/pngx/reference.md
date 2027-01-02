@@ -49,7 +49,8 @@ Logged in to https://paperless.example.com. The encrypted token is stored in /ho
 
 The token is encrypted when there is a master password or a keyring. Otherwise it is
 stored unencrypted, with the warning `unencrypted_login`. When an encrypted login is
-already stored, the command ends with `not_configured` instead and asks nothing. The
+already stored, or a file that may be one, the command ends with `not_configured` instead
+and asks nothing. The
 [conventions](conventions.md#the-stored-login) say where the key comes from.
 
 With `--json` the item has `url`, `login_file`, `login_encrypted` and `key_source`. The
@@ -88,7 +89,8 @@ pngx auth logout
 
 With nothing stored it succeeds and says so. It also removes a damaged file and one
 that cannot be unlocked. It succeeds even when the keyring does not delete the key, and
-waits 30 seconds at most for it. With `--json` the item has `login_file` and `removed`:
+waits 30 seconds for each answer of the keyring. Old copies of the file may still open, see
+the [conventions](conventions.md#the-stored-login). With `--json` the item has `login_file` and `removed`:
 
 ```json
 {
@@ -170,8 +172,8 @@ The item has these keys:
 | `url_source` | `flag`, `environment`, `config_file`, `stored_login` or `null` |
 | `token_source` | `environment`, `stored_login` or `null` |
 | `login_file` | Where a stored login belongs. The file need not exist. |
-| `login_encrypted` | `true` or `false` for the token in that file. `null` when there is no such file or it is damaged. |
-| `key_source` | `password` or `keyring` for the key of that file. `null` when the token is not encrypted or the file does not say it. |
+| `login_encrypted` | `true` or `false` for the token in that file. `null` when there is no such file, or when it is damaged or cannot be read. |
+| `key_source` | `password` or `keyring` for the key of that file. `null` when `login_encrypted` is not `true`. |
 | `token_accepted` | `true`, `false` after a rejection, `null` when nobody knows |
 
 `stored_login` says that the value comes from the file of the stored login. The

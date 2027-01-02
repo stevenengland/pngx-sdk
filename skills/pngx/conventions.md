@@ -84,13 +84,19 @@ has one:
 
 Without a key the token is stored unencrypted, and `auth login` gives the warning
 `unencrypted_login`. Whoever can read such a file has the token. A keyring that is
-missing, locked or broken counts as no source. `pngx` waits 30 seconds for an answer
-of the keyring.
+missing, locked, broken or does not keep a new key counts as no source. `pngx` waits 30
+seconds for an answer of the keyring.
 
-An encrypted login is never replaced by an unencrypted one. Without a key, `auth login`
-then ends with `not_configured` and leaves the file as it was. Unlock the keyring or set
-`PNGX_MASTER_PASSWORD`. To store the token without encryption, run `pngx auth logout`
-first.
+An encrypted login is never replaced by an unencrypted one. The same holds for a file that
+is damaged or cannot be read, because it may be encrypted. Without a key, `auth login` then
+ends with `not_configured` and leaves the file as it was. It does so before it asks for the
+token. Unlock the keyring or set `PNGX_MASTER_PASSWORD`. To store the token without
+encryption, run `pngx auth logout` first.
+
+`auth login` and `auth logout` change the file one run at a time. They lock the file
+`credentials.lock` next to it, which is empty and stays there. A run that waits ten seconds
+for the lock, or that cannot lock the file, ends with `local_file` and changes nothing.
+Other commands never wait for it.
 
 A master password takes 64 MiB of memory. A machine that cannot use the password gives
 `not_configured`, and the token is not stored.
@@ -107,13 +113,24 @@ encrypts it. The encryption protects the token in backups and on a lost disk. It
 not protect it from a program that runs under the account of the user.
 
 A new login deletes the key of the login it replaces, and `auth logout` deletes the key
-with the file. A copy of the old file then opens nothing. Neither command fails when the
+with the file. The key goes only when it opens that login. Neither command fails when the
 keyring does not delete the key. Such a key opens nothing without the file.
+
+A new login or a logout does not make old copies of the file useless, such as those in a
+backup:
+
+- A copy with a key from the keyring opens nothing once the key is deleted. It still opens
+  when that failed, or when a copy of the keyring has the key.
+- A copy with a master password still opens with that password.
+- A copy of an unencrypted file shows the token.
+
+To invalidate every copy, remove the token in Paperless-ngx.
 
 A run needs the file only when the variables, flags and `config.toml` do not
 give it everything. It then refuses a file that other users can read, and names
-the command that repairs it. It refuses a damaged file and asks for a new
-login. A file over 64 KiB and one that is no regular file count as damaged. With the address and the token in variables, a run never asks the keyring.
+the command that repairs it. It refuses a damaged file and one that it cannot
+read, and says what to do. A file over 64 KiB and one that is no regular file count as
+damaged. With the address and the token in variables, a run never asks the keyring.
 
 ## JSON format
 
@@ -215,7 +232,7 @@ the reason instead.
 | 18 | `unconfirmed` | The change was sent and may have been made. Look before you try again | no |
 | 19 | `processing_failed` | The server could not process the file. The message has its reason | no |
 | 20 | `partial_failure` | Some documents succeeded, others failed. `items` has the result of each | no |
-| 21 | `local_file` | A local file is missing, unreadable or in the way | no |
+| 21 | `local_file` | A local file is missing, unreadable, locked or in the way | no |
 | 22 | `unreadable_pdf` | The file of the document cannot be read by page. The message says why | no |
 | 130 | `interrupted` | Stopped with Ctrl-C | no |
 

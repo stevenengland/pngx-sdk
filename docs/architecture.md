@@ -40,8 +40,13 @@ internal. It may change without notice. No Python API is promised yet.
 | `_cli/_changes/_common_reason.py` | The one reason behind a run in which nothing succeeded. `edit` and `download` use it. |
 | `_cli/_auth/` | The `auth` group: the `login`, `status` and `logout` commands, what `login` asks, and the one request to the server. |
 | `_cli/_settings/` | Flags, environment and `config.toml`, the settings directory, the stored login, and the binding of a token to its server. |
-| `_cli/_settings/_credentials_file.py` | The stored login: what it says, and how it is read, replaced and deleted together with its key. |
-| `_cli/_settings/_private_file.py` | `PrivateFile`, which reads a small regular file, knows its access rights and replaces it in one step. |
+| `_cli/_settings/_credentials_file.py` | `CredentialsFile`, which looks at the stored login, starts its replacement and deletes it together with its key. |
+| `_cli/_settings/_login_replacement.py` | `LoginReplacement`, the way of a new login into the file: the key first, the change under the lock, and the key taken back when nothing was stored. |
+| `_cli/_settings/_replacement_policy.py` | The one place that says when a login may be stored in the clear. |
+| `_cli/_settings/_login_lock.py` | The lock that lets one run at a time change the login, on every system. |
+| `_cli/_settings/_stored_login.py`, `_stored_state.py` | `StoredLogin`, one look at the file, and what it shows without a key. |
+| `_cli/_settings/_login_snapshot.py` | `LoginSnapshot`, the one look and the one unlocking of a run. |
+| `_cli/_settings/_private_file.py`, `_private_text.py` | `PrivateFile`, which reads a small regular file with its access rights through one opening, and replaces it in one step. |
 | `_cli/_settings/_login_entries.py` | The format of `credentials.json`, with and without encryption. |
 | `_cli/_output/` | The run report, the table, the error object, the warning codes, the exit code table and the removal of control characters. |
 | `_cli/_output/_field_cell.py` | The value of a custom field as a table shows it. |
@@ -92,6 +97,7 @@ internal. It may change without notice. No Python API is promised yet.
 | `_pdf/_read_limits.py` | `ReadLimits`, the limits of time, memory and unpacked bytes for one read. |
 | `_pdf/_resource_limit.py` | `run_within`, the limit of time and memory around the whole read. |
 | `_encryption/_secret_box.py` | `SecretBox`, which encrypts a secret together with the readable entries of its file, and decrypts it. It chooses the source of the key. |
+| `_encryption/_sealed_entries.py`, `_sealing_key.py` | What the entries of an encrypted secret have to be, and a key that was made for a new one. |
 | `_encryption/_password_key.py` | From the master password to a key, with Argon2id. |
 | `_encryption/_keyring_keys.py` | `KeyringKeys`, which takes every failure of the keyring, and a wait that is too long, for a missing key. |
 | `_encryption/_system_keyring.py` | The random keys in the keyring of the system, one for every login, and the backends of the library that count. Loaded only when a run needs it. |
@@ -187,9 +193,17 @@ when the environment leaves a gap. A run without that gap therefore never asks t
 keyring.
 
 `auth login` brings a login of its own, which is not stored yet. It is the only
-caller of `Settings.connection_with()` from outside `Settings`. It calls
-`Settings.check()` before it asks anything. It stores the login only when the
-server confirms the token.
+caller of `Settings.connection_with()` from outside `Settings`. It follows this order:
+
+1. It calls `Settings.check()`.
+2. `LoginReplacement` makes the key and asks the policy. Both can end the run.
+3. It asks for the token, and the server has to confirm it.
+4. `LoginReplacement.commit()` takes the lock, reads the stored login again, asks the
+   policy again and replaces the file.
+5. Without the lock, it deletes the key of the login that was replaced.
+
+A run that ends before the fourth step is done takes the new key back. `auth logout` takes
+the same lock around its look at the file and the deletion.
 
 A command raises a failure and never prints one. `run_cli` prints the error
 object next to whatever the report already holds. A failure that no server
