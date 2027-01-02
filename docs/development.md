@@ -199,7 +199,8 @@ notes and check the [adapter](architecture.md#replacing-pypaperless).
 So is a new major of `pypdf`. Run `tests/pdf/` after it. A new major of `cryptography`
 should not wait, because only the newest version gets security fixes. Its lower bound
 stays at version 48, because later ones have no wheels for Intel Macs and 32-bit
-Windows. Set the bound back when Renovate raises it.
+Windows. Renovate therefore raises only its upper bound, for a new major. A smaller
+update moves the lock alone.
 
 ### Upgrading pip-tools
 
