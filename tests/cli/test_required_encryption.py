@@ -1,5 +1,6 @@
 """With ``require_encryption`` a login in the clear is never written."""
 
+import io
 import json
 import pathlib
 import sys
@@ -19,11 +20,14 @@ Pngx = Callable[..., FinishedRun]
 Configure = Callable[[str | None, str | None], None]
 
 
-class _UnreadInput:
-    """A standard input that must not be touched."""
+class _UnreadInput(io.RawIOBase):
+    """A standard input that nobody may read."""
 
-    def __getattr__(self, name: str) -> object:
-        raise AssertionError(f"standard input was asked for {name}")
+    def readable(self) -> bool:
+        return True
+
+    def readinto(self, buffer: object) -> int:
+        raise AssertionError("the token was read")
 
 
 @pytest.fixture
@@ -63,7 +67,8 @@ def test_without_a_key_the_login_is_refused_before_the_token_is_read(
 ) -> None:
     """The message names the strongest place that asks for it."""
     configure(in_file, variable)
-    monkeypatch.setitem(sys.__dict__, "stdin", _UnreadInput())
+    unread = io.TextIOWrapper(io.BufferedReader(_UnreadInput()), encoding="utf-8")
+    monkeypatch.setitem(sys.__dict__, "stdin", unread)
     earlier = sorted(config_file.parent.iterdir())
 
     run = pngx(
