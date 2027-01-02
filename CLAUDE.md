@@ -32,9 +32,10 @@ step.
 
 - Dev container: runs it by itself. Deps are in the system Python. Use `pip`,
   no `venv`/`pipx`/`uv`/`poetry`.
-- Cloud session: run `tools/setup_dev.sh` if the tools are missing.
 - Dedicated VM or laptop: `tools/setup_dev.sh --venv`, then
   `source .venv/bin/activate` in every shell.
+- Cloud session: the same as a VM, if the tools are missing. Without `--venv`
+  the script fails, because Debian owns the `pip` of the image.
 
 ## Commands
 
