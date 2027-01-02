@@ -41,9 +41,19 @@ class CountingReader(PdfReader):
         cached = super().cache_indirect_object(generation, idnum, *stored, **named)
         # Not earlier: an entry of the stream can refer to the stream itself, and
         # a look at it then loads the stream again and again.
-        if isinstance(cached, StreamObject) and _is_structure(cached):
-            self._unpacked_bytes.unpack(cached)
+        if isinstance(cached, StreamObject):
+            self._count_structure(cached, (generation, idnum))
         return cached
+
+    def _count_structure(self, stream: StreamObject, key: tuple[int, int]) -> None:
+        try:
+            if _is_structure(stream):
+                self._unpacked_bytes.unpack(stream)
+        except Exception:
+            # The library can pass over the error and go on. It must not find
+            # the stream again and unpack it without the count.
+            self.resolved_objects.pop(key, None)
+            raise
 
 
 def _is_structure(stream: StreamObject) -> bool:

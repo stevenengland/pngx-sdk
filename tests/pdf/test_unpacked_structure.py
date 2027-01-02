@@ -1,5 +1,6 @@
 """The library unpacks the structure of a file too, and that counts as well."""
 
+import tracemalloc
 import zlib
 
 import pytest
@@ -55,3 +56,26 @@ def test_a_structure_that_unpacks_to_too_much_ends_the_read(raw: bytes) -> None:
 def test_a_stream_that_names_itself_in_its_entries_is_read(raw: bytes) -> None:
     """Looking at such an entry too early loads the stream again and again."""
     assert [page.text for page in read_pages(raw).pages] == ["Garten"]
+
+
+@pytest.mark.timeout(60)
+def test_nothing_more_is_unpacked_after_the_library_passes_over_the_limit() -> None:
+    """The library goes on when the limit is reached while it searches the file.
+
+    A stream that was refused must not be unpacked at a second look, which the
+    pages bring. All of them would take 100 MB.
+    """
+    raw = pdf_with_packed_structure(
+        *map(str, range(20)), beside_page=5_000_000, catalogue_to_search=True
+    )
+    limits = ReadLimits(unpacked=12_000_000)
+
+    tracemalloc.start()
+    try:
+        with pytest.raises(PdfError, match="It unpacks to more than"):
+            read_pages(raw, limits=limits)
+        most = tracemalloc.get_traced_memory()[1]
+    finally:
+        tracemalloc.stop()
+
+    assert most < 50_000_000

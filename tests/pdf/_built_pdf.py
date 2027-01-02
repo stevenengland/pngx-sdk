@@ -170,6 +170,7 @@ def pdf_with_packed_structure(
     in_index: int = 0,
     in_older_index: int = 0,
     parameters_in_itself: bool = False,
+    catalogue_to_search: bool = False,
 ) -> bytes:
     """A PDF that stores its pages and its index in compressed streams.
 
@@ -183,6 +184,9 @@ def pdf_with_packed_structure(
         in_older_index: How many of them the older index has.
         parameters_in_itself: Whether each object stream names itself as the
             parameters of its filter.
+        catalogue_to_search: Whether the file names no catalogue as its root,
+            so that a reader looks at one object after the other until it
+            finds it, after all pages.
     """
     places = range(4, 4 + 3 * len(texts), 3)
     kids = b" ".join(b"%d 0 R" % place for place in places)
@@ -204,6 +208,9 @@ def pdf_with_packed_structure(
         rows[place] = _index_row(2, place + 2)
     older = 4 + 3 * len(texts)
     objects[older] = _index(bytes(7 + in_older_index), b"/Size 1")
+    if catalogue_to_search:
+        objects[older + 1] = objects[1]
+        objects[1] = b"<<>>"
     written = b"%PDF-1.7\n"
     for number, each in objects.items():
         rows[number] = _index_row(1, len(written))
