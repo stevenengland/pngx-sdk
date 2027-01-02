@@ -5,6 +5,10 @@ from collections.abc import Iterable, Iterator, Sequence
 from pypdf import PageObject
 from pypdf.generic import ArrayObject, DictionaryObject, PdfObject
 
+# What a part of a page is. A font can be a stream too, so its type does not say.
+FONT = "/Font"
+STREAM = "stream"
+
 
 def entry(holder: PdfObject | None, key: str) -> PdfObject | None:
     """Return what a dictionary holds under a key, or ``None``."""
@@ -33,34 +37,46 @@ class PageParts:
         # forms. Keeping the objects keeps their ids from being used again.
         self._seen: dict[tuple[str, int], PdfObject] = {}
 
-    def unseen_of(self, page: PageObject) -> Iterator[DictionaryObject]:
+    def unseen_of(self, page: PageObject) -> Iterator[tuple[str, DictionaryObject]]:
         """Return the parts of a page that no page before it has.
 
-        These are the content of the page, the form objects that it can draw,
-        its fonts, and the tables and font files that say which characters the
-        codes of a font are. All but the fonts are streams.
+        These are the fonts, and the objects that the library reads as
+        streams: the content of the page, everything that it can draw and is
+        no image, and the tables and font files that say which characters the
+        codes of a font are. One of them can turn out to be no stream.
 
         Args:
             page: The next page of the read.
+
+        Returns:
+            Each part after what it is, ``FONT`` or ``STREAM``.
         """
-        yield from self._unseen("stream", resolved(page.get("/Contents")))
-        # A form brings resources of its own and can name a form that names it.
-        holders: list[PdfObject] = [page]
+        yield from self._streams(resolved(page.get("/Contents")))
+        # A drawn object has resources too and can name one that names it.
+        holders: list[DictionaryObject] = [page]
         while holders:
-            holder = holders.pop()
-            for font in self._unseen_entries(holder, "/Font"):
-                yield font
-                yield from self._unseen("stream", _tables_of(font))
-            for drawn in self._unseen_entries(holder, "/XObject"):
-                if str(entry(drawn, "/Subtype")) == "/Form":
+            # As the library looks them up, so also those of a parent.
+            resources = holders.pop().get_inherited("/Resources")
+            for font in self._unseen_entries(resources, FONT):
+                yield FONT, font
+                yield from self._streams(_tables_of(font))
+            for drawn in self._unseen_entries(resources, "/XObject"):
+                # The library reads all that does not say it is an image.
+                if str(entry(drawn, "/Subtype")) != "/Image":
                     holders.append(drawn)
-                    yield from self._unseen("stream", [drawn])
+                    yield from self._streams([drawn])
+
+    def _streams(
+        self, found: Iterable[PdfObject | None]
+    ) -> Iterator[tuple[str, DictionaryObject]]:
+        for each in self._unseen(STREAM, found):
+            yield STREAM, each
 
     def _unseen_entries(
-        self, holder: PdfObject, kind: str
+        self, resources: PdfObject | None, kind: str
     ) -> Iterator[DictionaryObject]:
-        """Return what the resources of a holder list under a kind."""
-        listed = entry(entry(holder, "/Resources"), kind)
+        """Return what resources list under a kind."""
+        listed = entry(resources, kind)
         for entries in self._unseen(f"list of {kind}", [listed]):
             yield from self._unseen(kind, map(entries.__getitem__, entries))
 

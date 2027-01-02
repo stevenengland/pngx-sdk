@@ -6,7 +6,7 @@ from pypdf import PageObject
 from pypdf.generic import StreamObject
 
 from pngx_sdk._pdf._dropped_forms import DroppedForms
-from pngx_sdk._pdf._page_parts import PageParts
+from pngx_sdk._pdf._page_parts import FONT, PageParts
 from pngx_sdk._pdf._pdf_error import PdfError
 from pngx_sdk._pdf._pdf_page import PdfPage
 from pngx_sdk._pdf._stored_content import is_stored_whole
@@ -63,13 +63,16 @@ class PageReader:
         return text
 
     def _take_in_parts(self, page: PageObject) -> None:
-        for part in self._parts.unseen_of(page):
-            if not isinstance(part, StreamObject):
+        for role, part in self._parts.unseen_of(page):
+            if role == FONT:
                 self._budget.allow_for(part)
-                continue
-            self._unpacked.unpack(part)
-            if not is_stored_whole(part):
-                raise ValueError("The library has repaired a part of the page.")
+            elif isinstance(part, StreamObject):
+                self._take_in_stream(part)
+
+    def _take_in_stream(self, stream: StreamObject) -> None:
+        self._unpacked.unpack(stream)
+        if not is_stored_whole(stream):
+            raise ValueError("The library has repaired a part of the page.")
 
 
 def _can_be_seen(character: str) -> bool:

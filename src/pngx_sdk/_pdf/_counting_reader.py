@@ -38,11 +38,12 @@ class CountingReader(PdfReader):
         **named: PdfObject | None,
     ) -> PdfObject | None:
         """Count a stream of the structure before the library unpacks it."""
-        # The library may pass the object by its name as well.
-        for found in (*stored, *named.values()):
-            if isinstance(found, StreamObject) and _is_structure(found):
-                self._unpacked_bytes.unpack(found)
-        return super().cache_indirect_object(generation, idnum, *stored, **named)
+        cached = super().cache_indirect_object(generation, idnum, *stored, **named)
+        # Not earlier: an entry of the stream can refer to the stream itself, and
+        # a look at it then loads the stream again and again.
+        if isinstance(cached, StreamObject) and _is_structure(cached):
+            self._unpacked_bytes.unpack(cached)
+        return cached
 
 
 def _is_structure(stream: StreamObject) -> bool:

@@ -121,10 +121,11 @@ that are too low. A file with fewer pages than its page tree counts is therefore
 
 `pypdf` repairs a damaged page as far as it can and says nothing, so a part of the text can be
 gone. `pngx` therefore compares the compressed streams behind the text of each page with their
-checksums: the content, the form objects, which can hold a whole text layer, and the tables and
-font files that say which characters the codes of a font stand for. A page with a stream that
-does not fit counts as unreadable. So does a page where `pypdf` leaves out a form object,
-because it cannot read it or because the page draws more than 5000. Only its log tells that.
+checksums: the content, everything that the page can draw and that is no image, such as a form
+object, which can hold a whole text layer, and the tables and font files that say which
+characters the codes of a font stand for. A page with a stream that does not fit counts as
+unreadable. So does a page where `pypdf` leaves out a form object, because it cannot read it
+or because the page draws more than 5000. Only its log tells that.
 In a trial with 1000 damaged variants of one page, this found every variant whose compressed
 content was damaged. On intact files from Paperless-ngx, LibreOffice, Chrome and other programs
 it gave no false alarm. A checksum that is missing at the end is accepted, because the text is

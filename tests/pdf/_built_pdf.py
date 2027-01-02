@@ -165,7 +165,11 @@ def pdf_with_slow_fonts() -> bytes:
 
 
 def pdf_with_packed_structure(
-    *texts: str, beside_page: int = 0, in_index: int = 0, in_older_index: int = 0
+    *texts: str,
+    beside_page: int = 0,
+    in_index: int = 0,
+    in_older_index: int = 0,
+    parameters_in_itself: bool = False,
 ) -> bytes:
     """A PDF that stores its pages and its index in compressed streams.
 
@@ -177,6 +181,8 @@ def pdf_with_packed_structure(
         beside_page: How many blanks each object stream holds after its page.
         in_index: How many bytes that say nothing the index has at its end.
         in_older_index: How many of them the older index has.
+        parameters_in_itself: Whether each object stream names itself as the
+            parameters of its filter.
     """
     places = range(4, 4 + 3 * len(texts), 3)
     kids = b" ".join(b"%d 0 R" % place for place in places)
@@ -189,7 +195,12 @@ def pdf_with_packed_structure(
     for place, text in zip(places, texts, strict=True):
         page = _page(b"%d 0 R" % (place + 1), fonts=b"/F1 3 0 R")
         objects[place + 1] = page_with(text)
-        objects[place + 2] = _object_stream(place, page + b" " * beside_page)
+        parameters = b"/DecodeParms %d 0 R" % (place + 2)
+        objects[place + 2] = _object_stream(
+            place,
+            page + b" " * beside_page,
+            parameters if parameters_in_itself else b"",
+        )
         rows[place] = _index_row(2, place + 2)
     older = 4 + 3 * len(texts)
     objects[older] = _index(bytes(7 + in_older_index), b"/Size 1")
@@ -207,10 +218,10 @@ def pdf_with_packed_structure(
     )
 
 
-def _object_stream(number: int, content: bytes) -> bytes:
+def _object_stream(number: int, content: bytes, more: bytes) -> bytes:
     """A stream that holds the object with this number."""
     header = b"%d 0 " % number
-    entries = b"/Type/ObjStm/N 1/First %d" % len(header)
+    entries = b"/Type/ObjStm/N 1/First %d%b" % (len(header), more)
     return stored(zlib.compress(header + content), entries)
 
 

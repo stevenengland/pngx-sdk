@@ -1,10 +1,12 @@
 """A page whose stored content is damaged is refused, not read in part."""
 
 import zlib
+from collections.abc import Callable
 
 import pytest
 
 from pngx_sdk._pdf._pdf_error import PdfError
+from pngx_sdk._pdf._read_limits import ReadLimits
 from pngx_sdk._pdf._read_pages import read_pages
 from tests.pdf import _built_pdf as built
 
@@ -115,6 +117,71 @@ def test_a_form_the_library_would_repair_is_refused() -> None:
 
     with pytest.raises(PdfError, match="Its page 1 cannot be read."):
         read_pages(raw)
+
+
+def _drawing_another_kind(packed: bytes) -> bytes:
+    """A page that draws an object that is neither a form nor an image."""
+    entries = b"/Type/XObject/Subtype/PS/BBox[0 0 612 792]/Resources<<%s>>"
+    return _page_that_draws_a_form(built.stored(packed, entries % _FONTS))
+
+
+def _drawing_with_a_parent(packed: bytes) -> bytes:
+    """A page that draws a form whose resources are those of its parent.
+
+    The font of these resources reads its codes through a table.
+    """
+    form = built.stored(
+        zlib.compress(built.drawing_of("A")),
+        b"/Type/XObject/Subtype/Form/BBox[0 0 612 792]/Parent 7 0 R",
+    )
+    return _page_that_draws_a_form(
+        form,
+        b"<</Resources<</Font<</F1 8 0 R>>>>>>",
+        built.mapped_font(table=9),
+        built.stored(packed),
+    )
+
+
+_BEHIND_A_DRAWN_OBJECT = [
+    pytest.param(
+        _drawing_another_kind, built.drawing_of("Keller"), id="object-of-another-kind"
+    ),
+    pytest.param(
+        _drawing_with_a_parent,
+        built.character_map("Keller"),
+        id="resources-of-a-parent",
+    ),
+]
+
+
+@pytest.mark.parametrize(("build", "part"), _BEHIND_A_DRAWN_OBJECT)
+def test_everything_the_library_reads_of_a_drawn_object_is_checked(
+    build: Callable[[bytes], bytes], part: bytes
+) -> None:
+    assert read_pages(build(zlib.compress(part))).pages[0].text == "Keller"
+    with pytest.raises(PdfError, match="Its page 1 cannot be read."):
+        read_pages(build(_cut_off(part)))
+
+
+@pytest.mark.parametrize(("build", "part"), _BEHIND_A_DRAWN_OBJECT)
+def test_everything_the_library_reads_of_a_drawn_object_is_counted(
+    build: Callable[[bytes], bytes], part: bytes
+) -> None:
+    raw = build(zlib.compress(part + b" " * 20_000))
+
+    assert read_pages(raw).pages[0].text == "Keller"
+    with pytest.raises(PdfError) as refused:
+        read_pages(raw, limits=ReadLimits(unpacked=10_000))
+    assert str(refused.value) == "It unpacks to more than 10,000 bytes."
+
+
+def test_a_drawn_object_that_is_no_stream_holds_nothing_to_check() -> None:
+    content = built.stored(zlib.compress(b"%s/X1 Do" % built.drawing_of("Garten")))
+    raw = built.pdf_with_objects(
+        content, _FONTS + _FORM, b"<</Type/XObject/Subtype/PS>>"
+    )
+
+    assert read_pages(raw).pages[0].text.strip() == "Garten"
 
 
 def test_a_form_within_a_form_is_checked_too() -> None:
