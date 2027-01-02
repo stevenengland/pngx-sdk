@@ -60,8 +60,9 @@ class Destination:
         return target.absolute()
 
     def _target(self, name: str) -> pathlib.Path:
-        # Without the second test, a directory that is missing would become a file.
-        separators = ("/", os.sep)
-        if os.path.isdir(self.output) or self.output.endswith(separators):
+        # A directory that is missing must not become a file. ``check`` saw the
+        # one for several files, but it can be gone by now.
+        names_a_directory = self.for_several or self.output.endswith(("/", os.sep))
+        if names_a_directory or os.path.isdir(self.output):
             return pathlib.Path(self.output, name)
         return pathlib.Path(self.output)
