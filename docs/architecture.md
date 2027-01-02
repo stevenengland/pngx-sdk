@@ -77,9 +77,11 @@ internal. It may change without notice. No Python API is promised yet.
 | `_pdf/_pdf_text.py`, `_pdf_page.py` | What was read: the number of pages, and the number and the text of each. |
 | `_pdf/_pdf_error.py` | `PdfError`, the one error that leaves the package. |
 | `_pdf/_dropped_forms.py` | `DroppedForms`, which hears from the log of `pypdf` that it left a form object out of a page. |
-| `_pdf/_page_parts.py` | `streams_of`, `forms_of` and `fonts_of`, the streams, form objects and fonts that the text of a page comes from. |
-| `_pdf/_text_budget.py` | `TextBudget`, which ends a read that unpacks more, or collects more text, than any real document holds. |
-| `_pdf/_stored_content.py` | `is_content_whole`, which compares the compressed streams behind the text of a page with their checksums: the content, the form objects and the tables of the fonts. |
+| `_pdf/_page_reader.py` | `PageReader`, which reads one page after the other and refuses a page that is damaged or too much. |
+| `_pdf/_page_parts.py` | `PageParts`, which hands out the streams and fonts that the text of a page comes from, each once per read. |
+| `_pdf/_unpacked_bytes.py` | `UnpackedBytes`, which ends a read that unpacks more than any real document holds. |
+| `_pdf/_text_budget.py` | `TextBudget`, which ends a read that collects more text than any real document holds. |
+| `_pdf/_stored_content.py` | `is_stored_whole`, which compares a compressed stream with its checksum. |
 | `_pdf/_resource_limit.py` | `run_within`, the limit of time and memory around the whole read. |
 
 ## Direction of dependencies

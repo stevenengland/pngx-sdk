@@ -173,6 +173,26 @@ def test_a_character_map_the_library_would_repair_is_refused(fonts_of: bytes) ->
         read_pages(build(_cut_off(table)))
 
 
+def test_one_list_of_fonts_and_forms_is_checked_as_both() -> None:
+    """Nothing forbids a page to name one dictionary for both."""
+    drawing = zlib.compress(built.drawing_of("A"))
+
+    def build(packed: bytes) -> bytes:
+        return built.pdf_with_objects(
+            built.stream(b"/X1 Do"),
+            b"/Font 6 0 R/XObject 6 0 R",
+            b"<</F1 4 0 R/X1 7 0 R>>",
+            built.form(drawing, resources=b"/Font<</F1 8 0 R>>"),
+            built.mapped_font(table=9),
+            built.stored(packed),
+        )
+
+    table = built.character_map("Keller")
+    assert read_pages(build(zlib.compress(table))).pages[0].text == "Keller"
+    with pytest.raises(PdfError, match="Its page 1 cannot be read."):
+        read_pages(build(_cut_off(table)))
+
+
 @pytest.mark.parametrize(
     "drawn",
     [

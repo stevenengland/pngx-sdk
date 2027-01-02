@@ -1,16 +1,14 @@
-"""Whether the content of a page is still as its writer stored it.
+"""Whether a part of a page is still as its writer stored it.
 
 The library repairs a damaged stream as far as it can and says nothing, so a
 part of the text can be gone. The checksum of the stream shows it.
 """
 
 import zlib
-from collections.abc import Iterator
 
-from pypdf import PageObject
-from pypdf.generic import PdfObject, StreamObject
+from pypdf.generic import StreamObject
 
-from pngx_sdk._pdf._page_parts import resolved, streams_of
+from pngx_sdk._pdf._page_parts import resolved
 
 _FLATE = ("/FlateDecode", "/Fl")
 _HEADER_SIZE = 2
@@ -24,32 +22,22 @@ _CHECKSUM_SIZE = 4
 _STEP = 4096
 
 
-def is_content_whole(page: PageObject) -> bool:
-    """Compare the compressed streams behind the text of a page with their checksums.
+def is_stored_whole(stream: StreamObject) -> bool:
+    """Compare a compressed stream with its checksum.
 
-    These are the content of the page, the form objects that it can draw and
-    the tables and font files that say which characters their codes are.
     Damage from before the compression is not found, nor damage in a stream
     that is stored in another way.
 
     Args:
-        page: The page to check.
+        stream: The stream to check.
 
     Returns:
-        ``False`` when a stream is cut off or has other bytes than its writer
-        put there.
+        ``False`` when it is cut off or has other bytes than its writer put
+        there.
     """
-    return all(map(_is_whole, _compressed(streams_of(page))))
-
-
-def _compressed(streams: Iterator[PdfObject | None]) -> Iterator[bytes]:
-    for part in streams:
-        if not isinstance(part, StreamObject):
-            continue
-        filters = map(str, resolved(part.get("/Filter")))
-        if next(filters, None) in _FLATE:
-            # The base class returns the stored bytes. The subclass unpacks them.
-            yield StreamObject.get_data(part)
+    filters = map(str, resolved(stream.get("/Filter")))
+    # The base class returns the stored bytes. The subclass unpacks them.
+    return next(filters, None) not in _FLATE or _is_whole(StreamObject.get_data(stream))
 
 
 def _is_header(header: bytes) -> bool:

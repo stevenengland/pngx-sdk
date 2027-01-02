@@ -2,7 +2,6 @@
 
 import io
 import logging
-import unicodedata
 from collections.abc import Sequence
 from functools import partial
 from itertools import starmap
@@ -12,16 +11,11 @@ from pypdf import PageObject, PdfReader
 from pypdf.errors import FileNotDecryptedError
 from pypdf.generic import DictionaryObject
 
-from pngx_sdk._pdf._dropped_forms import DroppedForms
+from pngx_sdk._pdf._page_reader import PageReader
 from pngx_sdk._pdf._pdf_error import PdfError
-from pngx_sdk._pdf._pdf_page import PdfPage
 from pngx_sdk._pdf._pdf_text import PdfText
 from pngx_sdk._pdf._resource_limit import run_within
-from pngx_sdk._pdf._stored_content import is_content_whole
-from pngx_sdk._pdf._text_budget import TextBudget
 
-# Control and format characters and the separators of lines and paragraphs.
-_UNSEEN = frozenset(("Cc", "Cf", "Zl", "Zp"))
 # The memory blocks of one read. Real documents took up to 3.5 million, and
 # this many are about 1 GB.
 _MOST_BLOCKS = 10_000_000
@@ -73,7 +67,7 @@ def _read(raw: bytes, first: int, last: int | None) -> PdfText:
     if first < 1 or end < first or count < end:
         return PdfText(count, ())
     chosen = enumerate(pages[first - 1 : end], start=first)
-    return PdfText(count, list(starmap(partial(_read_page, TextBudget()), chosen)))
+    return PdfText(count, list(starmap(PageReader().read, chosen)))
 
 
 def _pages_of(raw: bytes) -> Sequence[PageObject]:
@@ -100,27 +94,3 @@ def _listed_pages(raw: bytes) -> Sequence[PageObject]:
     pages = list(reader.pages)
     tree = cast(DictionaryObject, reader.root_object["/Pages"])
     return pages if len(pages) >= cast(int, tree["/Count"]) else ()
-
-
-def _read_page(budget: TextBudget, number: int, page: PageObject) -> PdfPage:
-    try:
-        text = _whole_text(budget, page)
-    except PdfError:
-        raise
-    except Exception:
-        raise PdfError(f"Its page {number} cannot be read.") from None
-    return PdfPage(number, text if any(map(_can_be_seen, text)) else "")
-
-
-def _can_be_seen(character: str) -> bool:
-    """Whether a reader sees anything of it in the text form, which removes the rest."""
-    return not character.isspace() and unicodedata.category(character) not in _UNSEEN
-
-
-def _whole_text(budget: TextBudget, page: PageObject) -> str:
-    dropped = DroppedForms()
-    with dropped:
-        text = budget.read(page)
-    if is_content_whole(page) and not dropped.seen:
-        return text
-    raise ValueError("The library has repaired or left out a part of the page.")

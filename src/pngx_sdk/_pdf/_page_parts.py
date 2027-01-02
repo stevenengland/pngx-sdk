@@ -1,7 +1,6 @@
-"""The objects of a file that the text of one page comes from."""
+"""The objects of a file that the text of its pages comes from."""
 
-from collections.abc import Iterator, Sequence
-from itertools import chain
+from collections.abc import Iterable, Iterator, Sequence
 
 from pypdf import PageObject
 from pypdf.generic import ArrayObject, DictionaryObject, PdfObject
@@ -21,45 +20,63 @@ def resolved(found: PdfObject | None) -> Sequence[PdfObject | None]:
     return [held]
 
 
-def streams_of(page: PageObject) -> Iterator[PdfObject | None]:
-    """Return what the text of a page comes from, as far as it is in streams.
+class PageParts:
+    """Hands out what is behind the text of the pages, each object once per read.
 
-    These are the content of the page, the form objects that it can draw and
-    the tables and font files that say which characters their codes are. An
-    entry that a font lacks is ``None``.
+    Programs that merge documents give all pages one list of everything that
+    any of them draws. Going through it again for every page would take a time
+    that grows with the square of the number of pages.
     """
-    yield from resolved(page.get("/Contents"))
-    yield from forms_of(page)
-    for font in fonts_of(page):
-        yield entry(font, "/ToUnicode")
-        yield entry(entry(font, "/FontDescriptor"), "/FontFile")
+
+    def __init__(self) -> None:
+        # An object can have several roles, such as a list of fonts and of
+        # forms. Keeping the objects keeps their ids from being used again.
+        self._seen: dict[tuple[str, int], PdfObject] = {}
+
+    def unseen_of(self, page: PageObject) -> Iterator[DictionaryObject]:
+        """Return the parts of a page that no page before it has.
+
+        These are the content of the page, the form objects that it can draw,
+        its fonts, and the tables and font files that say which characters the
+        codes of a font are. All but the fonts are streams.
+
+        Args:
+            page: The next page of the read.
+        """
+        yield from self._unseen("stream", resolved(page.get("/Contents")))
+        # A form brings resources of its own and can name a form that names it.
+        holders: list[PdfObject] = [page]
+        while holders:
+            holder = holders.pop()
+            for font in self._unseen_entries(holder, "/Font"):
+                yield font
+                yield from self._unseen("stream", _tables_of(font))
+            for drawn in self._unseen_entries(holder, "/XObject"):
+                if str(entry(drawn, "/Subtype")) == "/Form":
+                    holders.append(drawn)
+                    yield from self._unseen("stream", [drawn])
+
+    def _unseen_entries(
+        self, holder: PdfObject, kind: str
+    ) -> Iterator[DictionaryObject]:
+        """Return what the resources of a holder list under a kind."""
+        listed = entry(entry(holder, "/Resources"), kind)
+        for entries in self._unseen(f"list of {kind}", [listed]):
+            yield from self._unseen(kind, map(entries.__getitem__, entries))
+
+    def _unseen(
+        self, role: str, found: Iterable[PdfObject | None]
+    ) -> Iterator[DictionaryObject]:
+        for each in found:
+            if (
+                isinstance(each, DictionaryObject)
+                and (role, id(each)) not in self._seen
+            ):
+                self._seen[role, id(each)] = each
+                yield each
 
 
-def forms_of(page: PageObject) -> Iterator[PdfObject]:
-    """Return the form objects that a page can draw.
-
-    A form brings resources of its own and can name a form that names it, so
-    each is returned once.
-    """
-    unvisited: list[PdfObject] = [page]
-    seen = set[int]()
-    while unvisited:
-        for drawn in _named(unvisited.pop(), "/XObject"):
-            is_form = str(entry(drawn, "/Subtype")) == "/Form"
-            if is_form and id(drawn) not in seen:
-                seen.add(id(drawn))
-                unvisited.append(drawn)
-                yield drawn
-
-
-def fonts_of(page: PageObject) -> Iterator[PdfObject]:
-    """Return the fonts of a page and of the forms that it can draw."""
-    holders = chain([page], forms_of(page))
-    return chain.from_iterable(_named(holder, "/Font") for holder in holders)
-
-
-def _named(holder: PdfObject, kind: str) -> Iterator[PdfObject]:
-    """Return what the resources of a holder list under a kind."""
-    entries = entry(entry(holder, "/Resources"), kind)
-    if isinstance(entries, DictionaryObject):
-        yield from map(entries.__getitem__, entries)
+def _tables_of(font: DictionaryObject) -> Iterator[PdfObject | None]:
+    """Return the streams that say which characters the codes of a font are."""
+    yield entry(font, "/ToUnicode")
+    yield entry(entry(font, "/FontDescriptor"), "/FontFile")
