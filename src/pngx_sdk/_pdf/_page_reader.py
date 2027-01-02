@@ -6,6 +6,7 @@ from pypdf import PageObject
 from pypdf.generic import StreamObject
 
 from pngx_sdk._pdf._dropped_forms import DroppedForms
+from pngx_sdk._pdf._filter_chain import FilterChain
 from pngx_sdk._pdf._page_parts import FONT, PageParts
 from pngx_sdk._pdf._pdf_error import PdfError
 from pngx_sdk._pdf._pdf_page import PdfPage
@@ -70,8 +71,12 @@ class PageReader:
                 self._take_in_stream(part)
 
     def _take_in_stream(self, stream: StreamObject) -> None:
-        self._unpacked.unpack(stream)
-        if not is_stored_whole(stream):
+        chain = FilterChain(stream)
+        is_whole = chain.is_undone
+        for step in chain.steps():
+            self._unpacked.unpack(step)
+            is_whole = is_whole and is_stored_whole(step)
+        if not is_whole:
             raise ValueError("The library has repaired a part of the page.")
 
 

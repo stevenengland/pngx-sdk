@@ -126,6 +126,10 @@ object, which can hold a whole text layer, and the tables and font files that sa
 characters the codes of a font stand for. A page with a stream that does not fit counts as
 unreadable. So does a page where `pypdf` leaves out a form object, because it cannot read it
 or because the page draws more than 5000. Only its log tells that.
+A stream can go through several filters, such as a text encoding around the compression. Every
+compressed step is checked then, and what each step unpacks to counts for the limit. `pypdf`
+leaves out the last filters when only the first ones have settings. Such a page counts as
+unreadable too.
 In a trial with 1000 damaged variants of one page, this found every variant whose compressed
 content was damaged. On intact files from Paperless-ngx, LibreOffice, Chrome and other programs
 it gave no false alarm. A checksum that is missing at the end is accepted, because the text is

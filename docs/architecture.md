@@ -83,6 +83,7 @@ internal. It may change without notice. No Python API is promised yet.
 | `_pdf/_unpacked_bytes.py` | `UnpackedBytes`, which ends a read that unpacks more than any real document holds. |
 | `_pdf/_text_budget.py` | `TextBudget`, which ends a read that collects more text than any real document holds. |
 | `_pdf/_stored_content.py` | `is_stored_whole`, which compares a compressed stream with its checksum. |
+| `_pdf/_filter_chain.py` | `FilterChain`, which takes a stream with several filters apart, so that each step can be counted and checked. |
 | `_pdf/_read_limits.py` | `ReadLimits`, the limits of time, memory and unpacked bytes for one read. |
 | `_pdf/_resource_limit.py` | `run_within`, the limit of time and memory around the whole read. |
 

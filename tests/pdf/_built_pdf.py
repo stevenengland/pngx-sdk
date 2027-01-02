@@ -33,10 +33,16 @@ def stream(content: bytes) -> bytes:
 
 def stored(packed: bytes, entries: bytes = b"") -> bytes:
     """A stream with bytes that are, or claim to be, compressed already."""
-    return b"<<%s/Length %d/Filter/FlateDecode>>stream\n%s\nendstream" % (
+    return filtered(packed, b"/FlateDecode", entries)
+
+
+def filtered(data: bytes, filters: bytes, entries: bytes = b"") -> bytes:
+    """A stream with bytes that went through a filter, or a list of them, already."""
+    return b"<<%s/Length %d/Filter%s>>stream\n%s\nendstream" % (
         entries,
-        len(packed),
-        packed,
+        len(data),
+        filters,
+        data,
     )
 
 

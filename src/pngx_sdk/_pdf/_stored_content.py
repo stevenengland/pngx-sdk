@@ -23,7 +23,7 @@ def is_stored_whole(stream: StreamObject) -> bool:
     that is stored in another way.
 
     Args:
-        stream: The stream to check.
+        stream: The stream to check, with one filter at most.
 
     Returns:
         ``False`` when it is cut off or has other bytes than its writer put
