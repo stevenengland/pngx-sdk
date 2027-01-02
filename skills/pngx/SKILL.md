@@ -82,8 +82,8 @@ Address and token come from the stored login, or from `PNGX_URL` and
 user sets up the token. The settings are in the
 [conventions](conventions.md#settings).
 
-The stored login can be encrypted. When `pngx` says that it cannot be unlocked, leave
-that to the user. Never ask for the master password in `PNGX_MASTER_PASSWORD`, and
+The stored login can be encrypted. When `pngx` says that it cannot be unlocked, or that
+there is no key for a new login, leave that to the user. Never ask for the master password in `PNGX_MASTER_PASSWORD`, and
 never print it.
 
 Two files go with this one. Read the [reference](reference.md) for the flags,

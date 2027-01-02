@@ -21,19 +21,24 @@ the keyring and the memory of `pngx` as well.
 
 ## Decision
 
-`auth login` encrypts the token when it has a key. It never fails for the lack of one.
+`auth login` encrypts the token when it has a key. It fails for the lack of one only when
+it would replace an encrypted login.
 
 1. The cipher is AES-256-GCM with a new nonce for every login. Every other entry of
    the file is authenticated with the token. Nobody can change the server address in
    the file and have the token sent there.
 2. The key comes from `PNGX_MASTER_PASSWORD` through Argon2id, otherwise from a
    random key of 32 bytes in the keyring of the system. The file names the source.
-   Setting the variable later does not lock out a login with a key in the keyring.
+   Setting the variable later does not lock out a login with a key in the keyring. A
+   new login takes the first source that has a key, and says which one it was.
 3. The costs of Argon2id belong to the code: three passes, four lanes and 64 MiB, the
    second recommendation of RFC 9106. A changed file cannot ask for more. When a machine
    has too little memory or no Argon2id, nothing is stored.
 4. Without a key the token is stored in the clear, with the warning
-   `unencrypted_login`. Scripts on machines without a keyring go on working.
+   `unencrypted_login`. Scripts on machines without a keyring go on working. An
+   encrypted login is the exception. `auth login` then refuses and names the ways out:
+   unlock the keyring, set the variable, or run `auth logout` first. A keyring that is
+   locked for a moment therefore never weakens a login.
 5. A file that cannot be unlocked ends the run with `not_configured`. It is never
    read as an unencrypted one. A wrong key, a change and damage give the same message.
 6. Reading never creates a key and never rewrites a file. An unencrypted file is
@@ -44,9 +49,16 @@ the keyring and the memory of `pngx` as well.
    Credential Manager, the Secret Service and KWallet. Other plugins of the library can
    store in the clear. Some ask for a password on the terminal. When `pngx` stops
    waiting for such a one, the terminal stays without echo.
-9. `auth logout` leaves the key in the keyring.
+9. Every login makes a key of its own in the keyring, under a random id of 16 bytes. The
+   file holds the id as `key_id`. No key is ever overwritten, so two logins at once
+   cannot lose the key of each other. Each key has a service of its own, because the
+   Windows keyring moves the entries of one service around.
+10. Once the new file is in place, `auth login` deletes the key that the replaced file
+    named. `auth logout` deletes the key after the file. Neither fails when the keyring
+    does. An id from the file is used only when it is 32 hexadecimal digits. A changed
+    file therefore never reaches an entry of another program.
 
-The file stays JSON. Version 2 looks like this:
+The file stays JSON. Version 2 looks like this with a password:
 
 ```json
 {
@@ -59,15 +71,17 @@ The file stays JSON. Version 2 looks like this:
 }
 ```
 
-`key_source` is `password` or `keyring`. Only a password has a `salt`. The binary
-values are Base64. The authenticated bytes are the JSON of all entries but
-`ciphertext`, with sorted keys. Another cost or cipher needs another version.
+With a key in the keyring, `key_source` is `keyring`, and `key_id` takes the place of
+`salt`. The binary values are Base64, and the id is hexadecimal. The authenticated bytes
+are the JSON of all entries but `ciphertext`, with sorted keys. Another cost or cipher
+needs another version.
 
 ### Taken from the nextlabs design
 
 AES-256-GCM with an authenticated header, the order of the key sources, Argon2id with
 costs owned by the code, the random key in the keyring, the plain fallback with a
-warning, one message for every failed decryption, and the migration at the next write.
+warning, the refusal to write without a key over an encrypted file, one message for every
+failed decryption, and the migration at the next write.
 
 ### Dropped from it
 
@@ -87,10 +101,10 @@ warning, one message for every failed decryption, and the migration at the next 
 - **Put the token itself into the keyring.** This needs no cipher. Machines without a
   keyring would need a second way of storing, and the file would still have to hold
   the address.
-- **Delete the key at logout.** Old copies of the file in a backup would then be
-  worthless. Settings directories share the key, so the logins in the others would be
-  lost too. A logout would also have to wait for a locked keyring. The token is only
-  worthless once it is removed in Paperless-ngx, and `auth logout` says so.
+- **One key in the keyring for all logins.** This leaves fewer entries behind. Two first
+  logins at once can overwrite the key of each other, and the keyring offers no lock
+  against that. A logout could never delete the key, because another settings directory
+  may use it.
 
 ## Consequences
 
@@ -98,7 +112,12 @@ warning, one message for every failed decryption, and the migration at the next 
   master password in a script next to the file, and a keyring that opens without a
   password.
 - A login with a master password is as strong as that password.
-- A run that uses the login waits up to 30 seconds for a locked keyring.
+- A run that uses the login waits up to 30 seconds for a locked keyring. So does a
+  logout, after it has deleted the file.
+- A key can stay behind in the keyring, when it was locked or `pngx` was stopped. It
+  opens nothing without its file.
+- After a new login or a logout, a copy of the old file opens nothing. A copied settings
+  directory loses its login the same way.
 - Whoever can write the file can replace it with a login of their own. The encryption
   does not prevent that, and the access rights of the directory do.
 - `keyring` and `cryptography` are direct dependencies. The lower bound of

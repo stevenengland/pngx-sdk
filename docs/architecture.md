@@ -40,6 +40,7 @@ internal. It may change without notice. No Python API is promised yet.
 | `_cli/_changes/_common_reason.py` | The one reason behind a run in which nothing succeeded. `edit` and `download` use it. |
 | `_cli/_auth/` | The `auth` group: the `login`, `status` and `logout` commands, what `login` asks, and the one request to the server. |
 | `_cli/_settings/` | Flags, environment and `config.toml`, the settings directory, the stored login, and the binding of a token to its server. |
+| `_cli/_settings/_credentials_file.py` | The stored login: what it says, and how it is read, replaced and deleted together with its key. |
 | `_cli/_settings/_private_file.py` | `PrivateFile`, which reads a small regular file, knows its access rights and replaces it in one step. |
 | `_cli/_settings/_login_entries.py` | The format of `credentials.json`, with and without encryption. |
 | `_cli/_output/` | The run report, the table, the error object, the warning codes, the exit code table and the removal of control characters. |
@@ -85,8 +86,8 @@ internal. It may change without notice. No Python API is promised yet.
 | `_pdf/_resource_limit.py` | `run_within`, the limit of time and memory around the whole read. |
 | `_encryption/_secret_box.py` | `SecretBox`, which encrypts a secret together with the readable entries of its file, and decrypts it. It chooses the source of the key. |
 | `_encryption/_password_key.py` | From the master password to a key, with Argon2id. |
-| `_encryption/_keyring_key.py` | `KeyringKey`, which takes every failure of the keyring, and a wait that is too long, for a missing key. |
-| `_encryption/_system_keyring.py` | The random key in the keyring of the system. Loaded only when a run needs it. |
+| `_encryption/_keyring_keys.py` | `KeyringKeys`, which takes every failure of the keyring, and a wait that is too long, for a missing key. |
+| `_encryption/_system_keyring.py` | The random keys in the keyring of the system, one for every login, and the backends of the library that count. Loaded only when a run needs it. |
 | `_encryption/_key_source.py`, `_secret_box_error.py` | The sources of a key, and `SecretBoxError`, the one error that leaves the package. |
 
 ## Direction of dependencies

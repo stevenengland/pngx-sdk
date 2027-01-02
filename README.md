@@ -72,9 +72,10 @@ access rights of your profile directory protect it. `pngx auth logout` removes i
 `pngx` encrypts the stored token when it has a key. The key is in the keyring of your
 system, such as the macOS Keychain or the Windows Credential Manager. On a machine
 without a keyring, set `PNGX_MASTER_PASSWORD` before you log in and for every later
-run. With neither of them the token is stored unencrypted, and `pngx` warns you. The
-encryption protects the token in backups and on a lost disk. It does not stop a
-program that runs under your own account.
+run. With neither of them the token is stored unencrypted, and `pngx` warns you. It
+never replaces an encrypted token by an unencrypted one. The encryption protects the
+token in backups and on a lost disk. It does not stop a program that runs under your own
+account.
 
 Scripts can use two environment variables instead, `PNGX_URL` and `PNGX_TOKEN`.
 In a Bash shell, `read -rs` takes the token without showing it or keeping it in

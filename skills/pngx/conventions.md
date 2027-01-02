@@ -79,29 +79,36 @@ has one:
    unset. It has no flag and no place in `config.toml`.
 2. The keyring of the system: the macOS Keychain, the Windows Credential Manager, or
    the Secret Service or KWallet on Linux. Other plugins of the Python library
-   `keyring` are not used. The first login makes a random key there,
-   under the name `pngx`.
+   `keyring` are not used. Every login makes a random key of its own there, under a
+   name that starts with `pngx-`.
 
 Without a key the token is stored unencrypted, and `auth login` gives the warning
 `unencrypted_login`. Whoever can read such a file has the token. A keyring that is
 missing, locked or broken counts as no source. `pngx` waits 30 seconds for an answer
 of the keyring.
 
+An encrypted login is never replaced by an unencrypted one. Without a key, `auth login`
+then ends with `not_configured` and leaves the file as it was. Unlock the keyring or set
+`PNGX_MASTER_PASSWORD`. To store the token without encryption, run `pngx auth logout`
+first.
+
 A master password takes 64 MiB of memory. A machine that cannot use the password gives
 `not_configured`, and the token is not stored.
 
 The file says which source has its key. A login that was stored with the master
-password needs that variable in every run that uses it. Without the right key the run
-ends with `not_configured` before any request. The ways out are to provide the key or
-to log in again. The server address in the file is readable, but a changed one is
-refused as well.
+password needs that variable in every run that uses it. A new login without the variable
+takes a key from the keyring. Without the right key the run ends with `not_configured`
+before any request. The way out is to provide the key. When the key is lost, run
+`pngx auth logout` and then `pngx auth login`. The server address in the file is
+readable, but a changed one is refused as well.
 
 An unencrypted file from an earlier version keeps working. The next `auth login`
 encrypts it. The encryption protects the token in backups and on a lost disk. It does
 not protect it from a program that runs under the account of the user.
 
-`auth logout` deletes the file and leaves the key in the keyring. The key opens nothing
-without the file, and another settings directory may use the same key.
+A new login deletes the key of the login it replaces, and `auth logout` deletes the key
+with the file. A copy of the old file then opens nothing. Neither command fails when the
+keyring does not delete the key. Such a key opens nothing without the file.
 
 A run needs the file only when the variables, flags and `config.toml` do not
 give it everything. It then refuses a file that other users can read, and names
@@ -143,6 +150,7 @@ id. A failed item there has an `error` and no `outcome`.
       "token_source": "environment",
       "login_file": "/home/user/.config/pngx/credentials.json",
       "login_encrypted": null,
+      "key_source": null,
       "token_accepted": false
     }
   ],
