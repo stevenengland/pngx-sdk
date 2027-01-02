@@ -1,6 +1,8 @@
 """``credentials.json``, which belongs to ``pngx``."""
 
+import contextlib
 import pathlib
+from collections.abc import Generator
 from dataclasses import dataclass
 
 from pngx_sdk._cli._cli_error_code import CliErrorCode
@@ -37,9 +39,18 @@ class CredentialsFile:
         """Read the file once. This never fails."""
         return StoredLogin.read_from(self.private_file)
 
-    def replacement(self, policy: ReplacementPolicy) -> LoginReplacement:
-        """Prepare a new login in the place of this one."""
-        return LoginReplacement(self.private_file, self.box, policy)
+    @contextlib.contextmanager
+    def replacement(
+        self, policy: ReplacementPolicy
+    ) -> Generator[LoginReplacement, None, None]:
+        """Prepare a new login in the place of this one.
+
+        Raises:
+            CliFailure: When there is no usable key and ``policy`` needs one.
+        """
+        with LoginReplacement(self.private_file, self.box, policy) as replacement:
+            replacement.prepare()
+            yield replacement
 
     def delete(self) -> bool:
         """Remove the stored login, usable or not, and its key in the keyring.

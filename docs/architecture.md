@@ -202,8 +202,14 @@ caller of `Settings.connection_with()` from outside `Settings`. It follows this 
    policy again and replaces the file.
 5. Without the lock, it deletes the key of the login that was replaced.
 
-A run that ends before the fourth step is done takes the new key back. `auth logout` takes
-the same lock around its look at the file and the deletion.
+A run that ends before the fourth step is done takes the new key back, also after Ctrl-C.
+Three things can still leave a key behind that opens nothing:
+
+- The process is killed, or Ctrl-C comes while the keyring answers or the file is replaced.
+- The keyring makes the key after the 30 seconds that `pngx` waits for it.
+- The keyring refuses to delete the key.
+
+`auth logout` takes the same lock around its look at the file and the deletion.
 
 A command raises a failure and never prints one. `run_cli` prints the error
 object next to whatever the report already holds. A failure that no server

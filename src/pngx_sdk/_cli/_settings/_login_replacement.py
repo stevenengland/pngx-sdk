@@ -21,8 +21,8 @@ from pngx_sdk._encryption._secret_box_error import SecretBoxError
 class LoginReplacement:
     """Makes the key first, so that a login fails before it asks for a token.
 
-    Use it with ``with``. A block that ends without a stored login, for
-    whatever reason, takes the new key back.
+    Use it with ``with``, and call ``prepare`` inside the block. A block that ends
+    without a stored login, for whatever reason, takes the new key back.
 
     Attributes:
         private_file: The file to replace.
@@ -37,7 +37,16 @@ class LoginReplacement:
     _may_be_stored: bool = field(default=False, init=False)
 
     def __enter__(self) -> Self:
-        """Prepare the key.
+        """Start without a key, so that no key is ever made outside the block."""
+        return self
+
+    def __exit__(self, *failure: object) -> None:
+        """Take the new key back, unless the file may need it."""
+        if self._key and not self._may_be_stored:
+            self.box.discard_key(self._key)
+
+    def prepare(self) -> None:
+        """Make the key and ask the policy.
 
         Raises:
             CliFailure: When the password cannot be used, or when there is no
@@ -51,12 +60,6 @@ class LoginReplacement:
                 f"The token cannot be encrypted. Nothing was stored. {failed}",
             ) from None
         self._look_at_the_replaced()
-        return self
-
-    def __exit__(self, *failure: object) -> None:
-        """Take the new key back, unless the file may need it."""
-        if self._key and not self._may_be_stored:
-            self.box.discard_key(self._key)
 
     def commit(self, login: Login) -> KeySource | None:
         """Replace the stored login in one step.

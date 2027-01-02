@@ -12,6 +12,7 @@ from collections.abc import Callable
 import pytest
 from mockito import when
 
+from tests._file_opening import watched
 from tests._keyring_backends import WorkingKeyring
 from tests.backend._stub_server import StubPaperless
 from tests.cli._finished_run import FinishedRun
@@ -359,6 +360,26 @@ def test_a_login_that_ends_early_leaves_no_key_behind(
     assert WorkingKeyring.requests == ["set", "get", "delete"]
     assert _keys() == earlier
     assert credentials_file.read_bytes() == stored
+
+
+def test_a_stop_right_after_the_key_was_made_leaves_none_behind(
+    pngx: Pngx,
+    paperless: StubPaperless,
+    credentials_file: pathlib.Path,
+    keyring_login: None,
+) -> None:
+    """Ctrl-C comes at the first look at the stored login, before any question."""
+    earlier = _keys()
+
+    def stop() -> None:
+        raise KeyboardInterrupt
+
+    with watched(credentials_file, before=stop):
+        run = pngx("auth", "login", "--token-stdin", "--url", paperless.url)
+
+    assert run.exit_code == 130
+    assert WorkingKeyring.requests == ["set", "get", "delete"]
+    assert _keys() == earlier
 
 
 def test_a_logout_that_cannot_delete_the_file_keeps_its_key(
