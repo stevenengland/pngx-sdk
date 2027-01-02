@@ -36,7 +36,15 @@ def password_login(
 
 
 @pytest.mark.parametrize(
-    "backend", ["LockedKeyring", "ForeignKeyring", _WITHOUT_A_KEYRING]
+    "backend",
+    [
+        "EmptyChain",
+        "ForeignKeyring",
+        "ForgetfulKeyring",
+        "LockedKeyring",
+        "ReadOnlyKeyring",
+        _WITHOUT_A_KEYRING,
+    ],
 )
 def test_without_any_key_an_encrypted_login_is_not_replaced(
     pngx: Pngx,
@@ -56,6 +64,7 @@ def test_without_any_key_an_encrypted_login_is_not_replaced(
     ways_out = ("nlock the keyring", "PNGX_MASTER_PASSWORD", "`pngx auth logout`")
     assert (run.exit_code, error["code"]) == (2, "not_configured")
     assert [way for way in ways_out if way not in error["message"]] == []
+    assert "sesame" not in run.stdout + run.stderr
     assert credentials_file.read_bytes() == stored
     assert paperless.requests == []
 
@@ -159,26 +168,6 @@ def test_a_damaged_login_may_have_been_encrypted(
     assert "`pngx auth logout`" in refused.stderr
     assert requests == []
     assert repaired.exit_code == 0
-
-
-@pytest.mark.parametrize("backend", ["ReadOnlyKeyring", "ForgetfulKeyring"])
-def test_a_keyring_that_keeps_no_new_key_leaves_the_encrypted_login(
-    log_in: Pngx,
-    paperless: StubPaperless,
-    credentials_file: pathlib.Path,
-    use_keyring: UseKeyring,
-    password_login: None,
-    backend: str,
-) -> None:
-    use_keyring(backend)
-    stored = credentials_file.read_bytes()
-
-    run = log_in(paperless.url, _TOKEN)
-
-    assert run.exit_code == 2
-    assert "`pngx auth logout`" in run.stderr
-    assert "sesame" not in run.stdout + run.stderr
-    assert credentials_file.read_bytes() == stored
 
 
 def test_after_a_logout_the_login_is_stored_in_the_clear(

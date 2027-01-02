@@ -8,6 +8,7 @@ from pngx_sdk._cli._settings._parse import parse_token
 from pngx_sdk._cli._settings._server_address import ServerAddress
 from pngx_sdk._cli._settings._stored_state import StoredState
 from pngx_sdk._encryption._sealed_entries import are_sealed
+from pngx_sdk._encryption._sealing_key import SealingKey
 from pngx_sdk._encryption._secret_box import SecretBox
 
 _VERSION = "version"
@@ -17,11 +18,14 @@ _PLAIN = 1
 _ENCRYPTED = 2
 
 
-def entries_of(login: Login, box: SecretBox) -> Mapping[str, object]:
+def entries_of(
+    login: Login, box: SecretBox, new_key: SealingKey | None
+) -> Mapping[str, object]:
     """Describe a login for the file, encrypted when there is a key."""
     url = login.address.url
-    sealed = box.seal(login.token, {_VERSION: _ENCRYPTED, _URL: url})
-    return sealed or {_VERSION: _PLAIN, _URL: url, _TOKEN: login.token}
+    if new_key is None:
+        return {_VERSION: _PLAIN, _URL: url, _TOKEN: login.token}
+    return box.seal(login.token, {_VERSION: _ENCRYPTED, _URL: url}, new_key)
 
 
 def parse_entries(text: str) -> Mapping[str, object]:

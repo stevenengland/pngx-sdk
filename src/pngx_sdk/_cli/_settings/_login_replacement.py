@@ -1,0 +1,93 @@
+"""One new login on its way into ``credentials.json``."""
+
+import json
+from dataclasses import dataclass, field
+from typing import Self
+
+from pngx_sdk._cli._cli_error_code import CliErrorCode
+from pngx_sdk._cli._cli_failure import CliFailure
+from pngx_sdk._cli._settings._login import Login
+from pngx_sdk._cli._settings._login_entries import entries_of
+from pngx_sdk._cli._settings._private_file import PrivateFile
+from pngx_sdk._cli._settings._replacement_policy import check_login_in_the_clear
+from pngx_sdk._cli._settings._stored_login import StoredLogin
+from pngx_sdk._encryption._key_source import KeySource
+from pngx_sdk._encryption._sealing_key import SealingKey
+from pngx_sdk._encryption._secret_box import SecretBox
+from pngx_sdk._encryption._secret_box_error import SecretBoxError
+
+
+@dataclass(slots=True)
+class LoginReplacement:
+    """Makes the key first, so that a login fails before it asks for a token.
+
+    Use it with ``with``. A block that ends without a stored login, for
+    whatever reason, takes the new key back.
+
+    Attributes:
+        private_file: The file to replace.
+        box: Makes the key and encrypts the token.
+    """
+
+    private_file: PrivateFile
+    box: SecretBox
+    _key: SealingKey | None = field(default=None, init=False)
+    _may_be_stored: bool = field(default=False, init=False)
+
+    def __enter__(self) -> Self:
+        """Prepare the key.
+
+        Raises:
+            CliFailure: When the password cannot be used, or when there is no
+                key and a login in the clear may not replace the stored one.
+        """
+        try:
+            self._key = self.box.new_key()
+        except SecretBoxError as failed:
+            raise CliFailure(
+                CliErrorCode.NOT_CONFIGURED,
+                f"The token cannot be encrypted. Nothing was stored. {failed}",
+            ) from None
+        self._look_at_the_replaced()
+        return self
+
+    def __exit__(self, *failure: object) -> None:
+        """Take the new key back, unless the file may need it."""
+        if self._key and not self._may_be_stored:
+            self.box.discard_key(self._key)
+
+    def commit(self, login: Login) -> KeySource | None:
+        """Replace the stored login in one step.
+
+        Args:
+            login: What to store.
+
+        Returns:
+            Where the key of the stored token comes from. ``None`` when the
+            token is not encrypted.
+
+        Raises:
+            CliFailure: When a login in the clear may not replace the stored
+                one, or when the file cannot be written. An earlier login is
+                then still there.
+        """
+        text = json.dumps(entries_of(login, self.box, self._key), indent=2)
+        replaced = self._look_at_the_replaced()
+        # Set first. A stop in the middle then leaves a key without a login, and
+        # never a login without its key.
+        self._may_be_stored = True
+        try:
+            self.private_file.replace_with(text)
+        except OSError:
+            self._may_be_stored = False
+            raise CliFailure(
+                CliErrorCode.LOCAL_FILE, f"{self.private_file.path} cannot be written."
+            ) from None
+        self.box.retire_key(replaced.entries)
+        return self._key.source if self._key else None
+
+    def _look_at_the_replaced(self) -> StoredLogin:
+        replaced = StoredLogin.read_from(self.private_file)
+        if self._key is None:
+            check_login_in_the_clear(replaced)
+        return replaced

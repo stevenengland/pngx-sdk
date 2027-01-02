@@ -78,6 +78,7 @@ def test_a_password_set_later_does_not_lock_the_login_out(
 @pytest.mark.parametrize(
     "backend",
     [
+        "EmptyChain",
         "ForeignKeyring",
         "ForgetfulKeyring",
         "LockedKeyring",

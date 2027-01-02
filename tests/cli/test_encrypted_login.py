@@ -213,6 +213,7 @@ def test_a_machine_that_cannot_use_the_password_stores_nothing(
     assert "Nothing was stored" in run.stderr
     assert "sesame" not in run.stdout + run.stderr
     assert not credentials_file.exists()
+    assert paperless.requests == []
 
 
 @pytest.mark.parametrize(

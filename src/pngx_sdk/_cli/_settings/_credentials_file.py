@@ -1,23 +1,14 @@
 """``credentials.json``, which belongs to ``pngx``."""
 
-import json
 import pathlib
-from collections.abc import Mapping
 from dataclasses import dataclass
 
 from pngx_sdk._cli._cli_error_code import CliErrorCode
 from pngx_sdk._cli._cli_failure import CliFailure
-from pngx_sdk._cli._settings._login import Login
-from pngx_sdk._cli._settings._login_entries import (
-    are_encrypted,
-    entries_of,
-)
+from pngx_sdk._cli._settings._login_replacement import LoginReplacement
 from pngx_sdk._cli._settings._private_file import PrivateFile
-from pngx_sdk._cli._settings._replacement_policy import check_login_in_the_clear
 from pngx_sdk._cli._settings._stored_login import StoredLogin
-from pngx_sdk._encryption._key_source import KeySource
 from pngx_sdk._encryption._secret_box import SecretBox
-from pngx_sdk._encryption._secret_box_error import SecretBoxError
 
 
 @dataclass(frozen=True, slots=True)
@@ -44,44 +35,9 @@ class CredentialsFile:
         """Read the file once. This never fails."""
         return StoredLogin.read_from(self.private_file)
 
-    def check_replaceable(self) -> None:
-        """Ask for a key before a new login replaces an encrypted one.
-
-        Raises:
-            CliFailure: When the new login could only be stored in the clear.
-        """
-        stored = self.look()
-        if not self.box.has_a_key_source():
-            check_login_in_the_clear(stored)
-
-    def save(self, login: Login) -> KeySource | None:
-        """Replace the stored login in one step.
-
-        Args:
-            login: What to store.
-
-        Returns:
-            Where the key of the stored token comes from. ``None`` when the
-            token is not encrypted.
-
-        Raises:
-            CliFailure: When the token cannot be encrypted, when an encrypted
-                login would be replaced by one in the clear, or when the file
-                cannot be written. An earlier login is then still there.
-        """
-        entries = _sealed(login, self.box)
-        replaced = self.look()
-        if not are_encrypted(entries):
-            check_login_in_the_clear(replaced)
-        try:
-            self.private_file.replace_with(json.dumps(entries, indent=2))
-        except OSError:
-            self.box.forget_new_key(entries)
-            raise CliFailure(
-                CliErrorCode.LOCAL_FILE, f"{self.path} cannot be written."
-            ) from None
-        self.box.retire_key(replaced.entries)
-        return KeySource.named_in(entries)
+    def replacement(self) -> LoginReplacement:
+        """Prepare a new login in the place of this one."""
+        return LoginReplacement(self.private_file, self.box)
 
     def delete(self) -> bool:
         """Remove the stored login, usable or not, and its key in the keyring.
@@ -103,13 +59,3 @@ class CredentialsFile:
             ) from None
         self.box.retire_key(removed)
         return True
-
-
-def _sealed(login: Login, box: SecretBox) -> Mapping[str, object]:
-    try:
-        return entries_of(login, box)
-    except SecretBoxError as failed:
-        raise CliFailure(
-            CliErrorCode.NOT_CONFIGURED,
-            f"The token cannot be encrypted. Nothing was stored. {failed}",
-        ) from None

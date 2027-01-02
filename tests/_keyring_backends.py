@@ -9,7 +9,7 @@ import threading
 
 from keyring import backend, core
 from keyring.backend import KeyringBackend
-from keyring.backends import SecretService
+from keyring.backends import SecretService, chainer
 from keyring.compat import properties
 from keyring.errors import KeyringLocked, PasswordDeleteError
 from mockito import when
@@ -87,6 +87,18 @@ class HoardingKeyring(WorkingKeyring):
     def answer(self, request: str) -> None:
         if request == "delete":
             raise PasswordDeleteError("sesame")
+
+
+class EmptyChain(chainer.ChainerBackend):
+    """What the library picks on a machine without any keyring.
+
+    It takes a question for an entry, has none, and fails only when it has to
+    keep one.
+    """
+
+    @properties.classproperty
+    def backends(cls) -> list[KeyringBackend]:
+        return []
 
 
 class SilentKeyring(WorkingKeyring):

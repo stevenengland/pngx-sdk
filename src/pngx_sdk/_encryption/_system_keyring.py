@@ -34,24 +34,21 @@ _ACCEPTED = (
 logging.getLogger("keyring").addHandler(logging.NullHandler())
 
 
-def answer_once() -> bool:
-    """Ask for an entry that does not exist, which fails for a locked keyring."""
-    _open_keyring().get_password(_service_of("none"), _ENTRY)
-    return True
-
-
 def create_key() -> tuple[str, bytes] | None:
     """Store a new random key under a new random id.
 
-    The key is read back. A keyring that only pretends to store it therefore
-    gives ``None``.
+    The key is read back. A keyring that only pretends to store it, or stores
+    something else, therefore gives ``None``.
     """
     opened = _open_keyring()
     key_id = os.urandom(_ID_BYTES).hex()
     key = os.urandom(_KEY_BYTES)
     as_text = base64.b64encode(key).decode("ascii")
     opened.set_password(_service_of(key_id), _ENTRY, as_text)
-    return (key_id, key) if _key_in(opened, key_id) == key else None
+    if _key_in(opened, key_id) == key:
+        return key_id, key
+    opened.delete_password(_service_of(key_id), _ENTRY)
+    return None
 
 
 def read_key(key_id: str) -> bytes | None:

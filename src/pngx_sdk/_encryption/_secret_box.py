@@ -19,6 +19,7 @@ from pngx_sdk._encryption._sealed_entries import (
     canonical,
     key_id_in,
 )
+from pngx_sdk._encryption._sealing_key import SealingKey
 from pngx_sdk._encryption._secret_box_error import SecretBoxError
 
 
@@ -35,36 +36,53 @@ class SecretBox:
     master_password: str | None = field(repr=False)
     keyring: KeyringKeys = field(default_factory=KeyringKeys)
 
-    def has_a_key_source(self) -> bool:
-        """Whether ``seal`` can expect a key. This asks the keyring, if need be."""
-        return self.master_password is not None or self.keyring.is_open()
+    def new_key(self) -> SealingKey | None:
+        """Make a key for one new secret.
+
+        Returns:
+            The key. One of the keyring is stored there and was read back, so
+            the keyring has shown that it keeps it. ``None`` when no source has
+            a key.
+
+        Raises:
+            SecretBoxError: When there is a password and this machine cannot
+                make a key out of it.
+        """
+        if self.master_password is not None:
+            return _key_of_password(self.master_password)
+        created = self.keyring.create()
+        if created is None:
+            return None
+        key_id, key = created
+        return SealingKey(key, {KEY_SOURCE_ENTRY: KeySource.KEYRING, "key_id": key_id})
+
+    def discard_key(self, unused: SealingKey) -> None:
+        """Take back a key of ``new_key`` that no stored secret needs.
+
+        This never fails. ``retire_key`` is for a key that was in use.
+        """
+        if unused.source is KeySource.KEYRING:
+            self.keyring.delete(key_id_in(unused.entries))
 
     def seal(
-        self, secret: str, context: Mapping[str, object]
-    ) -> Mapping[str, object] | None:
+        self, secret: str, context: Mapping[str, object], new_key: SealingKey
+    ) -> Mapping[str, object]:
         """Encrypt a secret.
 
         Args:
             secret: What to encrypt.
             context: Entries that stay readable. The secret can only be opened
                 next to exactly these.
+            new_key: A key that was made for this secret.
 
         Returns:
             The entries of the file: the context, the encrypted secret and what
-            is needed to open it, except the key. ``None`` when no source has a
-            key.
-
-        Raises:
-            SecretBoxError: When there is a password and this machine cannot
-                make a key out of it.
+            is needed to open it, except the key.
         """
-        found = self._key_to_seal()
-        if found is None:
-            return None
-        key, about_key = found
         nonce = os.urandom(NONCE_BYTES)
-        header = {**context, **about_key, "nonce": as_text(nonce)}
-        ciphertext = AESGCM(key).encrypt(nonce, secret.encode(), canonical(header))
+        header = {**context, **new_key.entries, "nonce": as_text(nonce)}
+        cipher = AESGCM(new_key.key)
+        ciphertext = cipher.encrypt(nonce, secret.encode(), canonical(header))
         return {**header, "ciphertext": as_text(ciphertext)}
 
     def unseal(self, entries: Mapping[str, object]) -> str:
@@ -106,30 +124,12 @@ class SecretBox:
             self.unseal(entries)
             self.keyring.delete(key_id_in(entries))
 
-    def forget_new_key(self, entries: Mapping[str, object]) -> None:
-        """Delete the key that ``seal`` has just made, when nothing was stored."""
-        if KeySource.named_in(entries) is KeySource.KEYRING:
-            self.keyring.delete(key_id_in(entries))
-
     def _opened(self, entries: Mapping[str, object]) -> str:
         header = {name: entries[name] for name in entries if name != "ciphertext"}
         nonce = bytes_in(entries, "nonce")
         ciphertext = bytes_in(entries, "ciphertext")
         cipher = AESGCM(self._key_for(entries))
         return cipher.decrypt(nonce, ciphertext, canonical(header)).decode()
-
-    def _key_to_seal(self) -> tuple[bytes, Mapping[str, object]] | None:
-        if self.master_password is not None:
-            salt = os.urandom(SALT_BYTES)
-            return key_from_password(self.master_password, salt), {
-                KEY_SOURCE_ENTRY: KeySource.PASSWORD,
-                "salt": as_text(salt),
-            }
-        created = self.keyring.create()
-        if created is None:
-            return None
-        key_id, key = created
-        return key, {KEY_SOURCE_ENTRY: KeySource.KEYRING, "key_id": key_id}
 
     def _key_for(self, entries: Mapping[str, object]) -> bytes:
         source = KeySource.named_in(entries)
@@ -151,3 +151,11 @@ class SecretBox:
                 "or locked, or it does not have the key."
             )
         return key
+
+
+def _key_of_password(password: str) -> SealingKey:
+    salt = os.urandom(SALT_BYTES)
+    return SealingKey(
+        key_from_password(password, salt),
+        {KEY_SOURCE_ENTRY: KeySource.PASSWORD, "salt": as_text(salt)},
+    )

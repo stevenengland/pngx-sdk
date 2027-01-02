@@ -34,15 +34,15 @@ def log_in(
     settings = load_settings({"url": url, "timeout": timeout}, os.environ, report.warn)
     settings.check()
     stored = settings.stored_login
-    stored.check_replaceable()
     read_login = login_from_stdin if token_stdin else login_from_terminal
-    login = read_login(settings.logins.named_address())
-    if not confirms_token(settings.connection_with(login)):
-        raise BackendError(
-            ErrorKind.UNEXPECTED_RESPONSE,
-            "The server answered without confirming the token. Nothing was stored.",
-        )
-    key_source = stored.save(login)
+    with stored.replacement() as replacement:
+        login = read_login(settings.logins.named_address())
+        if not confirms_token(settings.connection_with(login)):
+            raise BackendError(
+                ErrorKind.UNEXPECTED_RESPONSE,
+                "The server answered without confirming the token. Nothing was stored.",
+            )
+        key_source = replacement.commit(login)
     if key_source is None:
         report.warn(
             WarningCode.UNENCRYPTED_LOGIN,

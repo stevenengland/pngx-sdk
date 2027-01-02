@@ -1,9 +1,11 @@
 """Every login has a key of its own in the keyring, for as long as it is stored."""
 
 import base64
+import getpass
 import json
 import os
 import pathlib
+import sys
 from collections.abc import Callable
 
 import pytest
@@ -240,6 +242,47 @@ def test_a_login_that_cannot_be_written_leaves_the_earlier_one_and_its_key(
     assert failed.exit_code == 21
     assert _keys() == earlier
     assert pngx("auth", "status").exit_code == 0
+
+
+def _stop_at_the_prompt(pngx: Pngx, paperless: StubPaperless) -> FinishedRun:
+    when(getpass).getpass(...).thenRaise(KeyboardInterrupt)
+    when(sys.stdin).isatty().thenReturn(True)
+    return pngx("auth", "login", "--url", paperless.url)
+
+
+def _give_no_token(pngx: Pngx, paperless: StubPaperless) -> FinishedRun:
+    when(sys.stdin).isatty().thenReturn(False)
+    return pngx("auth", "login", "--url", paperless.url)
+
+
+def _give_a_refused_token(pngx: Pngx, paperless: StubPaperless) -> FinishedRun:
+    when(getpass).getpass(...).thenReturn(_TOKEN)
+    when(sys.stdin).isatty().thenReturn(True)
+    paperless.status = 401
+    return pngx("auth", "login", "--url", paperless.url)
+
+
+@pytest.mark.parametrize(
+    ("attempt", "exit_code"),
+    [(_stop_at_the_prompt, 130), (_give_no_token, 2), (_give_a_refused_token, 12)],
+)
+def test_a_login_that_ends_early_leaves_no_key_behind(
+    pngx: Pngx,
+    paperless: StubPaperless,
+    credentials_file: pathlib.Path,
+    keyring_login: None,
+    attempt: Callable[[Pngx, StubPaperless], FinishedRun],
+    exit_code: int,
+) -> None:
+    """The new key is made and read back before the token is asked for."""
+    earlier, stored = _keys(), credentials_file.read_bytes()
+
+    run = attempt(pngx, paperless)
+
+    assert run.exit_code == exit_code
+    assert WorkingKeyring.requests == ["set", "get", "delete"]
+    assert _keys() == earlier
+    assert credentials_file.read_bytes() == stored
 
 
 def test_a_logout_that_cannot_delete_the_file_keeps_its_key(

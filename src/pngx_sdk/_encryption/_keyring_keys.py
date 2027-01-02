@@ -24,10 +24,6 @@ class KeyringKeys:
         default_factory=dict, init=False, repr=False, compare=False
     )
 
-    def is_open(self) -> bool:
-        """Whether there is a keyring that answers, once a person has unlocked it."""
-        return self._ask(lambda library: library.answer_once()) is not None
-
     def create(self) -> tuple[str, bytes] | None:
         """Make a random key under a random id.
 
