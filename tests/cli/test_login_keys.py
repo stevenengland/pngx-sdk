@@ -106,6 +106,66 @@ def _keys() -> set[str]:
     return set(WorkingKeyring.entries.values())
 
 
+@pytest.fixture
+def two_logins(
+    log_in: Pngx,
+    paperless: StubPaperless,
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: pathlib.Path,
+    use_keyring: UseKeyring,
+) -> tuple[pathlib.Path, pathlib.Path]:
+    """Two settings directories with a login each. The first one is in use."""
+    use_keyring("WorkingKeyring")
+    first, second = tmp_path / "first", tmp_path / "second"
+    for directory in (second, first):
+        monkeypatch.setenv("PNGX_CONFIG_DIR", str(directory))
+        log_in(paperless.url, _TOKEN)
+    return first, second
+
+
+@pytest.mark.parametrize("command", ["logout", "login"])
+@pytest.mark.parametrize("changes", [{}, {"ciphertext": None}, {"ciphertext": "AAAA"}])
+def test_a_file_with_the_key_of_another_login_does_not_delete_it(
+    pngx: Pngx,
+    log_in: Pngx,
+    paperless: StubPaperless,
+    monkeypatch: pytest.MonkeyPatch,
+    two_logins: tuple[pathlib.Path, pathlib.Path],
+    command: str,
+    changes: dict[str, object],
+) -> None:
+    """An edit or a wrong restore brought the id there. It proves nothing."""
+    first, second = (place / "credentials.json" for place in two_logins)
+    key_id = json.loads(second.read_text(encoding="utf-8"))["key_id"]
+    _change(first, key_id=key_id, **changes)
+
+    run = pngx("auth", "logout") if command == "logout" else log_in(paperless.url)
+    monkeypatch.setenv("PNGX_CONFIG_DIR", str(second.parent))
+
+    assert run.exit_code == 0
+    assert pngx("auth", "status").exit_code == 0
+
+
+@pytest.mark.parametrize("depth", [900, 8000])
+def test_logout_removes_a_deeply_nested_file_that_names_a_key(
+    pngx: Pngx,
+    credentials_file: pathlib.Path,
+    keyring_login: None,
+    depth: int,
+) -> None:
+    entries = json.loads(credentials_file.read_text(encoding="utf-8"))
+    nested = f"{'[' * depth}{']' * depth}"
+    as_text = json.dumps({**entries, "note": "here"}).replace('"here"', nested)
+    credentials_file.write_text(as_text, encoding="utf-8")
+
+    locked = pngx("auth", "status", "--json")
+    logout = pngx("auth", "logout")
+
+    assert locked.envelope["error"]["code"] == "not_configured"
+    assert logout.exit_code == 0
+    assert not credentials_file.exists()
+
+
 @pytest.mark.parametrize(("password", "expected"), [("", 1), ("walnut-harbour", 0)])
 def test_a_new_login_deletes_the_key_of_the_one_it_replaces(
     pngx: Pngx,
@@ -131,7 +191,7 @@ def test_logout_deletes_the_key(pngx: Pngx, keyring_login: None) -> None:
     run = pngx("auth", "logout")
 
     assert run.exit_code == 0
-    assert WorkingKeyring.requests == ["delete"]
+    assert WorkingKeyring.requests == ["get", "delete"]
     assert _keys() == set()
 
 

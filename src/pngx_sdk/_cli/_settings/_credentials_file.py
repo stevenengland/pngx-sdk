@@ -76,11 +76,11 @@ class CredentialsFile:
         try:
             self.private_file.replace_with(json.dumps(entries, indent=2))
         except OSError:
-            self._forget_key_of(entries)
+            self.box.forget_new_key(entries)
             raise CliFailure(
                 CliErrorCode.LOCAL_FILE, f"{self.path} cannot be written."
             ) from None
-        self._forget_key_of(replaced.entries)
+        self.box.retire_key(replaced.entries)
         return KeySource.named_in(entries)
 
     def delete(self) -> bool:
@@ -101,12 +101,8 @@ class CredentialsFile:
             raise CliFailure(
                 CliErrorCode.LOCAL_FILE, f"{self.path} cannot be deleted."
             ) from None
-        self._forget_key_of(removed)
+        self.box.retire_key(removed)
         return True
-
-    def _forget_key_of(self, entries: Mapping[str, object]) -> None:
-        if _claims_encryption(entries):
-            self.box.forget_key(entries)
 
 
 def _sealed(login: Login, box: SecretBox) -> Mapping[str, object]:
@@ -117,7 +113,3 @@ def _sealed(login: Login, box: SecretBox) -> Mapping[str, object]:
             CliErrorCode.NOT_CONFIGURED,
             f"The token cannot be encrypted. Nothing was stored. {failed}",
         ) from None
-
-
-def _claims_encryption(entries: Mapping[str, object]) -> bool:
-    return bool(entries) and are_encrypted(entries)

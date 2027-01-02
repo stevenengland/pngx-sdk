@@ -89,18 +89,27 @@ class SecretBox:
                 "The password or the key is wrong, or the file was changed."
             ) from None
 
-    def forget_key(self, entries: Mapping[str, object]) -> None:
+    def retire_key(self, entries: Mapping[str, object]) -> None:
         """Delete the key behind entries that are no longer stored.
 
         This never fails. A key that stays in the keyring opens nothing without
         the entries.
 
         Args:
-            entries: Every entry of the file, trusted or not.
+            entries: Every entry of the file, trusted or not. The id alone does
+                not show whose key it is. The key therefore goes only when it
+                opens the secret.
         """
+        if KeySource.named_in(entries) is not KeySource.KEYRING:
+            return
+        with contextlib.suppress(SecretBoxError):
+            self.unseal(entries)
+            self.keyring.delete(key_id_in(entries))
+
+    def forget_new_key(self, entries: Mapping[str, object]) -> None:
+        """Delete the key that ``seal`` has just made, when nothing was stored."""
         if KeySource.named_in(entries) is KeySource.KEYRING:
-            with contextlib.suppress(KeyError, ValueError):
-                self.keyring.delete(key_id_in(entries))
+            self.keyring.delete(key_id_in(entries))
 
     def _opened(self, entries: Mapping[str, object]) -> str:
         header = {name: entries[name] for name in entries if name != "ciphertext"}

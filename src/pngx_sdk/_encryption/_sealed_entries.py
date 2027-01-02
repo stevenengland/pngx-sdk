@@ -27,8 +27,15 @@ def are_sealed(entries: Mapping[str, object]) -> bool:
 
 
 def canonical(header: Mapping[str, object]) -> bytes:
-    """Write the entries in the one form that the encryption vouches for."""
-    return json.dumps(header, sort_keys=True).encode()
+    """Write the entries in the one form that the encryption vouches for.
+
+    Raises:
+        ValueError: When an entry of a changed file is nested too deeply.
+    """
+    try:
+        return json.dumps(header, sort_keys=True).encode()
+    except RecursionError:
+        raise ValueError("deeply nested entries") from None
 
 
 def as_text(raw: bytes) -> str:
