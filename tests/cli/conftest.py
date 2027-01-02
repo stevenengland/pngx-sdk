@@ -5,7 +5,6 @@ import io
 import json
 import os
 import pathlib
-import socket
 import sys
 from collections.abc import Callable
 from importlib import metadata
@@ -22,14 +21,6 @@ def logged_in(paperless: StubPaperless, monkeypatch: pytest.MonkeyPatch) -> None
     """The variables name the stub server and a token."""
     monkeypatch.setenv("PNGX_URL", paperless.url)
     monkeypatch.setenv("PNGX_TOKEN", "stub-credential")
-
-
-@pytest.fixture
-def closed_port() -> int:
-    """A local port nobody listens on."""
-    with socket.socket() as probe:
-        probe.bind(("127.0.0.1", 0))
-        return int(probe.getsockname()[1])
 
 
 @pytest.fixture

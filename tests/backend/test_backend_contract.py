@@ -88,12 +88,8 @@ async def test_an_answer_that_is_not_json_is_unexpected(
 
 
 @pytest.mark.asyncio
-async def test_a_closed_port_is_unreachable() -> None:
-    with socket.socket() as probe:
-        probe.bind(("127.0.0.1", 0))
-        port = probe.getsockname()[1]
-
-    error = await _failure(Connection(f"http://127.0.0.1:{port}", _TOKEN))
+async def test_a_closed_port_is_unreachable(closed_port: int) -> None:
+    error = await _failure(Connection(f"http://127.0.0.1:{closed_port}", _TOKEN))
 
     assert error.kind is ErrorKind.UNREACHABLE
 

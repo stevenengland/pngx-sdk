@@ -1,5 +1,6 @@
 import os
 import pathlib
+import socket
 from collections.abc import Generator, Iterator
 
 import pytest
@@ -33,6 +34,18 @@ def paperless(
     monkeypatch.setenv("SSL_CERT_DIR", str(tmp_path))
     with serve(StubPaperless()) as stub:
         yield stub
+
+
+@pytest.fixture
+def closed_port() -> Iterator[int]:
+    """A local port nobody listens on.
+
+    The socket stays bound, or the stub server of a parallel worker could get
+    the port before the test is done.
+    """
+    with socket.socket() as probe:
+        probe.bind(("127.0.0.1", 0))
+        yield int(probe.getsockname()[1])
 
 
 @pytest.fixture(autouse=True)

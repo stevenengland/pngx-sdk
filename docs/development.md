@@ -132,7 +132,7 @@ it already has. It reads only the first two pages of a scan, so that a test can 
 missing text.
 
 The files form three groups that run side by side. Each group starts servers of its
-own, which takes up to six of them and about 4 GB of memory. `tests/e2e/conftest.py`
+own, which takes up to six of them and about 4 GB of memory. `tests/e2e/_server_groups.py`
 assigns the groups. Put a new file into the one that takes the least time.
 
 ### Artifact tier
