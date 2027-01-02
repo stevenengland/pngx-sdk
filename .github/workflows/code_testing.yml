@@ -66,15 +66,40 @@ jobs:
         shell: bash
         run: "python ./tools/tests.py tests/artifacts"
 
+  # A job of its own, so that the platform rows do not wait for the checks. The
+  # required job above builds for itself: if it needed this job and this one
+  # failed, it would be skipped, and GitHub counts a skipped check as passed.
+  build:
+    if: contains(github.event.pull_request.title, '[skip ci]') == false
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v7
+
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
+      - name: Install the build tooling
+        shell: bash
+        run: "pip install build twine -c requirements/constraints.txt"
+
+      - name: Build and check package
+        shell: bash
+        run: "python tools/build.py"
+
       - name: Hand the built artifacts to the platform rows
         uses: actions/upload-artifact@v7
         with:
           name: dist
           path: dist/
+          if-no-files-found: error
 
   platform_testing:
     if: contains(github.event.pull_request.title, '[skip ci]') == false
-    needs: check_and_coverage
+    needs: build
     strategy:
       matrix:
         py:

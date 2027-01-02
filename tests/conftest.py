@@ -21,8 +21,16 @@ collect_ignore_glob = [
 
 
 @pytest.fixture
-def paperless() -> Iterator[StubPaperless]:
-    """A stub server that stands in for Paperless-ngx."""
+def paperless(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: pathlib.Path
+) -> Iterator[StubPaperless]:
+    """A stub server that stands in for Paperless-ngx.
+
+    It speaks plain HTTP. An empty directory of certificates spares every
+    client the loading of the usual ones, which takes far longer than a request.
+    """
+    monkeypatch.delenv("SSL_CERT_FILE", raising=False)
+    monkeypatch.setenv("SSL_CERT_DIR", str(tmp_path))
     with serve(StubPaperless()) as stub:
         yield stub
 

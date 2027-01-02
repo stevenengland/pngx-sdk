@@ -1,6 +1,7 @@
 """A real Paperless-ngx with its broker, shared by the whole tier."""
 
 import json
+import pathlib
 import secrets
 import time
 from collections.abc import Iterator
@@ -18,8 +19,27 @@ _REDIS_IMAGE = "redis:8-alpine"
 _PORT = 8000
 _ADMIN = "admin"
 _START_TIMEOUT_SECONDS = 180
+# The files of a group share the servers of one worker. The groups take about
+# the same time. A file without an entry joins the first one.
+_FIRST_GROUP = "e2e-changes"
+_GROUPS = {
+    "test_search.py": "e2e-search",
+    "test_search_conditions.py": "e2e-search",
+    "test_search_language.py": "e2e-documents",
+    "test_show_and_download.py": "e2e-documents",
+    "test_show_sparse_text.py": "e2e-documents",
+    "test_upload.py": "e2e-documents",
+}
 # Refused or cut off, not JSON, or JSON without a token: still starting.
 _NOT_READY = (OSError, HTTPException, ValueError, KeyError)
+
+
+def pytest_collection_modifyitems(items: list[pytest.Item]) -> None:
+    """Keep parallel workers from starting more servers than there are groups."""
+    for item in items:
+        if item.path.parent == pathlib.Path(__file__).parent:
+            group = _GROUPS.get(item.path.name, _FIRST_GROUP)
+            item.add_marker(pytest.mark.xdist_group(group))
 
 
 def _request_token(host: str, port: int) -> str:

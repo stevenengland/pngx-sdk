@@ -59,21 +59,31 @@ def store_login(credentials_file: pathlib.Path) -> Callable[..., None]:
     return store
 
 
+@pytest.fixture(scope="session")
+def console_script() -> Callable[[], None]:
+    """What the installed ``pngx`` calls. Finding it reads every distribution."""
+    script = metadata.entry_points(group="console_scripts")["pngx"]
+    start: Callable[[], None] = getattr(
+        importlib.import_module(script.module), script.attr
+    )
+    return start
+
+
 @pytest.fixture
 def pngx(
-    capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+    console_script: Callable[[], None],
+    capsys: pytest.CaptureFixture[str],
+    monkeypatch: pytest.MonkeyPatch,
 ) -> Callable[..., FinishedRun]:
     """Call the console script the way the shell does, without a new process.
 
     Coverage and mockito only see the test process.
     """
-    script = metadata.entry_points(group="console_scripts")["pngx"]
-    start = getattr(importlib.import_module(script.module), script.attr)
 
     def run(*arguments: str) -> FinishedRun:
         monkeypatch.setitem(sys.__dict__, "argv", ["pngx", *arguments])
         with pytest.raises(SystemExit) as finished:
-            start()
+            console_script()
         captured = capsys.readouterr()
         return FinishedRun(int(finished.value.code or 0), captured.out, captured.err)
 

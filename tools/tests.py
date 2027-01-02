@@ -12,6 +12,9 @@ Flags (parsed and stripped from argv before pytest sees it):
 ``--no-cov``
     Disable coverage collection.
 
+A run without targets uses one worker per CPU (pytest-xdist). Pass ``-n 0``
+to run it in one process, for example to read the output of a test live.
+
 Everything else in argv is forwarded to pytest unchanged.
 
 Targeted invocation
@@ -64,6 +67,9 @@ _ARTIFACT_TIER = Path(__file__).resolve().parent.parent / "tests" / "artifacts"
 # means "select everything" has to say so — the absence of a command-line ``-m``
 # leaves the config filter in force rather than lifting it.
 _EVERY_MARKER = "e2e or not e2e"
+
+# ``loadgroup`` keeps the E2E tests that share a server on one worker.
+_PARALLEL = ("-n", "auto", "--dist", "loadgroup")
 
 
 def _extract_no_cov(argv: list[str]) -> bool:
@@ -176,7 +182,7 @@ def _compose_cmd(argv: list[str], has_targets: bool) -> list[str]:
     marker_args = _build_marker_args(argv, has_targets)
     base = ["python", "-m", "pytest"]
     if not has_targets:
-        base.append(".")
+        base.extend([".", *_PARALLEL])
     return base + ["-rA"] + marker_args + argv
 
 

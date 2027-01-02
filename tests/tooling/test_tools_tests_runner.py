@@ -260,6 +260,25 @@ def test_compose_cmd_adds_root_when_no_targets():
     assert "." in cmd
 
 
+def test_a_run_without_targets_uses_every_cpu():
+    cmd = tests_runner._compose_cmd([], has_targets=False)
+
+    assert cmd[cmd.index("-n") + 1] == "auto"
+    assert cmd[cmd.index("--dist") + 1] == "loadgroup"
+
+
+def test_a_run_of_targets_stays_in_one_process():
+    cmd = tests_runner._compose_cmd(["tests/unit/test_foo.py"], has_targets=True)
+
+    assert "-n" not in cmd
+
+
+def test_the_caller_has_the_last_word_on_the_number_of_workers():
+    cmd = tests_runner._compose_cmd(["-n", "0"], has_targets=False)
+
+    assert cmd[-2:] == ["-n", "0"]
+
+
 def test_build_marker_args_targets_also_set_artifact_collect():
     tests_runner._build_marker_args(["tests/artifacts"], has_targets=True)
 
