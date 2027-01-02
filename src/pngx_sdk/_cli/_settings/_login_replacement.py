@@ -81,7 +81,7 @@ class LoginReplacement:
                 CliErrorCode.LOCAL_FILE, f"{self.private_file.path} cannot be written."
             ) from None
         # The keyring can take long, so the lock is free again by now.
-        self.box.retire_key(replaced.entries)
+        replaced.retire_key(self.box)
         return self._key.source if self._key else None
 
     def _replace_with(self, text: str) -> StoredLogin:

@@ -31,30 +31,35 @@ class StoredLogin:
         entries: The entries of a version that is known, otherwise empty. They
             can hold the token, so they are kept out of ``repr``.
         is_shared: Whether other users can read the file.
+        is_link: Whether the path is a link to the file.
     """
 
     path: pathlib.Path
     state: StoredState
     entries: Mapping[str, object] = field(default=_NO_ENTRIES, repr=False)
     is_shared: bool = False
+    is_link: bool = False
 
     @classmethod
     def read_from(cls, private_file: PrivateFile) -> Self:
         """Look at the file. This never fails."""
         path = private_file.path
+        is_link = os.path.islink(path)
         try:
             found = private_file.read()
         except FileNotFoundError:
-            return cls(path, _state_without_a_file(path))
+            # A link leads to a file that is out of reach.
+            state = StoredState.UNREADABLE if is_link else StoredState.ABSENT
+            return cls(path, state, is_link=is_link)
         except OSError:
-            return cls(path, StoredState.UNREADABLE)
+            return cls(path, StoredState.UNREADABLE, is_link=is_link)
         except ValueError:
-            return cls(path, StoredState.DAMAGED)
+            return cls(path, StoredState.DAMAGED, is_link=is_link)
         try:
             entries = parse_entries(found.text)
         except ValueError:
-            return cls(path, StoredState.DAMAGED, is_shared=found.is_shared)
-        return cls(path, state_of(entries), entries, found.is_shared)
+            return cls(path, StoredState.DAMAGED, _NO_ENTRIES, found.is_shared, is_link)
+        return cls(path, state_of(entries), entries, found.is_shared, is_link)
 
     @property
     def is_encrypted(self) -> bool | None:
@@ -102,6 +107,15 @@ class StoredLogin:
             # The original message can quote the file, and with it the token.
             raise _refusal(f"{self.path} {self._defect}") from None
 
+    def retire_key(self, box: SecretBox) -> None:
+        """Delete the key in the keyring, once this is no longer stored.
+
+        This never fails. Behind a link the file itself is still there. It can be
+        the login of another settings directory, so it keeps its key.
+        """
+        if not self.is_link:
+            box.retire_key(self.entries)
+
     @property
     def _chmod(self) -> str:
         return f"chmod 600 {shlex.quote(str(self.path))}"
@@ -112,11 +126,6 @@ class StoredLogin:
         if self.state is StoredState.UNREADABLE:
             return f"cannot be read. {self.way_to_read} Or {new_login}"
         return f"holds no usable login. To replace it, {new_login}"
-
-
-def _state_without_a_file(path: pathlib.Path) -> StoredState:
-    """Tell an empty place from a link to a file that is out of reach."""
-    return StoredState.UNREADABLE if os.path.islink(path) else StoredState.ABSENT
 
 
 def _refusal(message: str) -> CliFailure:

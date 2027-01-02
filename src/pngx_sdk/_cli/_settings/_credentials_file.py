@@ -63,5 +63,5 @@ class CredentialsFile:
                 raise CliFailure(
                     CliErrorCode.LOCAL_FILE, f"{self.path} cannot be deleted."
                 ) from None
-        self.box.retire_key(removed.entries)
+        removed.retire_key(self.box)
         return True

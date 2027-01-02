@@ -149,6 +149,31 @@ def test_a_file_with_the_key_of_another_login_does_not_delete_it(
     assert pngx("auth", "status").exit_code == 0
 
 
+@pytest.mark.skipif(sys.platform == "win32", reason="Windows restricts symlinks")
+@pytest.mark.parametrize("command", ["logout", "login"])
+def test_a_link_to_the_login_of_another_directory_does_not_delete_its_key(
+    pngx: Pngx,
+    log_in: Pngx,
+    paperless: StubPaperless,
+    monkeypatch: pytest.MonkeyPatch,
+    two_logins: tuple[pathlib.Path, pathlib.Path],
+    command: str,
+) -> None:
+    """The command changes the link alone, so the other file stays a login."""
+    first, second = (place / "credentials.json" for place in two_logins)
+    first.unlink()
+    first.symlink_to(second)
+    stored = second.read_bytes()
+
+    run = pngx("auth", "logout") if command == "logout" else log_in(paperless.url)
+    monkeypatch.setenv("PNGX_CONFIG_DIR", str(second.parent))
+
+    assert run.exit_code == 0
+    assert not first.is_symlink()
+    assert second.read_bytes() == stored
+    assert pngx("auth", "status").exit_code == 0
+
+
 @pytest.mark.parametrize("depth", [900, 8000])
 def test_logout_removes_a_deeply_nested_file_that_names_a_key(
     pngx: Pngx,

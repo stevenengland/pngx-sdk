@@ -71,7 +71,10 @@ would replace a login that is encrypted or may be, and when the user requires en
     replaced. `auth logout` deletes the key after the file. Neither fails when the keyring
     does. An id from the file is used only when it is 32 hexadecimal digits. A changed
     file therefore never reaches an entry of another program. The id does not show whose
-    key it is, so the key goes only when it opens the login that is removed.
+    key it is, so the key goes only when it opens the login that is removed. When
+    `credentials.json` is a link, both commands change the link alone. The file behind it
+    stays as it is, also with a token in the clear, and keeps its key. It can be the login
+    of another settings directory.
 11. `auth login` makes the key before it asks for the token, and reads it back from the
     keyring. A keyring can answer a question and still keep nothing. A login that ends
     without a stored token takes the new key back.
