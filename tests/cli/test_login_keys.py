@@ -1,6 +1,7 @@
 """Every login has a key of its own in the keyring, for as long as it is stored."""
 
 import base64
+import contextlib
 import getpass
 import json
 import os
@@ -242,6 +243,56 @@ def test_a_login_that_cannot_be_written_leaves_the_earlier_one_and_its_key(
     assert failed.exit_code == 21
     assert _keys() == earlier
     assert pngx("auth", "status").exit_code == 0
+
+
+def _block_the_cleanup(source: str, _lock_file: pathlib.Path) -> None:
+    """Put a directory where the temporary file was. Nobody can unlink it."""
+    os.mkdir(source)
+
+
+def _close_the_lock(_source: str, lock_file: pathlib.Path) -> None:
+    """Close the lock file behind its back, so that closing it again fails."""
+    place = lock_file.stat()
+    for descriptor in range(3, 256):
+        with contextlib.suppress(OSError):
+            if os.path.samestat(os.fstat(descriptor), place):
+                os.close(descriptor)
+
+
+@pytest.mark.parametrize(
+    "disturb",
+    [
+        _block_the_cleanup,
+        pytest.param(
+            _close_the_lock,
+            marks=pytest.mark.skipif(
+                sys.platform == "win32", reason="Windows keeps its own handles"
+            ),
+        ),
+    ],
+)
+def test_nothing_fails_once_the_new_file_is_in_place(
+    pngx: Pngx,
+    log_in: Pngx,
+    paperless: StubPaperless,
+    credentials_file: pathlib.Path,
+    keyring_login: None,
+    disturb: Callable[[str, pathlib.Path], None],
+) -> None:
+    """The key of the old login is useless by then, and the new one is needed."""
+    really_replace = os.replace
+
+    def replace(source: str, target: str) -> None:
+        really_replace(source, target)
+        disturb(source, credentials_file.with_suffix(".lock"))
+
+    when(os).replace(...).thenAnswer(replace)
+
+    login = log_in(paperless.url, _TOKEN)
+
+    assert (login.exit_code, login.stderr) == (0, "")
+    assert pngx("auth", "status").exit_code == 0
+    assert len(_keys()) == 1
 
 
 def _stop_at_the_prompt(pngx: Pngx, paperless: StubPaperless) -> FinishedRun:

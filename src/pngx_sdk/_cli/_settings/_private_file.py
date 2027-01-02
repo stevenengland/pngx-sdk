@@ -1,10 +1,11 @@
 """A small file that belongs to its owner alone."""
 
+import contextlib
 import os
 import pathlib
 import stat
 import tempfile
-from contextlib import AbstractContextManager
+from collections.abc import Generator
 from dataclasses import dataclass
 
 from pngx_sdk._cli._settings._login_lock import only_one_run
@@ -59,7 +60,7 @@ class PrivateFile:
         if self.has_modes:
             directory.chmod(_ONLY_THE_OWNER)
 
-    def changing(self) -> AbstractContextManager[None]:
+    def changing(self) -> contextlib.AbstractContextManager[None]:
         """Keep other runs from changing the file. Reading needs no lock.
 
         The directory has to exist. Everything that decides about a change has
@@ -74,13 +75,23 @@ class PrivateFile:
         Raises:
             OSError: When that fails. The earlier file is then still there.
         """
-        # A temporary file has mode 0600 from the start.
-        with tempfile.NamedTemporaryFile(
-            "w", encoding="utf-8", dir=self.path.parent, delete_on_close=False
-        ) as temporary:
-            temporary.write(text)
-            temporary.close()
-            os.replace(temporary.name, self.path)
+        with _temporary_file(self.path.parent) as (descriptor, temporary):
+            with os.fdopen(descriptor, "w", encoding="utf-8") as opened:
+                opened.write(text)
+            os.replace(temporary, self.path)
+
+
+@contextlib.contextmanager
+def _temporary_file(directory: pathlib.Path) -> Generator[tuple[int, str], None, None]:
+    """Offer the descriptor and the path of a file with mode 0600."""
+    descriptor, path = tempfile.mkstemp(dir=directory)
+    try:
+        yield descriptor, path
+    finally:
+        # Nothing is left of it after a success. The new file is in place by
+        # then, so a failure here must not look like one of the change.
+        with contextlib.suppress(OSError):
+            os.unlink(path)
 
 
 def _open_without_waiting(path: str, flags: int) -> int:

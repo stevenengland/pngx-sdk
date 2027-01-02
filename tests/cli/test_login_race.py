@@ -116,6 +116,27 @@ def test_the_login_that_counts_is_the_one_under_the_lock(
     assert _version(credentials_file) == 2
 
 
+def test_a_logout_deletes_the_key_of_the_login_it_finds_under_the_lock(
+    pngx: Pngx,
+    log_in: Pngx,
+    paperless: StubPaperless,
+    credentials_file: pathlib.Path,
+    use_keyring: UseKeyring,
+) -> None:
+    use_keyring("WorkingKeyring")
+    log_in(paperless.url, _TOKEN)
+    rivals: list[FinishedRun] = []
+
+    with watched(
+        credentials_file.with_suffix(".lock"),
+        before=lambda: rivals.append(log_in(paperless.url, _TOKEN)),
+    ):
+        logout = pngx("auth", "logout")
+
+    assert [run.exit_code for run in (*rivals, logout)] == [0, 0]
+    assert WorkingKeyring.entries == {}
+
+
 def test_an_encrypted_login_during_the_question_is_not_replaced(
     pngx: Pngx,
     paperless: StubPaperless,

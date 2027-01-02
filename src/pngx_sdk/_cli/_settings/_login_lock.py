@@ -51,11 +51,7 @@ def only_one_run(lock_file: pathlib.Path) -> Generator[None, None, None]:
         CliFailure: When the file cannot be locked, or when another run holds
             the lock for too long.
     """
-    try:
-        descriptor = os.open(lock_file, os.O_RDWR | os.O_CREAT, _ONLY_THE_OWNER)
-    except OSError:
-        raise _no_lock(lock_file) from None
-    with os.fdopen(descriptor, "r+b", buffering=0):
+    with _opened(lock_file) as descriptor:
         _wait_for_lock(descriptor, lock_file)
         try:
             yield
@@ -63,6 +59,20 @@ def only_one_run(lock_file: pathlib.Path) -> Generator[None, None, None]:
             # Closing the file ends the lock too, on Windows a little later.
             with contextlib.suppress(OSError):
                 _unlock(descriptor)
+
+
+@contextlib.contextmanager
+def _opened(lock_file: pathlib.Path) -> Generator[int, None, None]:
+    try:
+        descriptor = os.open(lock_file, os.O_RDWR | os.O_CREAT, _ONLY_THE_OWNER)
+    except OSError:
+        raise _no_lock(lock_file) from None
+    try:
+        yield descriptor
+    finally:
+        # The change is made by then. Nothing here may look like its failure.
+        with contextlib.suppress(OSError):
+            os.close(descriptor)
 
 
 def _wait_for_lock(descriptor: int, lock_file: pathlib.Path) -> None:
