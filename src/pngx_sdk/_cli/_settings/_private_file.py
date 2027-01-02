@@ -6,6 +6,8 @@ import stat
 import tempfile
 from dataclasses import dataclass
 
+from pngx_sdk._cli._settings._private_text import PrivateText
+
 _ONLY_THE_OWNER = 0o700
 _MOST_BYTES = 65536
 
@@ -23,27 +25,26 @@ class PrivateFile:
     path: pathlib.Path
     has_modes: bool
 
-    def is_shared(self) -> bool:
-        """Whether other users have any right to the file.
+    def read(self) -> PrivateText:
+        """Return the text of the file and who can read it.
 
-        Raises:
-            OSError: When there is no file, or nobody can look at it.
-        """
-        mode = self.path.stat().st_mode
-        return self.has_modes and bool(mode & (stat.S_IRWXG | stat.S_IRWXO))
-
-    def read(self) -> str:
-        """Return the text of the file.
+        The file is opened once. What is checked is therefore what is read,
+        even when another file takes its place in the meantime.
 
         Raises:
             OSError: When there is no file or it cannot be read.
             ValueError: When it is no small regular file, or holds no text.
         """
-        status = self.path.stat()
-        # Opening a named pipe waits for a program that writes into it.
-        if not stat.S_ISREG(status.st_mode) or status.st_size > _MOST_BYTES:
-            raise ValueError("no small regular file")
-        return self.path.read_text(encoding="utf-8")
+        with open(self.path, "rb", opener=_open_without_waiting) as opened:
+            mode = os.fstat(opened.fileno()).st_mode
+            if not stat.S_ISREG(mode):
+                raise ValueError("no regular file")
+            # The size can grow after any check, so the read has the limit.
+            raw = opened.read(_MOST_BYTES + 1)
+        if len(raw) > _MOST_BYTES:
+            raise ValueError("no small file")
+        is_shared = self.has_modes and bool(mode & (stat.S_IRWXG | stat.S_IRWXO))
+        return PrivateText(raw.decode("utf-8"), is_shared)
 
     def replace_with(self, text: str) -> None:
         """Put a new file in the place of the earlier one in one step.
@@ -62,3 +63,11 @@ class PrivateFile:
             temporary.write(text)
             temporary.close()
             os.replace(temporary.name, self.path)
+
+
+def _open_without_waiting(path: str, flags: int) -> int:
+    """Open a named pipe at once, which else waits for a program that writes.
+
+    Windows has no such flag, and no named pipe in a directory.
+    """
+    return os.open(path, flags | getattr(os, "O_NONBLOCK", 0))

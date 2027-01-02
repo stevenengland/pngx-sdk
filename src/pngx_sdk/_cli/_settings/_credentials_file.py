@@ -155,7 +155,7 @@ class CredentialsFile:
 
     def _entries_if_usable(self) -> Mapping[str, object] | None:
         try:
-            return parse_entries(self.private_file.read())
+            return parse_entries(self.private_file.read().text)
         except (OSError, ValueError):
             return None
 
@@ -165,13 +165,14 @@ class CredentialsFile:
 
 
 def _private_text(stored: PrivateFile) -> str:
-    if stored.is_shared():
+    found = stored.read()
+    if found.is_shared:
         raise CliFailure(
             CliErrorCode.NOT_CONFIGURED,
             "Other users can read the stored login. "
             f"Repair it with: chmod 600 {shlex.quote(str(stored.path))}",
         )
-    return stored.read()
+    return found.text
 
 
 def _sealed(login: Login, box: SecretBox) -> Mapping[str, object]:

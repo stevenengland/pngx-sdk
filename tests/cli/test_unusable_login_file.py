@@ -7,10 +7,12 @@ from collections.abc import Callable
 
 import pytest
 
+from tests._file_opening import watched
 from tests.backend._stub_server import StubPaperless
 from tests.cli._finished_run import FinishedRun
 
 _TOKEN = "sesame-lantern"
+_WORKING_LOGIN = '{"version": 1, "url": "http://127.0.0.1:1", "token": "sesame"}'
 
 Pngx = Callable[..., FinishedRun]
 Place = Callable[[pathlib.Path], None]
@@ -29,8 +31,8 @@ def _nested(depth: int) -> Place:
 
 
 def _too_large(path: pathlib.Path) -> None:
-    login = '{"version": 1, "url": "http://127.0.0.1:1", "token": "sesame"}'
-    path.write_text(f"{login}{' ' * 2**20}", encoding="utf-8")
+    path.write_text(f"{_WORKING_LOGIN}{' ' * 2**20}", encoding="utf-8")
+    path.chmod(0o600)
 
 
 @pytest.fixture(
@@ -94,3 +96,37 @@ def test_a_link_to_the_file_keeps_working(
     credentials_file.symlink_to(tmp_path / "elsewhere.json")
 
     assert pngx("auth", "status").exit_code == 0
+
+
+def _shared(path: pathlib.Path) -> None:
+    path.write_text(_WORKING_LOGIN, encoding="utf-8")
+    path.chmod(0o644)
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="Windows has no such files")
+@pytest.mark.parametrize(
+    ("place", "reason"),
+    [
+        (_shared, "Other users can read"),
+        (_too_large, "holds no usable login"),
+        (lambda path: os.mkfifo(path, 0o600), "holds no usable login"),
+    ],
+    ids=["shared", "too-large", "pipe"],
+)
+def test_the_checks_hold_for_the_file_that_is_read(
+    pngx: Pngx, credentials_file: pathlib.Path, place: Place, reason: str
+) -> None:
+    """Another file took the place of the checked one before it was opened."""
+    credentials_file.parent.mkdir()
+    credentials_file.write_text(_WORKING_LOGIN, encoding="utf-8")
+    credentials_file.chmod(0o600)
+
+    def swap() -> None:
+        credentials_file.unlink()
+        place(credentials_file)
+
+    with watched(credentials_file, before=swap):
+        run = pngx("search", "--json")
+
+    assert run.envelope["error"]["code"] == "not_configured"
+    assert reason in run.envelope["error"]["message"]
