@@ -16,6 +16,7 @@ from collections.abc import Callable
 import pytest
 from mockito import when
 
+from tests._file_opening import watched
 from tests._keyring_backends import WorkingKeyring
 from tests.backend._stub_server import StubPaperless
 from tests.cli._finished_run import FinishedRun
@@ -87,6 +88,31 @@ def test_a_login_in_the_clear_never_overtakes_an_encrypted_one(
     assert "credentials.lock" in rivals[0].stderr
     assert "sesame" not in rivals[0].stdout + rivals[0].stderr
     assert again.exit_code == 0
+    assert _version(credentials_file) == 2
+
+
+@pytest.mark.parametrize("has_login", [False, True])
+def test_the_login_that_counts_is_the_one_under_the_lock(
+    log_in: Pngx,
+    paperless: StubPaperless,
+    credentials_file: pathlib.Path,
+    store_login: Callable[..., None],
+    rival_login: Rival,
+    has_login: bool,
+) -> None:
+    """The rival is done after the last look that needs no lock."""
+    if has_login:
+        store_login(paperless.url)
+    rivals: list[FinishedRun] = []
+
+    with watched(
+        credentials_file.with_suffix(".lock"),
+        before=lambda: rivals.append(rival_login()),
+    ):
+        in_the_clear = log_in(paperless.url, _TOKEN)
+
+    assert [run.exit_code for run in rivals] == [0]
+    assert in_the_clear.exit_code == 2
     assert _version(credentials_file) == 2
 
 
