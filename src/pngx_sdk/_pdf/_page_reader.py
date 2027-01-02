@@ -24,9 +24,14 @@ class PageReader:
     damaged part ends the read there, so a later page finds only whole ones.
     """
 
-    def __init__(self) -> None:
+    def __init__(self, unpacked: UnpackedBytes) -> None:
+        """Start with the first page.
+
+        Args:
+            unpacked: The count of the read.
+        """
+        self._unpacked = unpacked
         self._parts = PageParts()
-        self._unpacked = UnpackedBytes()
         self._budget = TextBudget()
 
     def read(self, number: int, page: PageObject) -> PdfPage:

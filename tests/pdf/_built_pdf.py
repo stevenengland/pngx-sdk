@@ -165,48 +165,62 @@ def pdf_with_slow_fonts() -> bytes:
 
 
 def pdf_with_packed_structure(
-    *texts: str, beside_page: int = 0, in_index: int = 0
+    *texts: str, beside_page: int = 0, in_index: int = 0, in_older_index: int = 0
 ) -> bytes:
     """A PDF that stores its pages and its index in compressed streams.
 
-    Every page lies in an object stream of its own.
+    Every page lies in an object stream of its own, and the index names an
+    older one that is empty.
 
     Args:
         texts: The text of each page.
         beside_page: How many blanks each object stream holds after its page.
         in_index: How many bytes that say nothing the index has at its end.
+        in_older_index: How many of them the older index has.
     """
-    objects = [
-        _CATALOG,
-        b"<</Type/Pages/Kids[%s]/Count %d>>"
-        % (b" ".join(b"%d 0 R" % (4 + 3 * at) for at in range(len(texts))), len(texts)),
-        _FONT,
-    ]
-    for at, text in enumerate(texts):
-        place = 4 + 3 * at
-        header = b"%d 0 " % place
+    places = range(4, 4 + 3 * len(texts), 3)
+    kids = b" ".join(b"%d 0 R" % place for place in places)
+    objects = {
+        1: _CATALOG,
+        2: b"<</Type/Pages/Kids[%s]/Count %d>>" % (kids, len(texts)),
+        3: _FONT,
+    }
+    rows = {0: bytes(7)}
+    for place, text in zip(places, texts, strict=True):
         page = _page(b"%d 0 R" % (place + 1), fonts=b"/F1 3 0 R")
-        entries = b"/Type/ObjStm/N 1/First %d" % len(header)
-        packed = zlib.compress(header + page + b" " * beside_page)
-        objects += [b"", page_with(text), stored(packed, entries)]
+        objects[place + 1] = page_with(text)
+        objects[place + 2] = _object_stream(place, page + b" " * beside_page)
+        rows[place] = _index_row(2, place + 2)
+    older = 4 + 3 * len(texts)
+    objects[older] = _index(bytes(7 + in_older_index), b"/Size 1")
     written = b"%PDF-1.7\n"
-    rows = [bytes(7)]
-    for number, each in enumerate(objects, start=1):
-        # A page is empty here. Its row names the object stream two places on.
-        kind, place = (1, len(written)) if each else (2, number + 2)
-        rows.append(b"%c%b%b" % (kind, place.to_bytes(4), bytes(2)))
-        written += b"%d 0 obj\n%s\nendobj\n" % (number, each) if each else b""
-    size = len(rows)
-    index = stored(
-        zlib.compress(b"".join(rows) + bytes(in_index)),
-        b"/Type/XRef/Size %d/W[1 4 2]/Root 1 0 R" % size,
-    )
+    for number, each in objects.items():
+        rows[number] = _index_row(1, len(written))
+        written += b"%d 0 obj\n%s\nendobj\n" % (number, each)
+    entries = b"/Size %d/Prev %d" % (len(rows), written.index(b"%d 0 obj" % older))
+    index = _index(b"".join(rows[at] for at in sorted(rows)) + bytes(in_index), entries)
     return b"%s%d 0 obj\n%s\nendobj\nstartxref\n%d\n%%%%EOF" % (
         written,
-        size,
+        len(rows),
         index,
         len(written),
     )
+
+
+def _object_stream(number: int, content: bytes) -> bytes:
+    """A stream that holds the object with this number."""
+    header = b"%d 0 " % number
+    entries = b"/Type/ObjStm/N 1/First %d" % len(header)
+    return stored(zlib.compress(header + content), entries)
+
+
+def _index(rows: bytes, entries: bytes) -> bytes:
+    return stored(zlib.compress(rows), b"/Type/XRef/W[1 4 2]/Root 1 0 R%s" % entries)
+
+
+def _index_row(kind: int, place: int) -> bytes:
+    """Where an object is: at a byte of the file, or in an object stream."""
+    return bytes((kind,)) + place.to_bytes(4) + bytes(2)
 
 
 def _page(contents: bytes, fonts: bytes) -> bytes:

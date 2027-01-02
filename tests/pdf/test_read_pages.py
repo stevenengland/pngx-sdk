@@ -9,6 +9,7 @@ import pytest
 
 from pngx_sdk._pdf._pdf_error import PdfError
 from pngx_sdk._pdf._pdf_text import PdfText
+from pngx_sdk._pdf._read_limits import ReadLimits
 from pngx_sdk._pdf._read_pages import read_pages
 from tests.pdf._built_pdf import (
     UNREADABLE_PAGE,
@@ -25,10 +26,11 @@ _ASSETS = pathlib.Path(__file__).parents[1] / "assets"
 _CHILD = """
 import sys
 from pngx_sdk._pdf._pdf_error import PdfError
+from pngx_sdk._pdf._read_limits import ReadLimits
 from pngx_sdk._pdf._read_pages import read_pages
 limits = {name: float(value) for name, value in (a.split("=") for a in sys.argv[1:])}
 try:
-    print(read_pages(sys.stdin.buffer.read(), **limits))
+    print(read_pages(sys.stdin.buffer.read(), limits=ReadLimits(**limits)))
 except PdfError as error:
     print(error)
 """
@@ -177,7 +179,7 @@ def test_a_long_merged_document_is_read_in_time() -> None:
     """Looking at all forms again for every page would take minutes."""
     texts = [f"Rechnung {number}" for number in range(1500)]
 
-    found = read_pages(merged_pdf(*texts), seconds=30)
+    found = read_pages(merged_pdf(*texts), limits=ReadLimits(seconds=30))
 
     assert [page.text for page in found.pages] == texts
 

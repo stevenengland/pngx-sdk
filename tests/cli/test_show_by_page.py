@@ -11,6 +11,9 @@ from typing import Any
 
 import pytest
 
+from pngx_sdk._pdf._read_limits import (  # private-import-allow: no command waits a minute in a test
+    ReadLimits,
+)
 from pngx_sdk._pdf._read_pages import (  # private-import-allow: no command waits a minute in a test
     read_pages,
 )
@@ -257,8 +260,8 @@ def test_a_file_that_takes_longer_than_a_minute_is_given_up(
 ) -> None:
     defaults = read_pages.__kwdefaults__
     assert defaults is not None
-    assert defaults["seconds"] == 60
-    monkeypatch.setitem(defaults, "seconds", 0)
+    assert defaults["limits"] == ReadLimits(seconds=60)
+    monkeypatch.setitem(defaults, "limits", ReadLimits(seconds=0))
 
     error = _unreadable(pngx(*_BY_PAGE, "--json"))
 
