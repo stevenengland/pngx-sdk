@@ -96,16 +96,19 @@ class CredentialsFile:
                 be written. An earlier login is then still there.
         """
         entries = _sealed(login, self.box)
+        replaced = self._entries_if_usable()
         try:
             self.private_file.replace_with(json.dumps(entries, indent=2))
         except OSError:
+            self._forget_key_of(entries)
             raise CliFailure(
                 CliErrorCode.LOCAL_FILE, f"{self.path} cannot be written."
             ) from None
+        self._forget_key_of(replaced)
         return are_encrypted(entries)
 
     def delete(self) -> bool:
-        """Remove the stored login, usable or not.
+        """Remove the stored login, usable or not, and its key in the keyring.
 
         Returns:
             Whether there was one.
@@ -113,6 +116,7 @@ class CredentialsFile:
         Raises:
             CliFailure: When the file cannot be deleted.
         """
+        removed = self._entries_if_usable()
         try:
             self.path.unlink()
         except FileNotFoundError:
@@ -121,6 +125,7 @@ class CredentialsFile:
             raise CliFailure(
                 CliErrorCode.LOCAL_FILE, f"{self.path} cannot be deleted."
             ) from None
+        self._forget_key_of(removed)
         return True
 
     def _entries_if_usable(self) -> Mapping[str, object] | None:
@@ -128,6 +133,10 @@ class CredentialsFile:
             return parse_entries(self.private_file.read())
         except (OSError, ValueError):
             return None
+
+    def _forget_key_of(self, entries: Mapping[str, object] | None) -> None:
+        if entries and are_encrypted(entries):
+            self.box.forget_key(entries)
 
 
 def _private_text(stored: PrivateFile) -> str:

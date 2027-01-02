@@ -1,6 +1,5 @@
 """Without a master password, the key comes from the keyring of the system."""
 
-import base64
 import json
 import os
 import pathlib
@@ -10,8 +9,8 @@ from collections.abc import Callable
 
 import pytest
 
-from pngx_sdk._encryption._keyring_key import (  # private-import-allow: no command waits half a minute in a test
-    KeyringKey,
+from pngx_sdk._encryption._keyring_keys import (  # private-import-allow: no command waits half a minute in a test
+    KeyringKeys,
 )
 from tests._keyring_backends import ForeignKeyring, WorkingKeyring, offer
 from tests.backend._stub_server import StubPaperless
@@ -34,7 +33,7 @@ def encrypted_login(
     WorkingKeyring.requests.clear()
 
 
-def test_the_first_login_makes_a_key_and_the_next_ones_use_it(
+def test_a_login_makes_a_key_that_opens_it_again(
     pngx: Pngx,
     log_in: Pngx,
     paperless: StubPaperless,
@@ -43,20 +42,15 @@ def test_the_first_login_makes_a_key_and_the_next_ones_use_it(
 ) -> None:
     use_keyring("WorkingKeyring")
 
-    first = log_in(paperless.url, _TOKEN)
-    keys = dict(WorkingKeyring.entries)
+    login = log_in(paperless.url, _TOKEN)
+    key = next(iter(WorkingKeyring.entries.values()))
     stored = credentials_file.read_text(encoding="utf-8")
-    log_in(paperless.url, _TOKEN)
     status = pngx("auth", "status")
 
-    key = next(iter(keys.values()))
-    assert (first.exit_code, first.stderr) == (0, "")
-    assert len(base64.b64decode(key)) == 32
+    assert (login.exit_code, login.stderr) == (0, "")
     assert [part for part in ("sesame", key) if part in stored] == []
-    assert keys == WorkingKeyring.entries
-    assert stored != credentials_file.read_text(encoding="utf-8")
     assert status.exit_code == 0
-    assert paperless.authorizations == [f"Token {_TOKEN}" for _ in range(3)]
+    assert paperless.authorizations == [f"Token {_TOKEN}", f"Token {_TOKEN}"]
 
 
 def test_a_master_password_wins_over_the_keyring(
@@ -191,10 +185,10 @@ def test_reading_never_makes_a_key_and_the_next_login_does(
 def test_a_run_that_needs_no_stored_login_leaves_the_keyring_alone(
     pngx: Pngx, encrypted_login: None, logged_in: None
 ) -> None:
-    runs = [pngx("auth", "status"), pngx("tags", "list"), pngx("auth", "logout")]
+    status = pngx("auth", "status")
+    pngx("tags", "list")
 
-    assert runs[0].exit_code == 0
-    assert runs[2].exit_code == 0
+    assert status.exit_code == 0
     assert WorkingKeyring.requests == []
 
 
@@ -245,9 +239,10 @@ def test_a_keyring_that_never_answers_does_not_hold_a_run(
     use_keyring: UseKeyring,
 ) -> None:
     use_keyring("SilentKeyring")
-    key = KeyringKey(seconds=0.05)
+    keys = KeyringKeys(seconds=0.05)
 
-    answers = (key.existing, key.existing_or_new())
+    answers = (keys.read("0" * 32), keys.create())
+    keys.delete("0" * 32)
 
     assert answers == (None, None)
-    assert 10 <= KeyringKey().seconds <= 30, "a person types a password in it"
+    assert 10 <= KeyringKeys().seconds <= 30, "a person types a password in it"

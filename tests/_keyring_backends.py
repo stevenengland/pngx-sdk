@@ -81,6 +81,14 @@ class ReadOnlyKeyring(WorkingKeyring):
             raise OSError("sesame")
 
 
+class HoardingKeyring(WorkingKeyring):
+    """Never deletes an entry."""
+
+    def answer(self, request: str) -> None:
+        if request == "delete":
+            raise PasswordDeleteError("sesame")
+
+
 class SilentKeyring(WorkingKeyring):
     """Waits for a person who never comes."""
 

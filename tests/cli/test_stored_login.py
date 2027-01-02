@@ -146,7 +146,7 @@ def _store(credentials_file: pathlib.Path, content: str) -> None:
         "[]",
         '{"version": 1, "url": "https://paperless.example.com"}',
         '{"version": 1, "url": "sesame", "token": "sesame-lantern"}',
-        '{"version": 2, "url": "https://paperless.example.com", "token": "sesame"}',
+        '{"version": 3, "url": "https://paperless.example.com", "token": "sesame"}',
     ],
 )
 def test_a_damaged_file_is_refused_until_the_next_login(

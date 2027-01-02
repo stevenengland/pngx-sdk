@@ -87,6 +87,9 @@ def _assert_locked(run: FinishedRun, paperless: StubPaperless, reason: str) -> N
         {"ciphertext": "no base64"},
         {"ciphertext": None},
         {"ciphertext": 7},
+        {"key_source": None},
+        {"key_source": "mail"},
+        {"key_source": ["password"]},
         {"note": "added"},
     ],
 )
@@ -127,7 +130,6 @@ def test_the_token_does_not_follow_a_changed_address(
 
 def test_without_the_password_the_login_stays_locked(
     pngx: Pngx,
-    log_in: Pngx,
     paperless: StubPaperless,
     monkeypatch: pytest.MonkeyPatch,
     encrypted_login: None,
@@ -137,8 +139,6 @@ def test_without_the_password_the_login_stays_locked(
     locked = pngx("search", "--json")
 
     _assert_locked(locked, paperless, "PNGX_MASTER_PASSWORD")
-    assert log_in(paperless.url).exit_code == 0
-    assert pngx("auth", "status").exit_code == 0
 
 
 def test_an_earlier_file_without_encryption_keeps_working_unchanged(

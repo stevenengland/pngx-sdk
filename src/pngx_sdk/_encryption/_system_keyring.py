@@ -1,6 +1,6 @@
-"""The random key in the keyring of the system.
+"""The random keys in the keyring of the system, one for every stored login.
 
-Each function may fail in any way and may wait for a person. ``KeyringKey``
+Each function may fail in any way and may wait for a person. ``KeyringKeys``
 guards against both.
 """
 
@@ -13,9 +13,9 @@ from keyring.backend import KeyringBackend
 from keyring.backends import SecretService, Windows, chainer, kwallet, libsecret, macOS
 from keyring.errors import NoKeyringError
 
-_SERVICE = "pngx"
 _ENTRY = "stored login key"
 _KEY_BYTES = 32
+_ID_BYTES = 16
 
 # The keyrings of the systems, and the backend that asks all of them. They ask a
 # person in a window of their own. Others may store in the clear. They may also ask
@@ -34,24 +34,37 @@ _ACCEPTED = (
 logging.getLogger("keyring").addHandler(logging.NullHandler())
 
 
-def read_key() -> bytes | None:
-    """Return the key, or ``None`` when the keyring holds no usable one."""
-    return _key_in(_open_keyring())
+def create_key() -> tuple[str, bytes] | None:
+    """Store a new random key under a new random id.
 
-
-def read_or_create_key() -> bytes | None:
-    """Return the key after making one if there is none.
-
-    The new key is read back. A keyring that only pretends to store it
-    therefore gives ``None``.
+    The key is read back. A keyring that only pretends to store it therefore
+    gives ``None``.
     """
     opened = _open_keyring()
-    key = _key_in(opened)
-    if key is None:
-        fresh = base64.b64encode(os.urandom(_KEY_BYTES)).decode("ascii")
-        opened.set_password(_SERVICE, _ENTRY, fresh)
-        key = _key_in(opened)
-    return key
+    key_id = os.urandom(_ID_BYTES).hex()
+    key = os.urandom(_KEY_BYTES)
+    as_text = base64.b64encode(key).decode("ascii")
+    opened.set_password(_service_of(key_id), _ENTRY, as_text)
+    return (key_id, key) if _key_in(opened, key_id) == key else None
+
+
+def read_key(key_id: str) -> bytes | None:
+    """Return the key with an id, or ``None`` when there is no usable one."""
+    return _key_in(_open_keyring(), key_id)
+
+
+def delete_key(key_id: str) -> None:
+    """Delete the key with an id."""
+    _open_keyring().delete_password(_service_of(key_id), _ENTRY)
+
+
+def _service_of(key_id: str) -> str:
+    """Give every key a service of its own.
+
+    The Windows keyring keeps the last entry of a service in one place and moves
+    the one before it. Two logins at once would lose a key there.
+    """
+    return f"pngx-{key_id}"
 
 
 def _open_keyring() -> KeyringBackend:
@@ -68,9 +81,9 @@ def _is_accepted(backend: KeyringBackend) -> bool:
     return isinstance(backend, _ACCEPTED)
 
 
-def _key_in(opened: KeyringBackend) -> bytes | None:
+def _key_in(opened: KeyringBackend, key_id: str) -> bytes | None:
     try:
-        key = base64.b64decode(opened.get_password(_SERVICE, _ENTRY) or "")
+        key = base64.b64decode(opened.get_password(_service_of(key_id), _ENTRY) or "")
     except ValueError:
         return None
     return key if len(key) == _KEY_BYTES else None

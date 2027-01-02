@@ -1,0 +1,213 @@
+"""Every login has a key of its own in the keyring, for as long as it is stored."""
+
+import base64
+import json
+import os
+import pathlib
+from collections.abc import Callable
+
+import pytest
+from mockito import when
+
+from tests._keyring_backends import WorkingKeyring
+from tests.backend._stub_server import StubPaperless
+from tests.cli._finished_run import FinishedRun
+
+_TOKEN = "sesame-lantern"
+
+Pngx = Callable[..., FinishedRun]
+UseKeyring = Callable[[str], None]
+
+
+@pytest.fixture
+def keyring_login(
+    log_in: Pngx, paperless: StubPaperless, use_keyring: UseKeyring
+) -> None:
+    """A login is stored with a key of the keyring. No request is on record."""
+    use_keyring("WorkingKeyring")
+    log_in(paperless.url, _TOKEN)
+    WorkingKeyring.requests.clear()
+
+
+def _change(credentials_file: pathlib.Path, **changes: object) -> None:
+    """Change entries of the stored login. ``None`` removes one."""
+    entries = json.loads(credentials_file.read_text(encoding="utf-8")) | changes
+    kept = {name: value for name, value in entries.items() if value is not None}
+    credentials_file.write_text(json.dumps(kept), encoding="utf-8")
+
+
+def test_two_logins_never_share_an_entry_of_the_keyring(
+    pngx: Pngx,
+    log_in: Pngx,
+    paperless: StubPaperless,
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: pathlib.Path,
+    use_keyring: UseKeyring,
+) -> None:
+    """Two first logins at the same time overwrote the key of each other.
+
+    The service differs, because the Windows keyring moves the entries of one
+    service around.
+    """
+    use_keyring("WorkingKeyring")
+    statuses = []
+    for directory in ("one", "other"):
+        monkeypatch.setenv("PNGX_CONFIG_DIR", str(tmp_path / directory))
+        log_in(paperless.url, _TOKEN)
+    for directory in ("one", "other"):
+        monkeypatch.setenv("PNGX_CONFIG_DIR", str(tmp_path / directory))
+        statuses.append(pngx("auth", "status").exit_code)
+
+    keys = [base64.b64decode(key) for key in WorkingKeyring.entries.values()]
+    assert statuses == [0, 0]
+    assert len({service for service, _ in WorkingKeyring.entries}) == 2
+    assert [len(key) for key in keys] == [32, 32]
+    assert keys[0] != keys[1]
+
+
+@pytest.mark.parametrize(
+    "key_id",
+    [None, "", "mail", "../mail", "0" * 31, "0" * 33, "A" * 32, f"{'0' * 32}\n", 7],
+)
+def test_a_changed_file_reaches_no_other_entry_of_the_keyring(
+    pngx: Pngx,
+    log_in: Pngx,
+    paperless: StubPaperless,
+    credentials_file: pathlib.Path,
+    keyring_login: None,
+    key_id: object,
+) -> None:
+    _change(credentials_file, key_id=key_id)
+
+    status = pngx("auth", "status", "--json")
+    logout = pngx("auth", "logout")
+
+    assert status.exit_code == 2
+    assert "or the file was changed" in status.envelope["error"]["message"]
+    assert logout.exit_code == 0
+    assert WorkingKeyring.requests == []
+
+
+def test_the_id_of_the_key_cannot_be_changed(
+    pngx: Pngx, credentials_file: pathlib.Path, keyring_login: None
+) -> None:
+    """Not even to another entry with the same key."""
+    (service, username), key = next(iter(WorkingKeyring.entries.items()))
+    WorkingKeyring.entries[f"{service[:-32]}{'0' * 32}", username] = key
+    _change(credentials_file, key_id="0" * 32)
+
+    status = pngx("auth", "status", "--json")
+
+    assert status.exit_code == 2
+    assert "or the file was changed" in status.envelope["error"]["message"]
+
+
+def _keys() -> set[str]:
+    return set(WorkingKeyring.entries.values())
+
+
+@pytest.mark.parametrize(("password", "expected"), [("", 1), ("walnut-harbour", 0)])
+def test_a_new_login_deletes_the_key_of_the_one_it_replaces(
+    pngx: Pngx,
+    log_in: Pngx,
+    paperless: StubPaperless,
+    monkeypatch: pytest.MonkeyPatch,
+    keyring_login: None,
+    password: str,
+    expected: int,
+) -> None:
+    replaced = _keys()
+    monkeypatch.setenv("PNGX_MASTER_PASSWORD", password)
+
+    login = log_in(paperless.url, _TOKEN)
+
+    assert login.exit_code == 0
+    assert _keys().isdisjoint(replaced)
+    assert len(_keys()) == expected
+    assert pngx("auth", "status").exit_code == 0
+
+
+def test_logout_deletes_the_key(pngx: Pngx, keyring_login: None) -> None:
+    run = pngx("auth", "logout")
+
+    assert run.exit_code == 0
+    assert WorkingKeyring.requests == ["delete"]
+    assert _keys() == set()
+
+
+@pytest.mark.parametrize(
+    "backend", ["LockedKeyring", "MissingKeyring", "ForeignKeyring"]
+)
+def test_logout_succeeds_without_the_keyring(
+    pngx: Pngx,
+    credentials_file: pathlib.Path,
+    use_keyring: UseKeyring,
+    keyring_login: None,
+    backend: str,
+) -> None:
+    use_keyring(backend)
+
+    run = pngx("auth", "logout")
+
+    assert run.exit_code == 0
+    assert not credentials_file.exists()
+    assert "sesame" not in run.stdout + run.stderr
+
+
+def test_a_key_that_cannot_be_deleted_does_not_fail_the_next_login(
+    pngx: Pngx,
+    log_in: Pngx,
+    paperless: StubPaperless,
+    use_keyring: UseKeyring,
+    keyring_login: None,
+) -> None:
+    use_keyring("HoardingKeyring")
+
+    login = log_in(paperless.url, _TOKEN)
+
+    assert (login.exit_code, login.stderr) == (0, "")
+    assert pngx("auth", "status").exit_code == 0
+
+
+def test_a_login_that_cannot_be_written_leaves_the_earlier_one_and_its_key(
+    pngx: Pngx, log_in: Pngx, paperless: StubPaperless, keyring_login: None
+) -> None:
+    earlier = _keys()
+    when(os).replace(...).thenRaise(PermissionError("refused"))
+
+    failed = log_in(paperless.url, _TOKEN)
+
+    assert failed.exit_code == 21
+    assert _keys() == earlier
+    assert pngx("auth", "status").exit_code == 0
+
+
+def test_a_logout_that_cannot_delete_the_file_keeps_its_key(
+    pngx: Pngx, keyring_login: None
+) -> None:
+    when(pathlib.Path).unlink(...).thenRaise(PermissionError("refused"))
+
+    failed = pngx("auth", "logout")
+
+    assert failed.exit_code == 21
+    assert pngx("auth", "status").exit_code == 0
+
+
+def test_a_login_without_a_key_of_the_keyring_leaves_it_alone(
+    pngx: Pngx,
+    log_in: Pngx,
+    paperless: StubPaperless,
+    monkeypatch: pytest.MonkeyPatch,
+    store_login: Callable[..., None],
+    use_keyring: UseKeyring,
+) -> None:
+    use_keyring("WorkingKeyring")
+    store_login(paperless.url)
+    plain = pngx("auth", "logout")
+    monkeypatch.setenv("PNGX_MASTER_PASSWORD", "walnut-harbour")
+    for _ in range(2):
+        log_in(paperless.url)
+    encrypted = pngx("auth", "logout")
+
+    assert (plain.exit_code, encrypted.exit_code) == (0, 0)
+    assert WorkingKeyring.requests == []
