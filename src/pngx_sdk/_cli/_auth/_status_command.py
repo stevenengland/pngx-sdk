@@ -24,10 +24,13 @@ def show_auth_status(
     """Show the server and the login in use, and whether the server accepts it."""
     report = report_of(ctx)
     settings = load_settings({"url": url, "timeout": timeout}, os.environ, report.warn)
+    _show(report, AuthStatus.before_the_request(settings.logins))
+    connection = settings.connection()
+    # Unlocking can have found a login that has replaced the first one.
     status = AuthStatus.before_the_request(settings.logins)
     _show(report, status)
     try:
-        confirmed = confirms_token(settings.connection())
+        confirmed = confirms_token(connection)
     except BackendError as error:
         if error.kind is ErrorKind.UNAUTHENTICATED:
             _show(report, replace(status, token_accepted=False))

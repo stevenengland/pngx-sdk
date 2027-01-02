@@ -38,9 +38,11 @@ class AuthStatus:
     @classmethod
     def before_the_request(cls, logins: LoginLookup) -> Self:
         """Describe what is known without asking the server."""
+        # The address can come out of the stored login, which may be read again.
+        url = logins.url
         stored = logins.snapshot.stored
         return cls(
-            url=logins.url,
+            url=url,
             url_source=logins.url_source,
             token_source=logins.token_source,
             login_file=str(stored.path),

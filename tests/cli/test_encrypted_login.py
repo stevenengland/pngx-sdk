@@ -315,15 +315,22 @@ def test_a_file_of_the_first_encrypted_format_can_still_be_opened(
     assert run.item["url"] == _FIRST_FORMAT["url"]
 
 
-@pytest.mark.parametrize("password", ["walnut-harbour", "walnut-garden"])
+@pytest.mark.parametrize(
+    ("password", "looks"), [("walnut-harbour", 1), ("walnut-garden", 2)]
+)
 def test_status_reads_and_unlocks_the_login_only_once(
     pngx: Pngx,
     credentials_file: pathlib.Path,
     monkeypatch: pytest.MonkeyPatch,
     encrypted_login: None,
     password: str,
+    looks: int,
 ) -> None:
-    """Also when that fails. Two looks could also show two different logins."""
+    """Two looks could show two different logins.
+
+    When unlocking fails, a second look finds out whether the login was replaced.
+    Here it was not, so the password is not tried again.
+    """
     monkeypatch.setenv("PNGX_MASTER_PASSWORD", password)
     # Python may report one opening with an opener of its own twice.
     with watched(credentials_file) as by_one_look:
@@ -335,7 +342,7 @@ def test_status_reads_and_unlocks_the_login_only_once(
         run = pngx("auth", "status", "--json")
 
     assert run.item["login_encrypted"] is True
-    assert by_status.openings == by_one_look.openings
+    assert by_status.openings == looks * by_one_look.openings
     assert len(derivations) == 1
 
 

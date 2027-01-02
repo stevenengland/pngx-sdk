@@ -6,6 +6,7 @@ from one of them and replace everything that would reach it.
 
 import logging
 import threading
+from collections.abc import Callable
 
 from keyring import backend, core
 from keyring.backend import KeyringBackend
@@ -20,6 +21,7 @@ class _Entries:
 
     entries: dict[tuple[str, str], str] = {}
     requests: list[str] = []
+    interruptions: list[Callable[[], object]] = []
 
     def set_password(self, service: str, username: str, password: str) -> None:
         self.answer("set")
@@ -31,8 +33,13 @@ class _Entries:
             raise PasswordDeleteError(service)
 
     def answer(self, request: str) -> None:
-        """Take a request. A subclass fails here or has another side effect."""
+        """Take a request. A subclass fails here or has another side effect.
+
+        Something can happen first, once for each entry of ``interruptions``.
+        """
         self.requests.append(request)
+        if self.interruptions:
+            self.interruptions.pop()()
 
 
 class _ReadableEntries(_Entries):

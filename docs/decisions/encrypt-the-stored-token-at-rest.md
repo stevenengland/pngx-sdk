@@ -56,7 +56,9 @@ would replace a login that is encrypted or may be, and when the user requires en
    Otherwise it shows `null`.
 6. Reading never creates a key and never rewrites a file. An unencrypted file is
    encrypted by the next login. Only a regular file of up to 64 KiB is read. It is opened
-   once, and what is checked is the opened file. A run unlocks it at most once.
+   once, and what is checked is the opened file. A run unlocks it once. When that fails, it
+   looks at the file a second time. It tries again only when another login has replaced the
+   file, because that one has deleted the key.
 7. A keyring that is missing, locked, broken or silent for 30 seconds counts as no
    source.
 8. `pngx` uses the keyrings of the systems only: the macOS Keychain, the Windows
@@ -86,6 +88,14 @@ would replace a login that is encrypted or may be, and when the user requires en
 13. A run waits ten seconds for the lock. Then it ends with `local_file`. So does a run in
     a directory that allows no lock. Nothing changes in either case, because nobody can
     exclude a second run then.
+14. The setting `require_encryption` is off by default. With it, `auth login` never stores
+    a token in the clear. It refuses before it asks for the token, so automation fails
+    before anything is written. The policy of point 4 then has a second reason to ask for
+    a key, and the message names the setting. It concerns only the writing of a login. A
+    login that is stored in the clear keeps working, and nothing rewrites it.
+
+The setting is the choice of the owner of the project. It is a guard against mistakes.
+Whoever can edit `config.toml` can switch it off, so it stops no attacker.
 
 The file stays JSON. Version 2 looks like this with a password:
 
@@ -122,15 +132,6 @@ failed decryption, and the migration at the next write.
   shows the same without another entry.
 - **`argon2-cffi`.** `cryptography` offers Argon2id, and `pypdf` needs that library
   anyway.
-
-14. The setting `require_encryption` is off by default. With it, `auth login` never stores
-    a token in the clear. It refuses before it asks for the token, so automation fails
-    before anything is written. The policy of point 4 then has a second reason to ask for
-    a key, and the message names the setting. It concerns only the writing of a login. A
-    login that is stored in the clear keeps working, and nothing rewrites it.
-
-The setting is the choice of the owner of the project. It is a guard against mistakes.
-Whoever can edit `config.toml` can switch it off, so it stops no attacker.
 
 ## Alternatives
 

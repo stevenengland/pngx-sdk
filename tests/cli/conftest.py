@@ -109,6 +109,7 @@ def use_keyring(monkeypatch: pytest.MonkeyPatch) -> Callable[[str], None]:
     """Choose a backend out of ``_keyring_backends``. Its entries are empty."""
     WorkingKeyring.entries.clear()
     WorkingKeyring.requests.clear()
+    WorkingKeyring.interruptions.clear()
     ForeignKeyring.requests.clear()
 
     def use(name: str) -> None:

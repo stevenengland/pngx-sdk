@@ -204,6 +204,62 @@ def test_reading_the_login_waits_for_nobody(
     ]
 
 
+@pytest.fixture
+def replaced_while_read(
+    log_in: Pngx,
+    paperless: StubPaperless,
+    use_keyring: UseKeyring,
+) -> None:
+    """Another login takes the place between the look and the use of the key."""
+    use_keyring("WorkingKeyring")
+    log_in(paperless.url, _TOKEN)
+
+    def replace() -> None:
+        log_in(paperless.url, "second-credential")
+        paperless.authorizations.clear()
+
+    WorkingKeyring.interruptions.append(replace)
+
+
+@pytest.mark.parametrize("variable", ["", "{0}"])
+def test_a_reader_takes_the_login_that_replaced_the_one_it_has_read(
+    pngx: Pngx,
+    paperless: StubPaperless,
+    monkeypatch: pytest.MonkeyPatch,
+    replaced_while_read: None,
+    variable: str,
+) -> None:
+    """The key it asks for is gone with the earlier login."""
+    monkeypatch.setenv("PNGX_URL", variable.format(paperless.url))
+
+    status = pngx("auth", "status", "--json")
+
+    assert status.exit_code == 0
+    assert status.item["token_accepted"] is True
+    assert paperless.authorizations == ["Token second-credential"]
+
+
+def test_status_describes_the_login_that_it_has_used(
+    pngx: Pngx,
+    paperless: StubPaperless,
+    monkeypatch: pytest.MonkeyPatch,
+    rival_login: Rival,
+    log_in: Pngx,
+    use_keyring: UseKeyring,
+) -> None:
+    """The address is known, so the first look at the file needs no key."""
+    use_keyring("WorkingKeyring")
+    log_in(paperless.url, _TOKEN)
+    monkeypatch.setenv("PNGX_URL", paperless.url)
+    WorkingKeyring.interruptions.append(rival_login)
+    monkeypatch.setenv("PNGX_MASTER_PASSWORD", "walnut-harbour")
+
+    status = pngx("auth", "status", "--json")
+
+    assert status.exit_code == 0
+    assert status.item["key_source"] == "password"
+
+
 def _take_the_place(lock_file: pathlib.Path) -> None:
     lock_file.unlink()
     lock_file.mkdir()
