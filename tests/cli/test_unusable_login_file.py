@@ -2,6 +2,7 @@
 
 import os
 import pathlib
+import stat
 import sys
 from collections.abc import Callable
 
@@ -130,3 +131,55 @@ def test_the_checks_hold_for_the_file_that_is_read(
 
     assert run.envelope["error"]["code"] == "not_configured"
     assert reason in run.envelope["error"]["message"]
+
+
+def _dangling_link(path: pathlib.Path) -> None:
+    path.symlink_to(path.parent / "unmounted" / "credentials.json")
+
+
+def _link_loop(path: pathlib.Path) -> None:
+    path.symlink_to(path)
+
+
+def _socket(path: pathlib.Path) -> None:
+    os.mknod(path, stat.S_IFSOCK | 0o600)
+
+
+_needs_links = pytest.mark.skipif(
+    sys.platform == "win32", reason="Windows restricts symlinks"
+)
+
+
+@pytest.mark.parametrize(
+    "place",
+    [
+        pathlib.Path.mkdir,
+        pytest.param(_dangling_link, marks=_needs_links),
+        pytest.param(_link_loop, marks=_needs_links),
+        pytest.param(
+            _socket,
+            marks=pytest.mark.skipif(
+                sys.platform != "linux", reason="only Linux lets a user do that"
+            ),
+        ),
+    ],
+)
+def test_a_change_of_the_rights_is_no_advice_for_what_is_no_file(
+    pngx: Pngx,
+    credentials_file: pathlib.Path,
+    monkeypatch: pytest.MonkeyPatch,
+    unread_input: None,
+    place: Place,
+) -> None:
+    credentials_file.parent.mkdir()
+    place(credentials_file)
+
+    status = pngx("auth", "status", "--json")
+    monkeypatch.setenv("PNGX_URL", "https://paperless.example.com")
+    login = pngx("auth", "login", "--token-stdin", "--json")
+
+    for run in (status, login):
+        error = run.envelope["error"]
+        assert (run.exit_code, error["code"]) == (2, "not_configured")
+        assert "cannot be read" in error["message"]
+        assert "chmod" not in error["message"]

@@ -291,6 +291,7 @@ def test_without_a_lock_nothing_changes(
     for run in (login, logout):
         assert run.exit_code == 21
         assert "credentials.lock" in run.stderr
+        assert "is empty and may be deleted" in run.stderr
         assert "sesame" not in run.stdout + run.stderr
     assert credentials_file.read_bytes() == stored
     assert WorkingKeyring.entries == keys

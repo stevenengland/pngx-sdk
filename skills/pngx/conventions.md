@@ -106,6 +106,7 @@ only the writing of a login. A login that is already stored unencrypted keeps wo
 `auth login` and `auth logout` change the file one run at a time. They lock the file
 `credentials.lock` next to it, which is empty and stays there. A run that waits ten seconds
 for the lock, or that cannot lock the file, ends with `local_file` and changes nothing.
+The lock file may be deleted when no other run is active.
 Other commands never wait for it.
 
 A master password takes 64 MiB of memory. A machine that cannot use the password gives
@@ -139,8 +140,8 @@ To invalidate every copy, remove the token in Paperless-ngx.
 A run needs the file only when the variables, flags and `config.toml` do not
 give it everything. It then refuses a file that other users can read, and names
 the command that repairs it. It refuses a damaged file and one that it cannot
-read, and says what to do. A file over 64 KiB and one that is no regular file count as
-damaged. With the address and the token in variables, a run never asks the keyring.
+read, and says what to do. A file over 64 KiB and a named pipe count as damaged. A
+directory, a socket and a link that leads nowhere count as a file that cannot be read. With the address and the token in variables, a run never asks the keyring.
 
 ## JSON format
 

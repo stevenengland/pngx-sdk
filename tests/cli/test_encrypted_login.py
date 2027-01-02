@@ -292,6 +292,22 @@ def test_a_token_in_the_clear_is_never_called_encrypted(
     assert run.item["login_encrypted"] is shown
 
 
+def test_the_refusal_of_a_damaged_login_does_not_call_it_encrypted(
+    pngx: Pngx,
+    credentials_file: pathlib.Path,
+    store_login: Callable[..., None],
+    master_password: None,
+) -> None:
+    """Its token stands in the clear. Only the number of the version is wrong."""
+    store_login("https://paperless.example.com", _TOKEN)
+    _change(credentials_file, version=2)
+
+    run = pngx("auth", "status", "--json")
+
+    assert run.envelope["error"]["code"] == "not_configured"
+    assert "encrypted" not in run.envelope["error"]["message"]
+
+
 def test_status_shows_the_stored_login_next_to_the_variables_that_win(
     pngx: Pngx, encrypted_login: None, logged_in: None
 ) -> None:

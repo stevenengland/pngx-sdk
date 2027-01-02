@@ -8,11 +8,13 @@ from pngx_sdk._cli._cli_failure import CliFailure
 from pngx_sdk._cli._settings._stored_login import StoredLogin
 from pngx_sdk._cli._settings._stored_state import StoredState
 
+_UNKNOWN = "cannot be read and may be encrypted"
 _REASONS = MappingProxyType(
     {
         StoredState.ENCRYPTED: "is encrypted",
         StoredState.DAMAGED: "is damaged and may have been encrypted",
-        StoredState.UNREADABLE: "cannot be read and may be encrypted",
+        StoredState.FORBIDDEN: _UNKNOWN,
+        StoredState.UNREADABLE: _UNKNOWN,
     }
 )
 _GET_A_KEY = "Unlock the keyring or set PNGX_MASTER_PASSWORD."
@@ -50,8 +52,7 @@ class ReplacementPolicy:
         reason = _REASONS.get(replaced.state)
         if reason is None:
             return
-        is_unreadable = replaced.state is StoredState.UNREADABLE
-        repair = f"{replaced.way_to_read} " if is_unreadable else ""
+        repair = f"{replaced.way_to_read} " if replaced.way_to_read else ""
         raise _refusal(
             f"{replaced.path} {reason}, and there is no key to encrypt a new login. "
             f"{repair}{_GET_A_KEY} To store the token without encryption, run "

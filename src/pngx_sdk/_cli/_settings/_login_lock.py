@@ -94,6 +94,8 @@ def _wait_for_lock(descriptor: int, lock_file: pathlib.Path) -> None:
 def _no_lock(lock_file: pathlib.Path) -> CliFailure:
     return CliFailure(
         CliErrorCode.LOCAL_FILE,
-        f"{lock_file} cannot be locked, so the stored login stays as it is. Check "
-        "the access rights, and whether the file system has locks.",
+        f"{lock_file} cannot be locked, so the stored login stays as it is. That file "
+        "is empty and may be deleted when no other run of pngx is active. If that does "
+        "not help, check the access rights of its directory, and whether the file "
+        "system has locks.",
     )

@@ -167,6 +167,8 @@ failed decryption, and the migration at the next write.
   because it holds its own salt. The copy of an unencrypted file shows the token. Only
   removing the token in Paperless-ngx makes every copy useless.
 - A copied settings directory loses its login when the original one deletes the key.
+- A `pngx` that is killed while it writes can leave a temporary file with the new login
+  next to `credentials.json`.
 - Whoever can write the file can replace it with a login of their own. The encryption
   does not prevent that, and the access rights of the directory do.
 - `keyring` and `cryptography` are direct dependencies. The lower bound of
