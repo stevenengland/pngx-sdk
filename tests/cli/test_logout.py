@@ -43,6 +43,7 @@ def test_with_nothing_stored_logout_succeeds_and_says_so(
         {"login_file": str(credentials_file), "removed": False}
     ]
     assert _warnings(run) == []
+    assert not credentials_file.parent.exists()
 
 
 def test_logout_says_that_the_variable_is_still_set(

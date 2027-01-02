@@ -17,6 +17,7 @@ commands then need no variable.
 |---|---|---|
 | `--url ADDRESS` | Address of the server | `PNGX_URL` |
 | `--token-stdin` | Read the token from standard input and ask nothing | none |
+| `--require-encryption` | Store nothing when there is no key to encrypt the token | `PNGX_REQUIRE_ENCRYPTION` |
 | `--timeout SECONDS` | Seconds to wait for the server | `PNGX_TIMEOUT` |
 | `--json` | Print one JSON object instead of text | none |
 
@@ -44,10 +45,17 @@ token gives `unexpected_response`.
 The text names the file:
 
 ```text
-Logged in to https://paperless.example.com. The token is stored in /home/user/.config/pngx/credentials.json.
+Logged in to https://paperless.example.com. The encrypted token is stored in /home/user/.config/pngx/credentials.json. Its key comes from the keyring.
 ```
 
-With `--json` the item has `url` and `login_file`:
+The token is encrypted when there is a master password or a keyring. Otherwise it is
+stored unencrypted, with the warning `unencrypted_login`. When an encrypted login is
+already stored, or a file that may be one, the command ends with `not_configured` instead
+and asks nothing. With `--require-encryption` it does so whenever there is no key. The
+[conventions](conventions.md#the-stored-login) say where the key comes from.
+
+With `--json` the item has `url`, `login_file`, `login_encrypted` and `key_source`. The
+source is `password`, `keyring`, or `null` for an unencrypted token:
 
 ```json
 {
@@ -57,7 +65,9 @@ With `--json` the item has `url` and `login_file`:
   "items": [
     {
       "url": "https://paperless.example.com",
-      "login_file": "/home/user/.config/pngx/credentials.json"
+      "login_file": "/home/user/.config/pngx/credentials.json",
+      "login_encrypted": true,
+      "key_source": "keyring"
     }
   ],
   "warnings": []
@@ -66,7 +76,8 @@ With `--json` the item has `url` and `login_file`:
 
 ### `auth logout`
 
-It deletes the stored login from this machine. The token itself stays valid
+It deletes the stored login from this machine, and its key from the keyring. The token
+itself stays valid
 until the user removes it in Paperless-ngx.
 
 | Flag | Meaning | Variable |
@@ -77,9 +88,10 @@ until the user removes it in Paperless-ngx.
 pngx auth logout
 ```
 
-With nothing stored it succeeds and says so. It does not read the file, so it
-also removes a damaged one. With `--json` the item has `login_file` and
-`removed`:
+With nothing stored it succeeds and says so. It also removes a damaged file and one
+that cannot be unlocked. It succeeds even when the keyring does not delete the key, and
+waits 30 seconds for each answer of the keyring. Old copies of the file may still open, see
+the [conventions](conventions.md#the-stored-login). With `--json` the item has `login_file` and `removed`:
 
 ```json
 {
@@ -144,6 +156,8 @@ The same run with `--json`:
       "url_source": "environment",
       "token_source": "environment",
       "login_file": "/home/user/.config/pngx/credentials.json",
+      "login_encrypted": null,
+      "key_source": null,
       "token_accepted": true
     }
   ],
@@ -159,10 +173,14 @@ The item has these keys:
 | `url_source` | `flag`, `environment`, `config_file`, `stored_login` or `null` |
 | `token_source` | `environment`, `stored_login` or `null` |
 | `login_file` | Where a stored login belongs. The file need not exist. |
+| `login_encrypted` | `true` or `false` for the token in that file. `null` when there is no such file, or when it is damaged or cannot be read. |
+| `key_source` | `password` or `keyring` for the key of that file. `null` when `login_encrypted` is not `true`. |
 | `token_accepted` | `true`, `false` after a rejection, `null` when nobody knows |
 
 `stored_login` says that the value comes from the file of the stored login. The
-source is also named when that file is refused.
+source is also named when that file is refused. `login_encrypted` and `key_source` are
+known even when the file cannot be unlocked. The table then has the line
+`Login encrypted` with `yes` or `no`, and the source of the key.
 
 ### `search`
 

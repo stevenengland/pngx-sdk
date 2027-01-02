@@ -65,9 +65,18 @@ pngx auth login
 pngx auth status
 ```
 
-The last command says whether the server accepts the token. The token is stored
-in a file only you can read, and it is not encrypted. On Windows the access
-rights of your profile directory protect it. `pngx auth logout` removes it.
+The last command says whether the server accepts the token, and whether the stored
+token is encrypted. The token is stored in a file only you can read. On Windows the
+access rights of your profile directory protect it. `pngx auth logout` removes it.
+
+`pngx` encrypts the stored token when it has a key. The key is in the keyring of your
+system, such as the macOS Keychain or the Windows Credential Manager. On a machine
+without a keyring, set `PNGX_MASTER_PASSWORD` before you log in and for every later
+run. With neither of them the token is stored unencrypted, and `pngx` warns you. It
+never replaces an encrypted token by an unencrypted one. With `--require-encryption`,
+`pngx auth login` stores nothing when it has no key. The encryption protects the
+token in backups and on a lost disk. It does not stop a program that runs under your own
+account. To make old copies of the file useless, remove the token in Paperless-ngx.
 
 Scripts can use two environment variables instead, `PNGX_URL` and `PNGX_TOKEN`.
 In a Bash shell, `read -rs` takes the token without showing it or keeping it in

@@ -4,12 +4,13 @@ from dataclasses import dataclass
 
 from pngx_sdk._cli._cli_error_code import CliErrorCode
 from pngx_sdk._cli._cli_failure import CliFailure
-from pngx_sdk._cli._settings._credentials_file import CredentialsFile
 from pngx_sdk._cli._settings._login import Login
+from pngx_sdk._cli._settings._login_snapshot import LoginSnapshot
 from pngx_sdk._cli._settings._parse import parse_token
 from pngx_sdk._cli._settings._server_address import ServerAddress
 from pngx_sdk._cli._settings._setting_lookup import SettingLookup
 from pngx_sdk._cli._settings._setting_source import SettingSource
+from pngx_sdk._cli._settings._stored_state import StoredState
 
 _URL = "url"
 _NO_TOKEN = "No API token. Run `pngx auth login` or set PNGX_TOKEN."
@@ -24,11 +25,11 @@ class LoginLookup:
     """Finds the address and the token, and binds one to the other.
 
     The properties never fail, so that ``auth status`` can show a wrong setup.
-    The stored login is read only when the environment leaves a gap.
+    The stored login is unlocked only when the environment leaves a gap.
     """
 
     settings: SettingLookup
-    stored: CredentialsFile
+    snapshot: LoginSnapshot
 
     @property
     def url(self) -> str | None:
@@ -78,7 +79,7 @@ class LoginLookup:
             return Login(address, from_environment.parsed(parse_token))
         setting = self.settings.find(_URL)
         named = self.named_address()
-        stored = self.stored.load()
+        stored = self.snapshot.login()
         if stored is None:
             raise _refusal(_NO_TOKEN if named else _NO_ADDRESS)
         if setting and named != stored.address:
@@ -92,7 +93,7 @@ class LoginLookup:
         named = self.named_address()
         if named:
             return named
-        stored = self.stored.load()
+        stored = self.snapshot.login()
         return stored.address if stored else None
 
     def _address_of_the_variable(self) -> ServerAddress:
@@ -113,7 +114,8 @@ class LoginLookup:
         return named
 
     def _stored_source(self) -> SettingSource | None:
-        return SettingSource.STORED_LOGIN if self.stored.exists() else None
+        is_absent = self.snapshot.stored.state is StoredState.ABSENT
+        return None if is_absent else SettingSource.STORED_LOGIN
 
 
 def _refusal(message: str) -> CliFailure:

@@ -41,6 +41,7 @@ coverage==7.18.1
     # via pytest-cov
 cryptography==51.0.1
     # via
+    #   pngx-sdk (pyproject.toml)
     #   pypdf
     #   secretstorage
 distlib==0.4.5
@@ -85,7 +86,9 @@ jeepney==0.9.0
     #   keyring
     #   secretstorage
 keyring==25.7.0
-    # via twine
+    # via
+    #   pngx-sdk (pyproject.toml)
+    #   twine
 librt==0.17.0
     # via mypy
 markdown-it-py==4.4.0

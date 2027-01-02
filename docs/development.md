@@ -111,7 +111,8 @@ mockito see it. A test that needs a real process, for example to send a signal,
 starts one.
 
 A shared fixture hides your own settings from every test. It clears the `PNGX_`
-variables and points `PNGX_CONFIG_DIR` to a temporary directory.
+variables and points `PNGX_CONFIG_DIR` to a temporary directory. Another one hides
+your keyring. A test that needs one chooses it out of `tests/_keyring_backends.py`.
 `PNGX_ARTIFACT_DIST` stays, because the artifact tier reads it.
 
 ### E2E tier
@@ -205,7 +206,11 @@ issue lists what is pending.
 `typer` stays within its current 0.x minor, because a new minor may break its
 API. A new major of `pypaperless` is a manual change too. Read its migration
 notes and check the [adapter](architecture.md#replacing-pypaperless).
-So is a new major of `pypdf`. Run `tests/pdf/` after it.
+So is a new major of `pypdf`. Run `tests/pdf/` after it. A new major of `cryptography`
+should not wait, because only the newest version gets security fixes. Its lower bound
+stays at version 48, because later ones have no wheels for Intel Macs and 32-bit
+Windows. Renovate therefore raises only its upper bound, for a new major. A smaller
+update moves the lock alone.
 
 ### Upgrading pip-tools
 

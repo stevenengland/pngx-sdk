@@ -15,6 +15,8 @@ from mockito import when
 from tests.backend._stub_server import StubPaperless
 from tests.cli._finished_run import FinishedRun
 
+_OWN_FILES = ["credentials.json", "credentials.lock"]
+
 Pngx = Callable[..., FinishedRun]
 
 _needs_modes = pytest.mark.skipif(
@@ -42,6 +44,7 @@ def test_only_the_owner_can_open_the_directory_and_the_file(
 
     assert _mode(credentials_file.parent) == 0o700
     assert _mode(credentials_file) == 0o600
+    assert _mode(credentials_file.with_suffix(".lock")) == 0o600
 
 
 def test_a_new_login_moves_a_new_file_into_place(
@@ -65,7 +68,7 @@ def test_a_new_login_moves_a_new_file_into_place(
         "url": paperless.url,
         "token": "second-credential",
     }
-    assert os.listdir(credentials_file.parent) == ["credentials.json"]
+    assert sorted(os.listdir(credentials_file.parent)) == _OWN_FILES
 
 
 def test_a_file_that_cannot_be_written_leaves_the_earlier_login(
@@ -82,7 +85,7 @@ def test_a_file_that_cannot_be_written_leaves_the_earlier_login(
     assert str(credentials_file) in run.stderr
     assert "sesame" not in run.stdout + run.stderr
     assert credentials_file.read_bytes() == earlier
-    assert os.listdir(credentials_file.parent) == ["credentials.json"]
+    assert sorted(os.listdir(credentials_file.parent)) == _OWN_FILES
 
 
 @_needs_modes
@@ -145,18 +148,43 @@ def _store(credentials_file: pathlib.Path, content: str) -> None:
         "sesame-lantern",
         "[]",
         '{"version": 1, "url": "https://paperless.example.com"}',
-        '{"version": 1, "url": "sesame", "token": "sesame-lantern"}',
-        '{"version": 2, "url": "https://paperless.example.com", "token": "sesame"}',
+        '{"version": 3, "url": "https://paperless.example.com", "token": "sesame"}',
     ],
 )
+@pytest.mark.parametrize("password", ["", "walnut-harbour"])
 def test_a_damaged_file_is_refused_until_the_next_login(
     pngx: Pngx,
     log_in: Pngx,
     paperless: StubPaperless,
     credentials_file: pathlib.Path,
+    monkeypatch: pytest.MonkeyPatch,
     content: str,
+    password: str,
 ) -> None:
+    """Without a key it has to go first, because it may have been encrypted."""
     _store(credentials_file, content)
+    monkeypatch.setenv("PNGX_MASTER_PASSWORD", password)
+
+    refused = pngx("auth", "status")
+    if not password:
+        pngx("auth", "logout")
+    log_in(paperless.url)
+    repaired = pngx("auth", "status")
+
+    assert refused.exit_code == 2
+    assert "pngx auth login" in refused.stderr
+    assert "sesame" not in refused.stdout + refused.stderr
+    assert repaired.exit_code == 0
+
+
+def test_a_login_in_the_clear_with_a_wrong_address_is_replaced_without_a_key(
+    pngx: Pngx,
+    log_in: Pngx,
+    paperless: StubPaperless,
+    store_login: Callable[..., None],
+) -> None:
+    """It has a token in the clear, so a new one protects it no less."""
+    store_login("sesame", "sesame-lantern")
 
     refused = pngx("auth", "status")
     log_in(paperless.url)

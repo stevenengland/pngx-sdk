@@ -8,6 +8,7 @@ class WarningCode(StrEnum):
 
     UNKNOWN_SETTING = "unknown_setting"
     UNENCRYPTED_TOKEN = "unencrypted_token"
+    UNENCRYPTED_LOGIN = "unencrypted_login"
     UNCONFIRMED_TOKEN = "unconfirmed_token"
     DUPLICATE_STORED = "duplicate_stored"
     UNREAD_DOCUMENT = "unread_document"

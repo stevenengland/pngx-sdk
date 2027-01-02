@@ -1,7 +1,9 @@
 """What ``auth login`` asks for, and what it reads from standard input."""
 
 import contextlib
+import functools
 import sys
+from collections.abc import Callable
 
 import typer
 
@@ -12,18 +14,18 @@ from pngx_sdk._cli._settings._parse import parse_token
 from pngx_sdk._cli._settings._server_address import ServerAddress
 
 
-def login_from_stdin(address: ServerAddress | None) -> Login:
-    """Read the token from standard input and ask nothing.
+def login_from_stdin(address: ServerAddress | None) -> Callable[[], Login]:
+    """Check that standard input can give a token, without reading it.
 
     Args:
         address: The address a setting names.
 
     Returns:
-        The login to check.
+        What reads the token and asks nothing. It raises ``CliFailure`` when the
+        token is refused.
 
     Raises:
-        CliFailure: When the address or the input is missing, or the token is
-            refused.
+        CliFailure: When the address or the input is missing.
     """
     if address is None:
         raise CliFailure(
@@ -35,31 +37,39 @@ def login_from_stdin(address: ServerAddress | None) -> Login:
             CliErrorCode.USAGE,
             "Standard input is closed, so there is no token to read.",
         )
-    # Bytes, because a text stream fails on a character it cannot decode.
-    raw = typer.get_binary_stream("stdin").read()
-    return _checked(address, raw.decode("utf-8-sig", errors="replace"))
+    return functools.partial(_read_login, address)
 
 
-def login_from_terminal(address: ServerAddress | None) -> Login:
-    """Ask for the token with hidden input, and for the address if it is missing.
+def login_from_terminal(address: ServerAddress | None) -> Callable[[], Login]:
+    """Check that there is a terminal, without asking anything.
 
     Args:
         address: The address a setting names.
 
     Returns:
-        The login to check.
+        What asks for the token with hidden input, and for the address if it is
+        missing. It raises ``CliFailure`` when an answer is refused.
 
     Raises:
-        CliFailure: When there is no terminal or an answer is refused.
+        CliFailure: When there is no terminal.
     """
     if sys.stdin is None or not sys.stdin.isatty():
         raise CliFailure(
             CliErrorCode.USAGE,
             "There is no terminal to ask for the token. Use --token-stdin.",
         )
-    if address is None:
-        address = _asked_address()
-    return _checked(address, _ask("API token", hidden=True))
+    return functools.partial(_ask_for_login, address)
+
+
+def _read_login(address: ServerAddress) -> Login:
+    # Bytes, because a text stream fails on a character it cannot decode.
+    raw = typer.get_binary_stream("stdin").read()
+    return _checked(address, raw.decode("utf-8-sig", errors="replace"))
+
+
+def _ask_for_login(address: ServerAddress | None) -> Login:
+    server = address or _asked_address()
+    return _checked(server, _ask("API token", hidden=True))
 
 
 def _asked_address() -> ServerAddress:

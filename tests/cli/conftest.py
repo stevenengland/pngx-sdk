@@ -12,6 +12,7 @@ from importlib import metadata
 
 import pytest
 
+from tests._keyring_backends import ForeignKeyring, WorkingKeyring
 from tests.backend._stub_server import StubPaperless
 from tests.cli._finished_run import FinishedRun
 
@@ -90,6 +91,23 @@ def pipe_in(monkeypatch: pytest.MonkeyPatch) -> Callable[[str], None]:
     return pipe
 
 
+class _UnreadInput(io.RawIOBase):
+    """A standard input that nobody may read."""
+
+    def readable(self) -> bool:
+        return True
+
+    def readinto(self, buffer: object) -> int:
+        raise AssertionError("the token was read")
+
+
+@pytest.fixture
+def unread_input(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A token is on standard input, and reading it is a failure."""
+    unread = io.TextIOWrapper(io.BufferedReader(_UnreadInput()), encoding="utf-8")
+    monkeypatch.setitem(sys.__dict__, "stdin", unread)
+
+
 @pytest.fixture
 def log_in(
     pngx: Callable[..., FinishedRun], pipe_in: Callable[[str], None]
@@ -101,3 +119,18 @@ def log_in(
         return pngx("auth", "login", "--token-stdin", "--url", url)
 
     return run
+
+
+@pytest.fixture
+def use_keyring(monkeypatch: pytest.MonkeyPatch) -> Callable[[str], None]:
+    """Choose a backend out of ``_keyring_backends``. Its entries are empty."""
+    WorkingKeyring.entries.clear()
+    WorkingKeyring.requests.clear()
+    WorkingKeyring.interruptions.clear()
+    ForeignKeyring.requests.clear()
+
+    def use(name: str) -> None:
+        backend = f"{WorkingKeyring.__module__}.{name}"
+        monkeypatch.setenv("PYTHON_KEYRING_BACKEND", backend)
+
+    return use

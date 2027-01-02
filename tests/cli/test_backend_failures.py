@@ -103,6 +103,8 @@ def test_a_refusal_keeps_what_is_known(
         "url_source": "environment",
         "token_source": "environment",
         "login_file": run.item["login_file"],
+        "login_encrypted": None,
+        "key_source": None,
         "token_accepted": accepted,
     }
 

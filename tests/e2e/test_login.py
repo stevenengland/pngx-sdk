@@ -40,5 +40,8 @@ def test_a_login_lasts_until_the_logout(paperless: Connection) -> None:
     runs = (login, while_logged_in, rejected, after_the_rejection, logout, afterwards)
     assert [run.returncode for run in runs] == [0, 0, 12, 0, 0, 2]
     assert "stored_login" in while_logged_in.stdout
-    assert os.listdir(pathlib.Path(os.environ["PNGX_CONFIG_DIR"])) == []
+    left_behind = pathlib.Path(os.environ["PNGX_CONFIG_DIR"]).iterdir()
+    assert [(each.name, each.stat().st_size) for each in left_behind] == [
+        ("credentials.lock", 0)
+    ]
     assert paperless.token not in "".join(run.stdout + run.stderr for run in runs)

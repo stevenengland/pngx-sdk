@@ -10,9 +10,12 @@ from pngx_sdk._cli._settings._config_directory import config_directory
 from pngx_sdk._cli._settings._config_file import read_config_file
 from pngx_sdk._cli._settings._credentials_file import CredentialsFile
 from pngx_sdk._cli._settings._login_lookup import LoginLookup
+from pngx_sdk._cli._settings._login_snapshot import LoginSnapshot
+from pngx_sdk._cli._settings._private_file import PrivateFile
 from pngx_sdk._cli._settings._setting_lookup import SettingLookup, flag_of
 from pngx_sdk._cli._settings._settings import Settings
 from pngx_sdk._cli._single_value import refuse_repeated_options, single_value
+from pngx_sdk._encryption._secret_box import SecretBox
 
 
 def load_settings(
@@ -41,11 +44,12 @@ def load_settings(
     system = platform.system()
     directory = config_directory(environ, system, pathlib.Path.home())
     stored = CredentialsFile(
-        directory / "credentials.json", has_modes=system != "Windows"
+        PrivateFile(directory / "credentials.json", has_modes=system != "Windows"),
+        box=SecretBox(environ.get("PNGX_MASTER_PASSWORD") or None),
     )
     try:
         entries, refusal = read_config_file(directory / "config.toml", warn), None
     except CliFailure as error:
         entries, refusal = {}, error
     lookup = SettingLookup(chosen, environ, entries)
-    return Settings(lookup, LoginLookup(lookup, stored), warn, refusal)
+    return Settings(lookup, LoginLookup(lookup, LoginSnapshot(stored)), warn, refusal)

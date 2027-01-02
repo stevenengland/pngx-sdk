@@ -69,6 +69,16 @@
       automerge: true,
     },
     {
+      // Later versions of cryptography have no wheels for Intel Macs and
+      // 32-bit Windows, so its floor stays. Widening only moves the cap, for a
+      // new major and with a manual review. Versions inside the range reach the
+      // lock through the lock-file maintenance above.
+      matchManagers: ["pip-compile"],
+      matchFileNames: ["pyproject.toml"],
+      matchPackageNames: ["cryptography"],
+      rangeStrategy: "widen",
+    },
+    {
       // requirements/dev-compile.in holds the dev tool names dev.txt
       // references; automerge at every severity. Bare names here and the
       // transitive closure below them also move in bundled lock-file

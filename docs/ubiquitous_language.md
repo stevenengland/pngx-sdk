@@ -53,6 +53,9 @@ labels in the German web interface may differ.
 | **Source** | The place a setting comes from: a flag, the environment, `config.toml` or the stored login. |
 | **Login** | A server address together with the API token that belongs to it. |
 | **Stored login** | The one login that `auth login` keeps in `credentials.json`. |
+| **Master password** | The password in `PNGX_MASTER_PASSWORD`. It encrypts the stored login. |
+| **Keyring** | The store for secrets that the operating system offers, such as the macOS Keychain. It can hold the key of the stored login. |
+| **Key source** | Where the key of the stored login comes from: the master password or the keyring. |
 | **Error kind** | The stable code that says why a backend operation failed. |
 | **Slice** | One command with everything it needs, from the backend operation to the output. |
 | **Dry run** | A run that shows the planned change and writes nothing. |

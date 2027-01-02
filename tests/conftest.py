@@ -55,6 +55,12 @@ def no_own_settings(monkeypatch: pytest.MonkeyPatch, tmp_path: pathlib.Path) -> 
 
 
 @pytest.fixture(autouse=True)
+def no_own_keyring(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Hide the developer's keyring from every test and from its child processes."""
+    monkeypatch.setenv("PYTHON_KEYRING_BACKEND", "keyring.backends.null.Keyring")
+
+
+@pytest.fixture(autouse=True)
 def clean_tier_switches(monkeypatch: pytest.MonkeyPatch) -> None:
     """Hide the tier switches, so a nested pytest run starts from its default."""
     for switch, _ in _TIER_SWITCHES:
