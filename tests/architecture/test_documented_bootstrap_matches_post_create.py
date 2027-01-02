@@ -16,6 +16,7 @@ _ROOT = pathlib.Path(__file__).parents[2]
 _POST_CREATE = _ROOT / ".devcontainer" / "post-create.sh"
 _GUIDE = _ROOT / "docs" / "development.md"
 _FENCE = "```"
+_CLOUD_HEADING = "## Cloud sessions"
 _SCRIPT = re.compile(r"^(?:bash )?(?:\./)?tools/setup_dev\.sh\b")
 _INSTALL_STEP = re.compile(r"^(?:python3? -m )?(?:pip install|pre[-_]commit install)\b")
 
@@ -39,6 +40,11 @@ def _documented_lines() -> list[str]:
     return list(_fenced(_GUIDE.read_text(encoding="utf-8").splitlines()))
 
 
+def _section(heading: str) -> list[str]:
+    _, _, rest = _GUIDE.read_text(encoding="utf-8").partition(f"{heading}\n")
+    return rest.partition("\n## ")[0].splitlines()
+
+
 def _install_steps(lines: Iterable[str]) -> list[str]:
     return [line for line in lines if _INSTALL_STEP.match(line)]
 
@@ -52,6 +58,14 @@ def test_the_guide_sends_a_contributor_to_the_setup_script() -> None:
 
     assert any(line.endswith("--venv") for line in documented)
     assert any(not line.endswith("--venv") for line in documented)
+
+
+def test_a_cloud_session_gets_a_virtual_environment() -> None:
+    """The pip of a cloud image belongs to Debian, and pip cannot replace it."""
+    calls = [line for line in _fenced(_section(_CLOUD_HEADING)) if _SCRIPT.match(line)]
+
+    assert calls
+    assert all(line.endswith("--venv") for line in calls)
 
 
 def test_neither_place_repeats_an_install_step_of_the_script() -> None:

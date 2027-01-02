@@ -19,7 +19,12 @@ The container needs Docker on the host. On Windows, use WSL. The
 mounts and a password for `sudo`.
 
 The tools are installed into the system Python of the container. The container
-is the isolation, so create no virtual environment in it.
+is the isolation, so create no virtual environment in it. After a change to the
+requirements, run the script again without an option:
+
+```bash
+tools/setup_dev.sh
+```
 
 ## Dedicated VM or laptop
 
@@ -40,17 +45,22 @@ The E2E tests also need Docker. The checks and the unit tests work without it.
 
 ## Cloud sessions
 
-A cloud machine is thrown away after use, so the tools go straight into the
-Python on the path:
+A cloud session uses a virtual environment, like a VM:
 
 ```bash
-tools/setup_dev.sh
+tools/setup_dev.sh --venv
+source .venv/bin/activate
 ```
 
-Put this call into the setup script of the cloud environment. Each session then
-starts ready.
+Without `--venv` the script fails there. `pip-tools` needs a newer `pip` than
+the one Debian installed in the image, and `pip` cannot replace a package that
+belongs to Debian.
 
-- The Python on the path must be 3.12 or newer. Otherwise use `--venv`.
+Put the first command into the setup script of the cloud environment. Each
+session then starts with the tools in `.venv`. Activate it in every new shell
+and before a `git commit`.
+
+- `python3` must be 3.12 or newer.
 - The network rules must allow PyPI and GitHub. The hooks come from GitHub.
 - The E2E tests need a running Docker daemon and access to Docker Hub. Their
   images come from there. When `docker version` finds no daemon, start
