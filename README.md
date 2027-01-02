@@ -38,17 +38,15 @@ accounts or workflows are deliberately not part of it.
 
 ## Installation
 
-The package is not on PyPI yet. Install it from source:
-
 ```bash
-pip install "git+https://github.com/stevenengland/pngx-sdk"
+pip install pngx-sdk
 pngx --version
 ```
 
 Update it from time to time:
 
 ```bash
-pip install --force-reinstall "git+https://github.com/stevenengland/pngx-sdk"
+pip install --upgrade --upgrade-strategy eager pngx-sdk
 ```
 
 This also installs the newest fitting version of every dependency. `pngx` reads PDF
