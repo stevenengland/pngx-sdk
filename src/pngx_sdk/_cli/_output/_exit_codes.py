@@ -27,6 +27,7 @@ EXIT_CODES = MappingProxyType[ErrorKind | CliErrorCode, int](
         CliErrorCode.PROCESSING_FAILED: 19,
         CliErrorCode.PARTIAL_FAILURE: 20,
         CliErrorCode.LOCAL_FILE: 21,
+        CliErrorCode.UNREADABLE_PDF: 22,
         CliErrorCode.INTERRUPTED: 130,
     }
 )

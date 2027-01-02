@@ -21,7 +21,7 @@ internal. It may change without notice. No Python API is promised yet.
 | `_cli/_command_options.py` | `CommandWithOptions`, for a command that takes its options as one dataclass. |
 | `_cli/_search/` | The `search` command, its options, the way from its filter options to ids, and its result in both output forms. |
 | `_cli/_search/_condition_input.py` | From `--where` to a condition on a custom field. |
-| `_cli/_show/` | The `show` command, its options, its output, the excerpt of the recognised text and the check for sparse text. |
+| `_cli/_show/` | The `show` command, its options, its output, the excerpt of the recognised text and the check for sparse text. `read_by_page` gets the text by page and warns about pages without text, and `PagesExcerpt` shows it. |
 | `_cli/_edit/` | The `edit` command. `EditRun` sends the steps and reads back, `EditedDocument` knows what became of one document, and `TagStep`, `FieldStep` and `PropertyStep` are the parts of a change. |
 | `_cli/_upload/` | The `upload` command. `LocalFile` is the copy that is checked and sent, `UploadRun` sends it or takes up a task, `FollowedTask` asks for the task, and `TaskReport` shows the result. |
 | `_cli/_download/` | The `download` command, its options, the safe file name and the writing of the file. `Destination` decides where a file goes, `DownloadRun` saves several documents, and `DownloadedDocument` is the result for one. |
@@ -73,13 +73,22 @@ internal. It may change without notice. No Python API is promised yet.
 | `_backends/_pypaperless/_upload_form.py`, `_file_refusal.py`, `_upload_rights.py` | The form that is read in portions, why the server does not take a file, and the rights that an upload needs. |
 | `_backends/_pypaperless/_file_answer.py` | Takes the name and the bytes of a file out of an answer. |
 | `_backends/_pypaperless/_error_translation.py` | Turns a library error into a `BackendError`. |
+| `_pdf/_read_pages.py` | `read_pages`, from the bytes of a PDF to the text of its pages. Turns every failure into a `PdfError`. |
+| `_pdf/_pdf_text.py`, `_pdf_page.py` | What was read: the number of pages, and the number and the text of each. |
+| `_pdf/_pdf_error.py` | `PdfError`, the one error that leaves the package. |
+| `_pdf/_dropped_forms.py` | `DroppedForms`, which hears from the log of `pypdf` that it left a form object out of a page. |
+| `_pdf/_page_parts.py` | `streams_of`, `forms_of` and `fonts_of`, the streams, form objects and fonts that the text of a page comes from. |
+| `_pdf/_text_budget.py` | `TextBudget`, which ends a read that unpacks more, or collects more text, than any real document holds. |
+| `_pdf/_stored_content.py` | `is_content_whole`, which compares the compressed streams behind the text of a page with their checksums: the content, the form objects and the tables of the fonts. |
+| `_pdf/_resource_limit.py` | `run_within`, the limit of time and memory around the whole read. |
 
 ## Direction of dependencies
 
 ```text
 _cli ──> _backends/_factory ──> _backends/_pypaperless ──> pypaperless, httpx
-  │                                       │
-  └──────────────> _backend <─────────────┘
+  │  │                                    │
+  │  └───────────> _backend <─────────────┘
+  └──> _pdf ──> pypdf
 ```
 
 - `_cli` uses the types and the protocol of `_backend`. It gets an open
@@ -87,6 +96,10 @@ _cli ──> _backends/_factory ──> _backends/_pypaperless ──> pypaperle
 - `_backend` imports nothing from the other packages.
 - `_backends/_pypaperless` is the only code that imports `pypaperless`,
   `httpx` or `pydantic`. None of their types or errors leaves it.
+- `_pdf` is the only code that imports `pypdf`. It imports nothing else of `pngx_sdk`.
+  `_cli` calls it with the bytes of a file. It is no operation of the backend, because
+  reading a PDF is no request to the server. A replacement for `pypaperless` does not
+  have to rebuild it.
 
 The tests in `tests/architecture/` hold these rules.
 
@@ -129,6 +142,9 @@ both.
 
 `show` reads one document and then asks the catalogue for the names behind its
 ids. With `--text`, it compares the length of the text with the number of pages.
+With `--by-page`, it does not ask for the text. It downloads the file and hands its bytes to
+`read_pages`. The read runs in a daemon thread, because nothing can interrupt the library.
+At the limit, the run ends with an error and the thread ends with the process.
 `download` asks for each file and writes it before it asks for the next.
 The adapter reads the document before it asks for the file.
 

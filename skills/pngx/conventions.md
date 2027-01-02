@@ -177,6 +177,7 @@ the reason instead.
 | 19 | `processing_failed` | The server could not process the file. The message has its reason | no |
 | 20 | `partial_failure` | Some documents succeeded, others failed. `items` has the result of each | no |
 | 21 | `local_file` | A local file is missing, unreadable or in the way | no |
+| 22 | `unreadable_pdf` | The file of the document cannot be read by page. The message says why | no |
 | 130 | `interrupted` | Stopped with Ctrl-C | no |
 
 Exit code 0 means success.
@@ -205,3 +206,4 @@ never changes the exit code.
 | `unread_document` | The document was created, but its metadata could not be read. `changes` is the plan, or only the file with `--follow`. |
 | `unreadable_name` | The token may not read a name. The id stands for it. |
 | `sparse_text` | The document has little text for its number of pages, so text may be missing. Look at the file. |
+| `pages_without_text` | The PDF has no text on the pages that the message names. Look at them in the file. |

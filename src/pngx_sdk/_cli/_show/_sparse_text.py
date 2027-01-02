@@ -23,6 +23,7 @@ def warn_about_sparse_text(
     if pages > 1 and characters < limit * pages:
         warn(
             WarningCode.SPARSE_TEXT,
-            f"Text may be missing: {characters} characters for {pages} pages. Look"
-            f" at the file, with `pngx download {document.id} --original`.",
+            f"Text may be missing: {characters} characters for {pages} pages."
+            f" `pngx show {document.id} --text --by-page` names the pages without"
+            f" text. `pngx download {document.id} --original` saves the file.",
         )

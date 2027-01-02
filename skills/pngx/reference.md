@@ -450,6 +450,8 @@ It shows everything that describes one document. It changes nothing.
 | `--text` | Add the recognised text | none |
 | `--max-chars N` | Show only the first N characters of the text. Needs `--text`. | none |
 | `--sparse-text-limit N` | Warn when the text has fewer than N characters per page, 750 by default. 0 means never. Needs `--text`. | `PNGX_SPARSE_TEXT_LIMIT` |
+| `--by-page` | Read the text page by page from the PDF. Needs `--text`. | none |
+| `--pages N` or `--pages N-M` | Read only this page or these pages. Needs `--by-page`. | none |
 | `--url ADDRESS` | Address of the server | `PNGX_URL` |
 | `--timeout SECONDS` | Seconds to wait for the server | `PNGX_TIMEOUT` |
 | `--json` | Print one JSON object instead of text | none |
@@ -458,6 +460,7 @@ It shows everything that describes one document. It changes nothing.
 pngx show 1423
 pngx show 1423 --json
 pngx show 1423 --text --max-chars 2000 --json
+pngx show 1423 --text --by-page --pages 3-5 --json
 ```
 
 The text form looks like this:
@@ -533,9 +536,11 @@ The last part is there only with `--text`. The same document with `--text`,
 | `original_file_name` | Name of the file that was uploaded, or `null` |
 | `archived_file_name` | Name of the archived version, or `null` without one |
 | `fields` | Every custom field of the document by name. An empty one is `null`. A select field shows its label. |
-| `text` | The recognised text, or its beginning. Only with `--text`. |
+| `text` | The recognised text, or its beginning. Only with `--text` and without `--by-page`. |
 | `text_length` | Number of characters of the complete text. Only with `--text`. |
-| `text_shortened` | Whether `text` is only the beginning. Only with `--text`. |
+| `text_shortened` | Whether `text` or `pages` is only the beginning. Only with `--text`. |
+| `pages` | A list of `number` and `text`. Only with `--by-page`, see [below](#text-by-page). |
+| `text_source` | Always `pdf`. Only with `--by-page`. |
 
 With `--text`, the run compares the number of characters with the number of
 pages. A document with several pages and fewer characters per page than the limit
@@ -544,8 +549,9 @@ server is set to read only the first pages. The warning is a guess. A page with 
 photo or a signature also has little text. A page full of text can be missing
 without a warning. The whole text counts, also with `--max-chars`. One page, an
 unknown number of pages and a run without `--text` give no check. Look at the file
-with `pngx download 1423 --original`. The flag without `--text` is a usage error.
-The variable and `config.toml` then have no effect.
+with `pngx download 1423 --original`, or find the pages without text with
+[`--by-page`](#text-by-page). The flag without `--text` is a usage error. The variable and
+`config.toml` then have no effect.
 
 The storage path, the owner, the permissions and the notes are not shown.
 
@@ -558,6 +564,71 @@ A name the token may not read is empty, and the run gives the warning
 `unreadable_name`. The text form shows `id:12` instead. For a custom field
 `id:5` is also the key in `fields`, and a select field then shows the id of its
 option.
+
+#### Text by page
+
+`--by-page` reads the text from the file that [`download`](#download) saves: the archived
+version, or the original when there is none. It also works for a scanned image when the
+server has made a PDF of it. The stored text is not fetched. The text form looks like this,
+below the metadata:
+
+```text
+Text by page from the PDF, shortened to the first 38 of 2310 characters, up to page 3:
+Page 1:
+    Rental contract
+    Garden Street 5
+Page 2:
+Page 3:
+    Deposit
+```
+
+The text of a page is indented, so a document cannot imitate a page line. The same run in
+JSON adds these keys to the metadata:
+
+```json
+{
+  "pages": [
+    {"number": 1, "text": "Rental contract\nGarden Street 5"},
+    {"number": 2, "text": ""},
+    {"number": 3, "text": "Deposit"}
+  ],
+  "text_source": "pdf",
+  "text_length": 2310,
+  "text_shortened": true
+}
+```
+
+`number` is the position in the PDF, starting at 1. It can differ from the number printed on
+the paper. `page_count` stays what the server says. The text can differ from the stored text
+that `search` looks through. The rows of a table can be torn apart.
+
+`--pages 3` reads one page and `--pages 3-5` a range. The whole file is downloaded all the
+same. A page that does not exist, or a range that ends before it starts, gives
+`invalid_value`, and the message names the number of pages. Another form is a usage error.
+
+`--max-chars` counts over the chosen pages together. The pages after the point where it
+stops are left out. The heading names the page where it stops, which is the last entry of
+`pages`. `text_length` is about all chosen pages.
+
+A page without text stays in the output with an empty text. Whitespace, control characters
+and invisible characters alone count as no text. The warning `pages_without_text` names all
+such pages among the chosen ones, also those that `--max-chars` left out. Such a page can be
+blank, or the server did not read it. There is no check for `sparse_text`, and
+`--sparse-text-limit` next to `--by-page` is a usage error. The variable and `config.toml`
+then have no effect.
+
+`unreadable_pdf` means that the file cannot be read by page. It is no PDF, it is damaged, it
+needs a password, reading it takes longer than 60 seconds or too much memory, or the chosen
+pages hold more than 10,000,000 characters of text or unpack to more than 200,000,000 bytes.
+One chosen page that cannot be read also ends the run. The message says which page, and
+`--pages` can leave it out. `items` then holds the metadata alone. A PDF that is encrypted but
+opens without a password is read.
+
+A page cannot be read either when a compressed stream behind its text does not match its
+checksum: its content, a form object or the table of a font. A part of the text may be gone
+then. Damage from before the compression, in content that is stored in another way or in the
+structure of the file is not always found. Such a page can lack a part of its text without a
+warning.
 
 ### `download`
 

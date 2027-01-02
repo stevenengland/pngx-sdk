@@ -69,10 +69,12 @@ repos:
         args:
           - "--allow=pngx_sdk"
           # Tests reach the package through the CLI or through the backend
-          # contract. tests/backend/ exercises that contract, and
-          # tests/architecture/ asserts on the module graph itself.
+          # contract. tests/backend/ exercises that contract, tests/pdf/ the
+          # reading of PDF files, and tests/architecture/ asserts on the module
+          # graph itself.
           - "--allow-in-tests=tests/**:tests"
           - "--allow-in-tests=tests/backend/**:pngx_sdk._backend"
           - "--allow-in-tests=tests/backend/**:pngx_sdk._backends"
+          - "--allow-in-tests=tests/pdf/**:pngx_sdk._pdf"
           - "--allow-in-tests=tests/e2e/**:pngx_sdk._backend"
           - "--allow-in-tests=tests/e2e/**:pngx_sdk._backends"

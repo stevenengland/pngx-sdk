@@ -19,6 +19,8 @@ _LIBRARIES = {"pypaperless", "httpx", "pydantic", "pydantic_settings"}
 _ADAPTER = "pngx_sdk._backends._pypaperless"
 _FACTORY = "pngx_sdk._backends._factory"
 _CONTRACT = "pngx_sdk._backend"
+_PDF_LIBRARY = "pypdf"
+_PDF_READER = "pngx_sdk._pdf"
 _IMPORT_CALLS = {"import_module", "__import__"}
 
 
@@ -87,6 +89,27 @@ def test_the_contract_depends_on_nothing_else_of_the_package() -> None:
         for names in imports.values()
         for name in names
         if _within(name, "pngx_sdk") and not _within(name, _CONTRACT)
+    }
+
+    assert imports
+    assert reached == set()
+
+
+def test_only_the_pdf_package_imports_the_pdf_library() -> None:
+    importers = _importers_of(_PDF_LIBRARY, _imports_by_module("src", "tests"))
+
+    assert importers, "the sweep no longer finds the PDF package"
+    assert {name for name in importers if not _within(name, _PDF_READER)} == set()
+
+
+def test_the_pdf_package_depends_on_nothing_else_of_the_package() -> None:
+    imports = _imports_by_module("src/pngx_sdk/_pdf")
+
+    reached = {
+        name
+        for names in imports.values()
+        for name in names
+        if _within(name, "pngx_sdk") and not _within(name, _PDF_READER)
     }
 
     assert imports
