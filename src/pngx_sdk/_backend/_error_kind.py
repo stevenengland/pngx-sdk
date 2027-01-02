@@ -22,5 +22,10 @@ class ErrorKind(StrEnum):
 
     @property
     def concerns_every_request(self) -> bool:
-        """Whether any other request would fail for the same reason."""
+        """Whether a run of changes stops at this failure and sends nothing more.
+
+        A rejected token fails every request. After one ``unreachable`` another
+        request can still succeed, because a single transfer can break off or
+        take too long. Going on is not worth it for changes, so they stop there too.
+        """
         return self in {ErrorKind.UNREACHABLE, ErrorKind.UNAUTHENTICATED}

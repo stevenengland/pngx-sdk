@@ -122,6 +122,25 @@ def test_several_files_need_a_directory_that_exists(
     assert _saved(folder) == {"note": b"mine"}
 
 
+def test_a_directory_that_vanishes_does_not_become_a_file(
+    pngx: Pngx, paperless: StubPaperless, folder: pathlib.Path
+) -> None:
+    """Every document would replace the one before it under that one name."""
+    letters = folder / "letters"
+    letters.mkdir()
+
+    def move_away(seen: StubRoute) -> None:
+        if seen.path == _file(7):
+            letters.rename(folder / "elsewhere")
+
+    paperless.on_request = move_away
+
+    run = pngx("download", "7", "8", "--output", "letters", "--overwrite", "--json")
+
+    assert not letters.exists()
+    assert (run.exit_code, _codes(run)) == (21, [(7, "local_file"), (8, "local_file")])
+
+
 def test_original_saves_the_uploaded_file_of_every_id(
     pngx: Pngx, paperless: StubPaperless, folder: pathlib.Path
 ) -> None:

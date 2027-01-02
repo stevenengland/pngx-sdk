@@ -77,9 +77,16 @@ internal. It may change without notice. No Python API is promised yet.
 | `_pdf/_pdf_text.py`, `_pdf_page.py` | What was read: the number of pages, and the number and the text of each. |
 | `_pdf/_pdf_error.py` | `PdfError`, the one error that leaves the package. |
 | `_pdf/_dropped_forms.py` | `DroppedForms`, which hears from the log of `pypdf` that it left a form object out of a page. |
-| `_pdf/_page_parts.py` | `streams_of`, `forms_of` and `fonts_of`, the streams, form objects and fonts that the text of a page comes from. |
-| `_pdf/_text_budget.py` | `TextBudget`, which ends a read that unpacks more, or collects more text, than any real document holds. |
-| `_pdf/_stored_content.py` | `is_content_whole`, which compares the compressed streams behind the text of a page with their checksums: the content, the form objects and the tables of the fonts. |
+| `_pdf/_page_reader.py` | `PageReader`, which reads one page after the other and refuses a page that is damaged or too much. |
+| `_pdf/_drawn_page.py` | `DrawnPage`, which follows what `pypdf` draws of a page and looks at each form object and font before `pypdf` uses it. |
+| `_pdf/_page_parts.py` | `PageParts`, which counts the streams and fonts behind the text and knows the damaged ones, each looked at once per read. |
+| `_pdf/_entries.py` | Looks up what the objects of a file refer to. |
+| `_pdf/_counting_reader.py` | `CountingReader`, the reader of `pypdf` with a count of the streams that hold the structure of a file. |
+| `_pdf/_unpacked_bytes.py` | `UnpackedBytes`, which ends a read that unpacks more than any real document holds. |
+| `_pdf/_text_budget.py` | `TextBudget`, which ends a read that collects more text than any real document holds. |
+| `_pdf/_stored_content.py` | `is_stored_whole`, which compares a compressed stream with its checksum. |
+| `_pdf/_filter_chain.py` | `FilterChain`, which takes a stream with several filters apart, so that each step can be counted and checked. |
+| `_pdf/_read_limits.py` | `ReadLimits`, the limits of time, memory and unpacked bytes for one read. |
 | `_pdf/_resource_limit.py` | `run_within`, the limit of time and memory around the whole read. |
 
 ## Direction of dependencies
