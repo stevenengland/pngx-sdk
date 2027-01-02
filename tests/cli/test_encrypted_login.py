@@ -215,7 +215,15 @@ def test_a_machine_that_cannot_use_the_password_stores_nothing(
     assert not credentials_file.exists()
 
 
-@pytest.mark.parametrize("content", ["", "[]", '{"version": 3}'])
+@pytest.mark.parametrize(
+    "content",
+    [
+        "",
+        "[]",
+        '{"version": 3}',
+        '{"version": 1, "url": "https://paperless.example.com"}',
+    ],
+)
 def test_nobody_knows_the_encryption_of_a_damaged_file(
     pngx: Pngx, credentials_file: pathlib.Path, content: str
 ) -> None:
@@ -226,6 +234,59 @@ def test_nobody_knows_the_encryption_of_a_damaged_file(
 
     assert run.exit_code == 2
     assert run.item["login_encrypted"] is None
+
+
+@pytest.mark.parametrize(
+    "changes",
+    [
+        {"token": _TOKEN},
+        {"url": None},
+        {"url": 7},
+        {"ciphertext": None},
+        {"ciphertext": "no base64"},
+        {"ciphertext": "AAAA"},
+        {"nonce": "AAAA"},
+        {"salt": None},
+        {"salt": "AAAA"},
+        {"key_source": None},
+        {"key_source": "mail"},
+        {"key_source": "keyring"},
+        {"key_source": "keyring", "key_id": "mail"},
+    ],
+)
+def test_a_file_without_a_part_of_an_encrypted_login_is_not_called_encrypted(
+    pngx: Pngx,
+    credentials_file: pathlib.Path,
+    encrypted_login: None,
+    logged_in: None,
+    changes: dict[str, object],
+) -> None:
+    """The variables win, so the run succeeds next to that claim."""
+    _change(credentials_file, **changes)
+
+    run = pngx("auth", "status", "--json")
+
+    assert run.exit_code == 0
+    assert run.item["login_encrypted"] is None
+    assert run.item["key_source"] is None
+
+
+@pytest.mark.parametrize(("version", "shown"), [(1, False), (2, None)])
+def test_a_token_in_the_clear_is_never_called_encrypted(
+    pngx: Pngx,
+    credentials_file: pathlib.Path,
+    store_login: Callable[..., None],
+    logged_in: None,
+    version: int,
+    shown: bool | None,
+) -> None:
+    """Another number of the version is all that differs."""
+    store_login("https://paperless.example.com", _TOKEN)
+    _change(credentials_file, version=version)
+
+    run = pngx("auth", "status", "--json")
+
+    assert run.item["login_encrypted"] is shown
 
 
 def test_status_shows_the_stored_login_next_to_the_variables_that_win(

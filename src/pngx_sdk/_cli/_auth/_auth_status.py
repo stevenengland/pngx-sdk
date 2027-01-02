@@ -43,8 +43,8 @@ class AuthStatus:
             url_source=logins.url_source,
             token_source=logins.token_source,
             login_file=str(logins.stored.path),
-            login_encrypted=logins.stored.is_encrypted(),
-            key_source=logins.stored.key_source(),
+            login_encrypted=logins.stored.look().is_encrypted,
+            key_source=logins.stored.look().key_source,
         )
 
     def as_item(self) -> dict[str, object]:

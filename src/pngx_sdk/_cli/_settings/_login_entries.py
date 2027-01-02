@@ -6,10 +6,13 @@ from collections.abc import Mapping
 from pngx_sdk._cli._settings._login import Login
 from pngx_sdk._cli._settings._parse import parse_token
 from pngx_sdk._cli._settings._server_address import ServerAddress
-from pngx_sdk._encryption._key_source import KeySource
+from pngx_sdk._cli._settings._stored_state import StoredState
+from pngx_sdk._encryption._sealed_entries import are_sealed
 from pngx_sdk._encryption._secret_box import SecretBox
 
 _VERSION = "version"
+_URL = "url"
+_TOKEN = "token"  # pragma: allowlist secret
 _PLAIN = 1
 _ENCRYPTED = 2
 
@@ -17,8 +20,8 @@ _ENCRYPTED = 2
 def entries_of(login: Login, box: SecretBox) -> Mapping[str, object]:
     """Describe a login for the file, encrypted when there is a key."""
     url = login.address.url
-    sealed = box.seal(login.token, {_VERSION: _ENCRYPTED, "url": url})
-    return sealed or {_VERSION: _PLAIN, "url": url, "token": login.token}
+    sealed = box.seal(login.token, {_VERSION: _ENCRYPTED, _URL: url})
+    return sealed or {_VERSION: _PLAIN, _URL: url, _TOKEN: login.token}
 
 
 def parse_entries(text: str) -> Mapping[str, object]:
@@ -49,9 +52,16 @@ def are_encrypted(entries: Mapping[str, object]) -> bool:
     return entries[_VERSION] == _ENCRYPTED
 
 
-def key_source_of(entries: Mapping[str, object]) -> KeySource | None:
-    """Return where the key comes from, ``None`` without encryption."""
-    return KeySource.named_in(entries) if are_encrypted(entries) else None
+def state_of(entries: Mapping[str, object]) -> StoredState:
+    """Tell a login from entries that only carry the number of its version."""
+    if not isinstance(entries.get(_URL), str):
+        return StoredState.DAMAGED
+    has_token = isinstance(entries.get(_TOKEN), str)
+    if not are_encrypted(entries):
+        return StoredState.PLAIN if has_token else StoredState.DAMAGED
+    # Next to a token in the clear, the encrypted one protects nothing.
+    is_sealed = are_sealed(entries) and _TOKEN not in entries
+    return StoredState.ENCRYPTED if is_sealed else StoredState.DAMAGED
 
 
 def login_in(entries: Mapping[str, object], box: SecretBox) -> Login:
@@ -68,8 +78,8 @@ def login_in(entries: Mapping[str, object], box: SecretBox) -> Login:
         KeyError: When an entry is missing.
         ValueError: When an entry cannot be used.
     """
-    token = box.unseal(entries) if are_encrypted(entries) else entries["token"]
-    url = entries["url"]
+    token = box.unseal(entries) if are_encrypted(entries) else entries[_TOKEN]
+    url = entries[_URL]
     # A conversion would make a token of "null" and send it.
     if not isinstance(url, str) or not isinstance(token, str):
         raise ValueError("a login of another type than text")

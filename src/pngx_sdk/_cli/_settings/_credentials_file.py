@@ -1,9 +1,7 @@
 """``credentials.json``, which belongs to ``pngx``."""
 
 import json
-import os
 import pathlib
-import shlex
 from collections.abc import Mapping
 from dataclasses import dataclass
 
@@ -13,11 +11,9 @@ from pngx_sdk._cli._settings._login import Login
 from pngx_sdk._cli._settings._login_entries import (
     are_encrypted,
     entries_of,
-    key_source_of,
-    login_in,
-    parse_entries,
 )
 from pngx_sdk._cli._settings._private_file import PrivateFile
+from pngx_sdk._cli._settings._stored_login import StoredLogin
 from pngx_sdk._encryption._key_source import KeySource
 from pngx_sdk._encryption._secret_box import SecretBox
 from pngx_sdk._encryption._secret_box_error import SecretBoxError
@@ -43,29 +39,9 @@ class CredentialsFile:
         """Where the file belongs, whether or not it exists."""
         return self.private_file.path
 
-    def exists(self) -> bool:
-        """Whether something is stored, usable or not."""
-        return os.path.lexists(self.path)
-
-    def is_encrypted(self) -> bool | None:
-        """Look at the file without unlocking it. This never fails.
-
-        Returns:
-            Whether the stored token is encrypted. ``None`` when nothing is
-            stored or the file is damaged.
-        """
-        entries = self._entries_if_usable()
-        return are_encrypted(entries) if entries else None
-
-    def key_source(self) -> KeySource | None:
-        """Look up where the key of the file comes from. This never fails.
-
-        Returns:
-            The source. ``None`` when the token is not encrypted, or when the
-            file does not say it.
-        """
-        entries = self._entries_if_usable()
-        return key_source_of(entries) if entries else None
+    def look(self) -> StoredLogin:
+        """Read the file once. This never fails."""
+        return StoredLogin.read_from(self.private_file)
 
     def check_replaceable(self) -> None:
         """Ask for a key before a new login replaces an encrypted one.
@@ -73,35 +49,8 @@ class CredentialsFile:
         Raises:
             CliFailure: When the new login could only be stored in the clear.
         """
-        if self.is_encrypted() and not self.box.has_a_key_source():
+        if _claims_encryption(self.look().entries) and not self.box.has_a_key_source():
             raise _weaker_login(self.path)
-
-    def load(self) -> Login | None:
-        """Read the stored login.
-
-        Returns:
-            The login, or ``None`` when nothing is stored.
-
-        Raises:
-            CliFailure: When other users can read the file, or it is damaged or
-                cannot be unlocked.
-        """
-        try:
-            return login_in(parse_entries(_private_text(self.private_file)), self.box)
-        except FileNotFoundError:
-            return None
-        except SecretBoxError as locked:
-            raise CliFailure(
-                CliErrorCode.NOT_CONFIGURED,
-                f"{self.path} is encrypted and cannot be unlocked. {locked} "
-                "If the key is lost, run `pngx auth logout` and then `pngx auth login`.",
-            ) from None
-        except (OSError, ValueError, KeyError):
-            # The original message can quote the file, and with it the token.
-            raise CliFailure(
-                CliErrorCode.NOT_CONFIGURED,
-                f"{self.path} holds no usable login. Log in again with `pngx auth login`.",
-            ) from None
 
     def save(self, login: Login) -> KeySource | None:
         """Replace the stored login in one step.
@@ -119,8 +68,8 @@ class CredentialsFile:
                 cannot be written. An earlier login is then still there.
         """
         entries = _sealed(login, self.box)
-        replaced = self._entries_if_usable()
-        if replaced and are_encrypted(replaced) and not are_encrypted(entries):
+        replaced = self.look().entries
+        if _claims_encryption(replaced) and not are_encrypted(entries):
             raise _weaker_login(self.path)
         try:
             self.private_file.replace_with(json.dumps(entries, indent=2))
@@ -130,7 +79,7 @@ class CredentialsFile:
                 CliErrorCode.LOCAL_FILE, f"{self.path} cannot be written."
             ) from None
         self._forget_key_of(replaced)
-        return key_source_of(entries)
+        return KeySource.named_in(entries)
 
     def delete(self) -> bool:
         """Remove the stored login, usable or not, and its key in the keyring.
@@ -141,7 +90,7 @@ class CredentialsFile:
         Raises:
             CliFailure: When the file cannot be deleted.
         """
-        removed = self._entries_if_usable()
+        removed = self.look().entries
         try:
             self.path.unlink()
         except FileNotFoundError:
@@ -153,26 +102,9 @@ class CredentialsFile:
         self._forget_key_of(removed)
         return True
 
-    def _entries_if_usable(self) -> Mapping[str, object] | None:
-        try:
-            return parse_entries(self.private_file.read().text)
-        except (OSError, ValueError):
-            return None
-
-    def _forget_key_of(self, entries: Mapping[str, object] | None) -> None:
-        if entries and are_encrypted(entries):
+    def _forget_key_of(self, entries: Mapping[str, object]) -> None:
+        if _claims_encryption(entries):
             self.box.forget_key(entries)
-
-
-def _private_text(stored: PrivateFile) -> str:
-    found = stored.read()
-    if found.is_shared:
-        raise CliFailure(
-            CliErrorCode.NOT_CONFIGURED,
-            "Other users can read the stored login. "
-            f"Repair it with: chmod 600 {shlex.quote(str(stored.path))}",
-        )
-    return found.text
 
 
 def _sealed(login: Login, box: SecretBox) -> Mapping[str, object]:
@@ -192,3 +124,7 @@ def _weaker_login(path: pathlib.Path) -> CliFailure:
         "Unlock the keyring or set PNGX_MASTER_PASSWORD. To store the token "
         "without encryption, run `pngx auth logout` first.",
     )
+
+
+def _claims_encryption(entries: Mapping[str, object]) -> bool:
+    return bool(entries) and are_encrypted(entries)
