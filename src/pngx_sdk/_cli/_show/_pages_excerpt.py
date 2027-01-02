@@ -68,9 +68,11 @@ class PagesExcerpt:
         The pages after it are left out, so that an empty page always means
         a page without text.
         """
+        # Both go through all pages, so they stay out of the loop.
+        shortened = self._is_shortened
         rest = self._length if self.max_chars is None else self.max_chars
         for page in self.pages:
-            if self._is_shortened and not rest:
+            if shortened and not rest:
                 return
             yield PdfPage(page.number, page.text[:rest])
             rest -= min(rest, len(page.text))

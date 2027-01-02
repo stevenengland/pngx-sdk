@@ -27,13 +27,31 @@ def _drawing_a_form(times: int) -> bytes:
     )
 
 
-def _with_a_long_glyph_name(shown: int) -> bytes:
-    """A font that reads the code of ``A`` as a name of 4,000 characters."""
-    font = b"<</Type/Font/Subtype/Type1/BaseFont/A/Encoding<</Differences[65/%s]>>>>"
+_NAME = b"/%s" % (b"x" * 4000)
+# The font reads the code of ``A`` as a name of 4,000 characters.
+_LONG_NAMED = b"/Type/Font/Subtype/Type1/BaseFont/A/Encoding<</Differences[65%s]>>"
+_LONG_FONT = b"<<%s>>" % (_LONG_NAMED % _NAME)
+# The page shows the code of ``B``, so its text is short. Only a limit that
+# has heard of the long name before the library builds the text ends the read.
+_OTHER_CODE = built.drawing_of("B" * 3000)
+
+
+def _with_a_long_glyph_name(shown: bytes, font: bytes, *objects: bytes) -> bytes:
+    """A page that shows many codes of a font, which is object 6."""
     return built.pdf_with_objects(
-        built.stream(built.drawing_of("A" * shown)),
-        b"/Font<</F1 6 0 R>>",
-        font % (b"x" * 4000),
+        built.stream(shown), b"/Font<</F1 6 0 R>>", font, *objects
+    )
+
+
+def _drawing_an_object(entries: bytes, *objects: bytes) -> bytes:
+    """A page that draws object 6, which shows many codes of ``F1``."""
+    return built.pdf_with_objects(
+        built.stream(b"/X1 Do"),
+        b"/XObject<</X1 6 0 R>>",
+        built.stored(
+            zlib.compress(_OTHER_CODE), b"/Type/XObject/BBox[0 0 612 792]%s" % entries
+        ),
+        *objects,
     )
 
 
@@ -55,7 +73,34 @@ def _with_a_long_glyph_name(shown: int) -> bytes:
             id="over-pages",
         ),
         pytest.param(_drawing_a_form(times=60), id="in-forms"),
-        pytest.param(_with_a_long_glyph_name(shown=3000), id="long-glyph-name"),
+        pytest.param(
+            _with_a_long_glyph_name(built.drawing_of("A" * 3000), _LONG_FONT),
+            id="long-glyph-name",
+        ),
+        pytest.param(
+            _with_a_long_glyph_name(_OTHER_CODE, _LONG_FONT),
+            id="glyph-name-of-another-code",
+        ),
+        pytest.param(
+            _with_a_long_glyph_name(
+                _OTHER_CODE, built.stored(b"", _LONG_NAMED % _NAME)
+            ),
+            id="font-that-is-a-stream",
+        ),
+        pytest.param(
+            _drawing_an_object(
+                b"/Subtype/PS/Resources<</Font<</F1 7 0 R>>>>", _LONG_FONT
+            ),
+            id="drawn-object-of-another-kind",
+        ),
+        pytest.param(
+            _drawing_an_object(
+                b"/Subtype/Form/Parent 7 0 R",
+                b"<</Resources<</Font<</F1 8 0 R>>>>>>",
+                _LONG_FONT,
+            ),
+            id="resources-of-a-parent",
+        ),
     ],
 )
 def test_too_much_text_ends_the_read(raw: bytes) -> None:

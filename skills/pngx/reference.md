@@ -633,17 +633,19 @@ blank, or the server did not read it. There is no check for `sparse_text`, and
 then have no effect.
 
 `unreadable_pdf` means that the file cannot be read by page. It is no PDF, it is damaged, it
-needs a password, reading it takes longer than 60 seconds or too much memory, or the chosen
-pages hold more than 10,000,000 characters of text or unpack to more than 200,000,000 bytes.
-One chosen page that cannot be read also ends the run. The message says which page, and
-`--pages` can leave it out. `items` then holds the metadata alone. A PDF that is encrypted but
-opens without a password is read.
+needs a password, or reading it takes longer than 60 seconds or too much memory. It is also an
+error when the chosen pages hold more than 10,000,000 characters of text, or when they and the
+structure of the file unpack to more than 200,000,000 bytes. One chosen page that cannot be
+read also ends the run. The message says which page, and `--pages` can leave it out. `items`
+then holds the metadata alone. A PDF that is encrypted but opens without a password is read.
 
 A page cannot be read either when a compressed stream behind its text does not match its
-checksum: its content, a form object or the table of a font. A part of the text may be gone
-then. Damage from before the compression, in content that is stored in another way or in the
-structure of the file is not always found. Such a page can lack a part of its text without a
-warning.
+checksum: its content, a form object that it draws or the table of a font that it selects. A
+part of the text may be gone then. Damage in a form object or a font that no chosen page uses
+does not matter.
+
+Damage from before the compression, in content that is stored in another way or in the structure
+of the file is not always found. Such a page can lack a part of its text without a warning.
 
 ### `download`
 

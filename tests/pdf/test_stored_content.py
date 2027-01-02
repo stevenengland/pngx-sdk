@@ -1,10 +1,12 @@
 """A page whose stored content is damaged is refused, not read in part."""
 
 import zlib
+from collections.abc import Callable
 
 import pytest
 
 from pngx_sdk._pdf._pdf_error import PdfError
+from pngx_sdk._pdf._read_limits import ReadLimits
 from pngx_sdk._pdf._read_pages import read_pages
 from tests.pdf import _built_pdf as built
 
@@ -39,6 +41,15 @@ def _page_that_draws_a_form(*forms: bytes) -> bytes:
         ),
         pytest.param(
             b"x\x00%s" % zlib.compress(built.drawing_of("Garten"))[2:], id="header"
+        ),
+        # Both headers are well formed, and zlib refuses what they ask for.
+        pytest.param(
+            b"x\xbb%s" % zlib.compress(built.drawing_of("Garten"))[2:],
+            id="header-that-needs-a-dictionary",
+        ),
+        pytest.param(
+            b"\x88\x1c%s" % zlib.compress(built.drawing_of("Garten"))[2:],
+            id="header-with-too-large-a-window",
         ),
     ],
 )
@@ -108,6 +119,71 @@ def test_a_form_the_library_would_repair_is_refused() -> None:
         read_pages(raw)
 
 
+def _drawing_another_kind(packed: bytes) -> bytes:
+    """A page that draws an object that is neither a form nor an image."""
+    entries = b"/Type/XObject/Subtype/PS/BBox[0 0 612 792]/Resources<<%s>>"
+    return _page_that_draws_a_form(built.stored(packed, entries % _FONTS))
+
+
+def _drawing_with_a_parent(packed: bytes) -> bytes:
+    """A page that draws a form whose resources are those of its parent.
+
+    The font of these resources reads its codes through a table.
+    """
+    form = built.stored(
+        zlib.compress(built.drawing_of("A")),
+        b"/Type/XObject/Subtype/Form/BBox[0 0 612 792]/Parent 7 0 R",
+    )
+    return _page_that_draws_a_form(
+        form,
+        b"<</Resources<</Font<</F1 8 0 R>>>>>>",
+        built.mapped_font(table=9),
+        built.stored(packed),
+    )
+
+
+_BEHIND_A_DRAWN_OBJECT = [
+    pytest.param(
+        _drawing_another_kind, built.drawing_of("Keller"), id="object-of-another-kind"
+    ),
+    pytest.param(
+        _drawing_with_a_parent,
+        built.character_map("Keller"),
+        id="resources-of-a-parent",
+    ),
+]
+
+
+@pytest.mark.parametrize(("build", "part"), _BEHIND_A_DRAWN_OBJECT)
+def test_everything_the_library_reads_of_a_drawn_object_is_checked(
+    build: Callable[[bytes], bytes], part: bytes
+) -> None:
+    assert read_pages(build(zlib.compress(part))).pages[0].text == "Keller"
+    with pytest.raises(PdfError, match="Its page 1 cannot be read."):
+        read_pages(build(_cut_off(part)))
+
+
+@pytest.mark.parametrize(("build", "part"), _BEHIND_A_DRAWN_OBJECT)
+def test_everything_the_library_reads_of_a_drawn_object_is_counted(
+    build: Callable[[bytes], bytes], part: bytes
+) -> None:
+    raw = build(zlib.compress(part + b" " * 20_000))
+
+    assert read_pages(raw).pages[0].text == "Keller"
+    with pytest.raises(PdfError) as refused:
+        read_pages(raw, limits=ReadLimits(unpacked=10_000))
+    assert str(refused.value) == "It unpacks to more than 10,000 bytes."
+
+
+def test_a_drawn_object_that_is_no_stream_holds_nothing_to_check() -> None:
+    content = built.stored(zlib.compress(b"%s/X1 Do" % built.drawing_of("Garten")))
+    raw = built.pdf_with_objects(
+        content, _FONTS + _FORM, b"<</Type/XObject/Subtype/PS>>"
+    )
+
+    assert read_pages(raw).pages[0].text.strip() == "Garten"
+
+
 def test_a_form_within_a_form_is_checked_too() -> None:
     outer = built.form(zlib.compress(b"/X1 Do"), resources=b"/XObject<</X1 7 0 R>>")
     raw = _page_that_draws_a_form(outer, built.form(_cut_after("Garten")))
@@ -168,6 +244,26 @@ def test_a_character_map_the_library_would_repair_is_refused(fonts_of: bytes) ->
             )
         return _page_that_draws_a_form(*objects, built.stored(packed))
 
+    assert read_pages(build(zlib.compress(table))).pages[0].text == "Keller"
+    with pytest.raises(PdfError, match="Its page 1 cannot be read."):
+        read_pages(build(_cut_off(table)))
+
+
+def test_one_list_of_fonts_and_forms_is_checked_as_both() -> None:
+    """Nothing forbids a page to name one dictionary for both."""
+    drawing = zlib.compress(built.drawing_of("A"))
+
+    def build(packed: bytes) -> bytes:
+        return built.pdf_with_objects(
+            built.stream(b"/X1 Do"),
+            b"/Font 6 0 R/XObject 6 0 R",
+            b"<</F1 4 0 R/X1 7 0 R>>",
+            built.form(drawing, resources=b"/Font<</F1 8 0 R>>"),
+            built.mapped_font(table=9),
+            built.stored(packed),
+        )
+
+    table = built.character_map("Keller")
     assert read_pages(build(zlib.compress(table))).pages[0].text == "Keller"
     with pytest.raises(PdfError, match="Its page 1 cannot be read."):
         read_pages(build(_cut_off(table)))
